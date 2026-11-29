@@ -46,6 +46,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 #include <ctime>
 
 using namespace rcsc;
@@ -90,17 +94,55 @@ make_current_datetime_string()
     return time_str;
 }
 
-}
+/*-------------------------------------------------------------------*/
+/*!
+  \brief records an operation of FormationEditData as one step of the
+  history (S7, S8): the operation is cancelled (the state before it is
+  restored) unless commit() is called, e.g. when it returns an error on the
+  way.
+*/
+class RecordScope {
+private:
+    FormationEditData & M_data;
+    bool M_committed;
 
+    RecordScope( const RecordScope & ) = delete;
+    RecordScope & operator=( const RecordScope & ) = delete;
+
+public:
+    RecordScope( FormationEditData & data,
+                 const std::string & name )
+        : M_data( data ),
+          M_committed( false )
+      {
+          M_data.beginEdit( name );
+      }
+
+    ~RecordScope()
+      {
+          if ( ! M_committed )
+          {
+              M_data.cancelEdit();
+          }
+      }
+
+    void commit()
+      {
+          M_data.endEdit();
+          M_committed = true;
+      }
+};
+
+}
 
 /*-------------------------------------------------------------------*/
 FormationEditData::FormationEditData()
     : M_filepath(),
-      M_modified( false ),
       M_saved_datetime(), // == duration::zero()
       M_current_index( -1 ),
       M_select_type( NO_SELECT ),
-      M_select_index( 0 )
+      M_select_index( 0 ),
+      M_has_saved_state( false )
 {
     init();
 }
@@ -115,7 +157,10 @@ FormationEditData::~FormationEditData()
 void
 FormationEditData::init()
 {
-    M_modified = false;
+    M_history.clear();
+    M_has_saved_state = false;
+    M_saved_state = FormationEditState();
+
     M_formation_data.reset();
 
     M_current_state.ball_.assign( 0.0, 0.0 );
@@ -155,6 +200,9 @@ FormationEditData::openConf( const std::string & filepath )
 
     updateTriangulation();
     updatePlayerPosition();
+
+    M_saved_state = makeState();
+    M_has_saved_state = true;
     return true;
 }
 
@@ -262,7 +310,8 @@ FormationEditData::saveConfAs( const std::string & filepath )
         }
     }
 
-    M_modified = false;
+    M_saved_state = makeState();
+    M_has_saved_state = true;
     M_filepath = filepath;
     return true;
 }
@@ -278,8 +327,6 @@ FormationEditData::openData( const std::string & filepath )
         return false;
     }
 
-    M_triangulation.clear();
-
     std::ifstream fin( filepath );
     if ( ! fin )
     {
@@ -287,16 +334,21 @@ FormationEditData::openData( const std::string & filepath )
         return false;
     }
 
-    M_formation_data = FormationData::Ptr( new FormationData() );
-    if ( ! M_formation_data->read( fin ) )
+    // read into new data, so that nothing is changed if it fails (S7)
+    FormationData::Ptr data( new FormationData() );
+    if ( ! data->read( fin ) )
     {
         std::cerr << "(FormationEditData::openData) Could not read the file " << filepath << std::endl;
         return false;
     }
 
+    RecordScope record( *this, "Open Training Data" );
+
+    M_formation_data = data;
     M_current_index = -1;
     fitModel();
 
+    record.commit();
     return true;
 }
 
@@ -455,42 +507,206 @@ FormationEditData::newFormation( const std::string & method_name )
 }
 
 /*-------------------------------------------------------------------*/
-void
-FormationEditData::updateRoleData( const int num,
-                                   const int paired_num,
-                                   const std::string & role_name )
+bool
+FormationEditData::isModified() const
 {
     if ( ! M_formation )
     {
-        return;
+        return false;
     }
 
-    M_formation->setRoleName( num, role_name );
-    M_formation->setPositionPair( num, paired_num );
+    if ( ! M_has_saved_state )
+    {
+        return true;
+    }
 
-    M_modified = true;
+    return ! makeState().hasSameContents( M_saved_state );
+}
+
+/*-------------------------------------------------------------------*/
+FormationEditState
+FormationEditData::makeState() const
+{
+    FormationEditState state;
+
+    if ( M_formation_data )
+    {
+        state.data_ = std::make_shared< const FormationData >( *M_formation_data );
+    }
+
+    if ( M_formation )
+    {
+        state.role_names_ = M_formation->roleNames();
+        state.role_types_ = M_formation->roleTypes();
+        state.position_pairs_ = M_formation->positionPairs();
+    }
+
+    state.field_data_ = M_current_state;
+    state.current_index_ = M_current_index;
+
+    return state;
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationEditData::restoreState( const FormationEditState & state )
+{
+    if ( ! M_formation )
+    {
+        return false;
+    }
+
+    // All the pairs are set at once. The pairs of a snapshot always satisfy
+    // the conditions of setPositionPairs() (S19), and nothing is changed if
+    // they do not.
+    if ( ! M_formation->setPositionPairs( state.position_pairs_ ) )
+    {
+        std::cerr << "(FormationEditData::restoreState) ERROR: illegal paired numbers." << std::endl;
+        return false;
+    }
+
+    for ( int i = 0; i < 11; ++i )
+    {
+        M_formation->setRoleName( i + 1, state.role_names_[i] );
+        M_formation->setRoleType( i + 1, state.role_types_[i] );
+    }
+
+    // a copy, so that the snapshot is not changed by the later edits
+    if ( state.data_ )
+    {
+        M_formation_data = std::make_shared< FormationData >( *state.data_ );
+        M_formation->train( *M_formation_data );
+        updateTriangulation();
+    }
+    else
+    {
+        M_formation_data.reset();
+        M_triangulation.clear();
+    }
+
+    // the data on the field as it was. updatePlayerPosition() is not called.
+    M_current_state = state.field_data_;
+    M_current_index = state.current_index_;
+
+    return true;
 }
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditData::updateRoleType( const int num,
-                                   const int type_index,
-                                   const int side_index )
+FormationEditData::beginEdit( const std::string & name )
 {
-    if ( ! M_formation )
+    M_history.beginRecord( name, makeState() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditData::endEdit()
+{
+    if ( ! M_history.isRecording() )
     {
+        std::cerr << "(FormationEditData::endEdit) ERROR: no edit is being recorded." << std::endl;
         return;
     }
 
-    RoleType role_type = M_formation->roleType( num );
-    role_type.setType( static_cast< RoleType::Type >( type_index ) );
-    role_type.setSide( side_index == 1 ? RoleType::Left :
-                       side_index == 2 ? RoleType::Right :
-                       RoleType::Center );
+    M_history.endRecord( makeState() );
+}
 
-    M_formation->setRoleType( num, role_type );
+/*-------------------------------------------------------------------*/
+void
+FormationEditData::cancelEdit()
+{
+    const std::optional< FormationEditState > before = M_history.cancelRecord();
+    if ( ! before )
+    {
+        std::cerr << "(FormationEditData::cancelEdit) ERROR: no edit is being recorded." << std::endl;
+        return;
+    }
 
-    M_modified = true;
+    restoreState( *before );
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationEditData::undo()
+{
+    if ( ! canUndo() )
+    {
+        return false;
+    }
+
+    const FormationEditState current = makeState();
+    if ( ! restoreState( *M_history.undoState() ) )
+    {
+        return false;
+    }
+
+    M_history.undone( current );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationEditData::redo()
+{
+    if ( ! canRedo() )
+    {
+        return false;
+    }
+
+    const FormationEditState current = makeState();
+    if ( ! restoreState( *M_history.redoState() ) )
+    {
+        return false;
+    }
+
+    M_history.redone( current );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+std::string
+FormationEditData::applyRolesAndPositions( const std::array< std::string, 11 > & role_names,
+                                           const std::array< RoleType, 11 > & role_types,
+                                           const std::array< int, 11 > & position_pairs,
+                                           const Vector2D & ball,
+                                           const std::vector< Vector2D > & players )
+{
+    if ( ! M_formation )
+    {
+        return std::string( "No formation" );
+    }
+
+    if ( players.size() != 11 )
+    {
+        return std::string( "Illegal number of players" );
+    }
+
+    RecordScope record( *this, "Apply" );
+
+    if ( ! M_formation->setPositionPairs( position_pairs ) )
+    {
+        return std::string( "Illegal paired numbers" );
+    }
+
+    for ( int i = 0; i < 11; ++i )
+    {
+        if ( ! M_formation->setRoleName( i + 1, role_names[i] ) )
+        {
+            return std::string( "Illegal role name" );
+        }
+
+        M_formation->setRoleType( i + 1, role_types[i] );
+    }
+
+    // the positions are rounded, without the snap and the pair mode
+    M_current_state.ball_ = round_coordinates( ball.x, ball.y );
+    for ( int i = 0; i < 11; ++i )
+    {
+        M_current_state.players_[i] = round_coordinates( players[i].x, players[i].y );
+    }
+
+    record.commit();
+    return std::string();
 }
 
 /*-------------------------------------------------------------------*/
@@ -714,11 +930,13 @@ FormationEditData::addData()
         return std::string( "No formation" );
     }
 
+    RecordScope record( *this, "Add Data" );
+
     // add data
     std::string err = M_formation_data->addData( M_current_state );
     if ( ! err.empty() )
     {
-
+        return err;
     }
 
     // add paired data
@@ -731,7 +949,8 @@ FormationEditData::addData()
         err = M_formation_data->addData( reversed );
         if ( ! err.empty() )
         {
-
+            // the first data is removed by the record (S7)
+            return err;
         }
     }
 
@@ -740,6 +959,7 @@ FormationEditData::addData()
 
     fitModel();
 
+    record.commit();
     return std::string();
 }
 
@@ -761,13 +981,17 @@ FormationEditData::insertData( const int idx )
         return std::string( "Invalid index" );
     }
 
+    RecordScope record( *this, "Insert Data" );
+
     std::string err = M_formation_data->insertData( static_cast< size_t >( idx ), M_current_state );
     if ( ! err.empty() )
     {
         return err;
     }
 
-    if ( Options::instance().feditPairMode() )
+    // no paired data if the ball is on the center line, as addData() (S7)
+    if ( Options::instance().feditPairMode()
+         && M_current_state.ball_.absY() >= 0.5 )
     {
         FormationData::Data reversed_data = M_current_state;
         reversed_data.ball_.y *= -1.0;
@@ -780,11 +1004,11 @@ FormationEditData::insertData( const int idx )
         }
     }
 
-
     M_current_index = idx;
 
     fitModel();
 
+    record.commit();
     return std::string();
 }
 
@@ -795,7 +1019,14 @@ FormationEditData::insertData( const int idx )
 std::string
 FormationEditData::replaceData( const int idx )
 {
-    return replaceDataImpl( idx, M_current_state );
+    RecordScope record( *this, "Replace Data" );
+
+    const std::string err = replaceDataImpl( idx, M_current_state );
+    if ( err.empty() )
+    {
+        record.commit();
+    }
+    return err;
 }
 
 /*-------------------------------------------------------------------*/
@@ -862,10 +1093,11 @@ FormationEditData::replaceDataImpl( const int idx,
         }
         else
         {
+            // the whole replacement is cancelled by the record of the caller (S7)
             std::string err = M_formation_data->addData( reversed_data );
             if ( ! err.empty() )
             {
-                std::cerr << "(EditData::replaceDataImpl) ERROR?" << std::endl;
+                return err;
             }
         }
     }
@@ -900,7 +1132,14 @@ FormationEditData::replaceBall( const int idx,
     FormationData::Data tmp = *d;
     tmp.ball_.assign( x, y );
 
-    return replaceDataImpl( idx, tmp );
+    RecordScope record( *this, "Edit Ball" );
+
+    const std::string err = replaceDataImpl( idx, tmp );
+    if ( err.empty() )
+    {
+        record.commit();
+    }
+    return err;
 }
 
 /*-------------------------------------------------------------------*/
@@ -939,7 +1178,14 @@ FormationEditData::replacePlayer( const int idx,
         return std::string( "Illegal player number" );
     }
 
-    return replaceDataImpl( idx, tmp );
+    RecordScope record( *this, "Edit Player " + std::to_string( num ) );
+
+    const std::string err = replaceDataImpl( idx, tmp );
+    if ( err.empty() )
+    {
+        record.commit();
+    }
+    return err;
 }
 
 /*-------------------------------------------------------------------*/
@@ -955,6 +1201,8 @@ FormationEditData::deleteData( const int idx )
         return std::string( "No formation" );
     }
 
+    RecordScope record( *this, "Delete Data" );
+
     std::string err = M_formation_data->removeData( static_cast< size_t >( idx ) );
 
     if ( ! err.empty() )
@@ -966,6 +1214,7 @@ FormationEditData::deleteData( const int idx )
 
     fitModel();
 
+    record.commit();
     return std::string();
 }
 
@@ -991,6 +1240,8 @@ FormationEditData::changeDataIndex( const int old_idx,
         new_index += 1;
     }
 
+    RecordScope record( *this, "Change Data Index" );
+
     std::string err = M_formation_data->changeDataIndex( old_index, new_index );
 
     if ( ! err.empty() )
@@ -1004,6 +1255,7 @@ FormationEditData::changeDataIndex( const int old_idx,
 
     fitModel();
 
+    record.commit();
     return std::string();
 }
 
@@ -1113,7 +1365,6 @@ FormationEditData::fitModel()
     }
 
     M_formation->train( *M_formation_data );
-    M_modified = true;
     updatePlayerPosition();
     updateTriangulation();
 }

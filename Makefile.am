@@ -64,6 +64,7 @@ EXTRA_DIST = \
 	test/check_desktop_entry.sh \
 	test/check_icons.sh \
 	test/check_websocket.sh \
+	test/data/formation_undo.conf \
 	test/data/head_json.rcg \
 	test/data/head_v5.rcg \
 	test/data/head_v6.rcg \
@@ -78,6 +79,8 @@ EXTRA_DIST = \
 	test/test_export_timing.cpp \
 	test/test_ffmpeg_sink.cpp \
 	test/test_field_canvas_render.cpp \
+	test/test_formation_edit_history.cpp \
+	test/test_formation_editor_window.cpp \
 	test/test_gui_smoke.cpp \
 	test/test_image_sequence_sink.cpp \
 	test/test_log_player_slider.cpp \

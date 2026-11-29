@@ -47,7 +47,10 @@
 
 #include <rcsc/formation/formation_dt.h>
 
+#include <array>
 #include <iostream>
+#include <string>
+#include <vector>
 
 // using namespace rcsc;
 
@@ -210,6 +213,25 @@ FormationEditorWindow::createActionsFile()
 void
 FormationEditorWindow::createActionsEdit()
 {
+    // undo and redo (docs/plan/2026-11-28-01_formation-editor-undo.md S10).
+    // The text has the name of the operation (updateUndoActions()).
+    M_undo_act = new QAction( tr( "Undo" ), this );
+    M_undo_act->setObjectName( "formation_editor_undo" );
+    M_undo_act->setShortcuts( QKeySequence::Undo );
+    M_undo_act->setStatusTip( tr( "Undo the last edit." ) );
+    M_undo_act->setEnabled( false );
+    connect( M_undo_act, SIGNAL( triggered() ), this, SLOT( undo() ) );
+    this->addAction( M_undo_act );
+    //
+    M_redo_act = new QAction( tr( "Redo" ), this );
+    M_redo_act->setObjectName( "formation_editor_redo" );
+    M_redo_act->setShortcuts( QKeySequence::Redo );
+    M_redo_act->setStatusTip( tr( "Redo the last undone edit." ) );
+    M_redo_act->setEnabled( false );
+    connect( M_redo_act, SIGNAL( triggered() ), this, SLOT( redo() ) );
+    this->addAction( M_redo_act );
+
+    //
     M_toggle_ball_sync_move_act = new QAction( UIIcon::fromName( "sync_ball" ),
                                                tr( "Ball Sync Move" ),
                                                this );
@@ -291,6 +313,7 @@ FormationEditorWindow::createActionsEdit()
     M_add_data_act = new QAction( UIIcon::fromName( "record" ),
                                   tr( "Add Data" ),
                                   this );
+    M_add_data_act->setObjectName( "formation_editor_add_data" );
     M_add_data_act->setToolTip( tr( "Add a new data." ) );
     M_add_data_act->setStatusTip( tr( "Add the current field state as a new data." ) );
     connect( M_add_data_act, SIGNAL( triggered() ), this, SLOT( addData() ) );
@@ -318,6 +341,7 @@ FormationEditorWindow::createActionsEdit()
     M_delete_data_act = new QAction( UIIcon::fromName( "delete" ),
                                      tr( "Delete Data" ),
                                      this );
+    M_delete_data_act->setObjectName( "formation_editor_delete_data" );
     //M_delete_data_act->setShortcut( Qt::Key_Delete );
     M_delete_data_act->setToolTip( tr( "Delete the current index data." ) );
     M_delete_data_act->setStatusTip( tr( "Delete the current index data." ) );
@@ -486,10 +510,10 @@ FormationEditorWindow::createMenuEdit()
     // connect( menu, SIGNAL( aboutToShow() ),
     //          this, SLOT( editMenuAboutToShow() ) );
 
-    // menu->addAction( M_undo_act );
-    // menu->addAction( M_redo_act );
+    menu->addAction( M_undo_act );
+    menu->addAction( M_redo_act );
 
-    // menu->addSeparator();
+    menu->addSeparator();
 
     menu->addAction( M_toggle_ball_sync_move_act );
     menu->addAction( M_toggle_player_auto_move_act );
@@ -725,6 +749,7 @@ FormationEditorWindow::createInputPanel()
 
         {
             QPushButton * btn = new QPushButton( tr( "Apply" ) );
+            btn->setObjectName( "formation_editor_apply" );
             //btn->setAutoDefault( false );
             connect( btn, SIGNAL( clicked() ),
                      this, SLOT( applyToField() ) );
@@ -762,6 +787,7 @@ FormationEditorWindow::createTreeView()
 
     //M_tree_view = new FormationDataView( M_data_list_dialog );
     M_tree_view = new FormationDataView( M_main_data, this );
+    M_tree_view->setObjectName( "formation_editor_data_view" );
 
     connect( M_tree_view, SIGNAL( dataSelected( int ) ),
              this, SLOT( selectData( int ) ) );
@@ -830,6 +856,7 @@ FormationEditorWindow::addToolBarActions()
 
     //
     M_index_spin_box = new QSpinBox();
+    M_index_spin_box->setObjectName( "formation_editor_index" );
     //M_index_spin_box->setPrefix( tr( "Index: " ) );
     M_index_spin_box->setRange( 0, 0 );
     M_index_spin_box->setWrapping( true );
@@ -849,6 +876,76 @@ FormationEditorWindow::showWarningMessage( const std::string & err )
                           QString::fromStdString( err ),
                           QMessageBox::Ok,
                           QMessageBox::NoButton );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  enable or disable Undo and Redo, and show the names of the operations in
+  their texts (docs/plan/2026-11-28-01_formation-editor-undo.md S10).
+  They are updated even if the window is hidden (S12).
+*/
+void
+FormationEditorWindow::updateUndoActions()
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+
+    const bool can_undo = ( ptr && ptr->canUndo() );
+    M_undo_act->setEnabled( can_undo );
+    M_undo_act->setText( can_undo
+                         ? tr( "Undo %1" ).arg( QString::fromStdString( ptr->undoName() ) )
+                         : tr( "Undo" ) );
+
+    const bool can_redo = ( ptr && ptr->canRedo() );
+    M_redo_act->setEnabled( can_redo );
+    M_redo_act->setText( can_redo
+                         ? tr( "Redo %1" ).arg( QString::fromStdString( ptr->redoName() ) )
+                         : tr( "Redo" ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  update the views after an edit, undo or redo
+  (docs/plan/2026-11-28-01_formation-editor-undo.md S12): the data list, the
+  range and the value of the index, the panel, Undo and Redo.
+  The signals of the index and the list are blocked while they are updated:
+  setRange() and the rows removed from the list would select another data,
+  and the selection would overwrite the state on the field by the data
+  (Player Auto Move).
+*/
+void
+FormationEditorWindow::updateViewsAfterEdit()
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+
+    if ( ptr
+         && ptr->formationData() )
+    {
+        const QSignalBlocker index_blocker( M_index_spin_box );
+        const QSignalBlocker view_blocker( M_tree_view );
+
+        M_tree_view->updateData();
+
+        const int data_count = ptr->formationData()->dataCont().size();
+        M_index_spin_box->setRange( 0, data_count );
+
+        const int index = ptr->currentIndex();
+        if ( 0 <= index
+             && index < data_count )
+        {
+            M_index_spin_box->setValue( index + 1 );
+            M_tree_view->selectData( index );
+        }
+        else
+        {
+            M_index_spin_box->setValue( 0 );
+            M_tree_view->unselectData();
+        }
+    }
+
+    updatePanel();
+    updateUndoActions();
+
+    emit editorUpdated();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1006,16 +1103,7 @@ FormationEditorWindow::openConfFile( const QString & filepath )
     M_input_panel->setEnabled( true );
     M_tree_view->setEnabled( true );
 
-    const int data_count = new_data->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-    M_index_spin_box->setValue( 0 );
-
-    M_tree_view->unselectData();
-
-    updatePanel();
-    M_tree_view->updateData();
-
-    emit editorUpdated();
+    updateViewsAfterEdit();
 
     return true;
 }
@@ -1142,16 +1230,8 @@ FormationEditorWindow::openDataFile( const QString & filepath )
 
     this->statusBar()->showMessage( tr( "Opened %1" ).arg( filepath ), 2000 );
 
-    M_tree_view->clear();
-
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-    M_index_spin_box->setValue( 0 );
-
-    M_tree_view->unselectData();
-    M_tree_view->updateData();
-
-    emit editorUpdated();
+    // one step "Open Training Data" (S2)
+    updateViewsAfterEdit();
 
     return true;
 }
@@ -1189,6 +1269,7 @@ FormationEditorWindow::showEvent( QShowEvent * event )
 
     updatePanel();
     M_tree_view->updateData();
+    updateUndoActions();
 
     this->centralWidget()->adjustSize();
     //this->setFixedSize( this->sizeHint() );
@@ -1341,15 +1422,7 @@ FormationEditorWindow::newFile()
     M_input_panel->setEnabled( true );
     M_tree_view->setEnabled( true );
 
-    const int data_count = new_data->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-    M_tree_view->updateData();
-
-    M_index_spin_box->setValue( 0 );
-    M_tree_view->unselectData();
-    updatePanel();
-
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1372,6 +1445,8 @@ FormationEditorWindow::clearAll()
     M_index_spin_box->setEnabled( false );
     M_input_panel->setEnabled( false );
     M_tree_view->setEnabled( false );
+
+    updateUndoActions();
 
     emit editorUpdated();
 }
@@ -1569,6 +1644,60 @@ FormationEditorWindow::saveDataAs()
 
 /*-------------------------------------------------------------------*/
 void
+FormationEditorWindow::undo()
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    if ( ! ptr )
+    {
+        return;
+    }
+
+    // not while a value of the data list is edited: the editor would write
+    // its old value later (docs/plan/2026-11-28-01_formation-editor-undo.md S11)
+    if ( M_tree_view->isEditing() )
+    {
+        this->statusBar()->showMessage( tr( "Finish editing the data list to undo." ), 2000 );
+        return;
+    }
+
+    const QString name = QString::fromStdString( ptr->undoName() );
+    if ( ! ptr->undo() )
+    {
+        return;
+    }
+
+    this->statusBar()->showMessage( tr( "Undo %1" ).arg( name ), 2000 );
+    updateViewsAfterEdit();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::redo()
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    if ( ! ptr )
+    {
+        return;
+    }
+
+    if ( M_tree_view->isEditing() )
+    {
+        this->statusBar()->showMessage( tr( "Finish editing the data list to redo." ), 2000 );
+        return;
+    }
+
+    const QString name = QString::fromStdString( ptr->redoName() );
+    if ( ! ptr->redo() )
+    {
+        return;
+    }
+
+    this->statusBar()->showMessage( tr( "Redo %1" ).arg( name ), 2000 );
+    updateViewsAfterEdit();
+}
+
+/*-------------------------------------------------------------------*/
+void
 FormationEditorWindow::setGridSize( double value )
 {
     Options::instance().setFeditGridSize( std::min( std::max( 0.1, value ), 2.0 ) );
@@ -1594,12 +1723,7 @@ FormationEditorWindow::addData()
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1625,12 +1749,7 @@ FormationEditorWindow::insertData()
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1655,12 +1774,7 @@ FormationEditorWindow::replaceCurrentData()
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1694,14 +1808,7 @@ FormationEditorWindow::deleteCurrentData()
         return;
     }
 
-    ptr->setCurrentIndex( -1 );
-
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1728,12 +1835,7 @@ FormationEditorWindow::changeDataIndex( int old_shown_index,
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    selectData( ptr->currentIndex() );
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1766,13 +1868,10 @@ FormationEditorWindow::fitModel()
 
     std::cerr << "(FormationEditorWindow::fitModel)" << std::endl;
 
+    // not recorded: the contents are not changed (S8)
     ptr->fitModel();
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1795,14 +1894,7 @@ FormationEditorWindow::deleteData( int index )
         return;
     }
 
-    ptr->setCurrentIndex( -1 );
-
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1828,12 +1920,7 @@ FormationEditorWindow::replaceBall( int index,
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1861,12 +1948,7 @@ FormationEditorWindow::replacePlayer( int index,
         return;
     }
 
-    const int data_count = ptr->formationData()->dataCont().size();
-    M_index_spin_box->setRange( 0, data_count );
-
-    updateDataIndex();
-    M_tree_view->updateData();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1959,76 +2041,71 @@ FormationEditorWindow::applyToField()
 
     std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
 
-    if ( ! ptr )
+    if ( ! ptr
+         || ! ptr->formation() )
     {
         std::cerr << "(FormationEditorWindow::applyToField) no data" << std::endl;
         return;
     }
 
-    const bool data_auto_select = Options::instance().feditDataAutoSelect();
-    const bool player_auto_move = Options::instance().feditPlayerAutoMove();
-    const bool pair_mode = Options::instance().feditPairMode();
-    const bool snap_mode = Options::instance().feditSnapMode();
-    Options::instance().setFeditDataAutoSelect( false );
-    Options::instance().setFeditPlayerAutoMove( false );
-    Options::instance().setFeditPairMode( false );
-    Options::instance().setFeditSnapMode( false );
+    // The roles and the positions are set at once as one step "Apply", and
+    // the pairs are set by Formation::setPositionPairs(), so that pairs can
+    // be exchanged (docs/plan/2026-11-28-01_formation-editor-undo.md S5, S8).
+    // The positions are kept if the values are not numbers.
+    const rcsc::FormationData::Data & state = ptr->currentState();
 
-    // ball
+    std::array< std::string, 11 > role_names;
+    std::array< rcsc::RoleType, 11 > role_types;
+    std::array< int, 11 > position_pairs;
+    rcsc::Vector2D ball = state.ball_;
+    std::vector< rcsc::Vector2D > players = state.players_;
+
     {
         bool ok_x = false;
         bool ok_y = false;
-        double x = M_ball_x->text().toDouble( &ok_x );
-        double y = M_ball_y->text().toDouble( &ok_y );
+        const double x = M_ball_x->text().toDouble( &ok_x );
+        const double y = M_ball_y->text().toDouble( &ok_y );
         if ( ok_x && ok_y )
         {
-            ptr->moveBallTo( x, y );
+            ball.assign( x, y );
         }
     }
 
-    // players
-    for ( int unum = 1; unum <= 11; ++unum )
+    for ( int i = 0; i < 11; ++i )
     {
-        bool ok = false;
-        const int paired_number = M_paired_number[unum-1]->text().toInt( &ok );
-        if ( ! ok )
-        {
-            std::cerr << "(FormationEditorWindow::applyToField) Invalid pair number." << std::endl;
-            continue;
-        }
+        // checked by checkConsistency()
+        position_pairs[i] = M_paired_number[i]->text().toInt();
+        role_names[i] = M_role_name[i]->text().toStdString();
 
-        std::string role_name = M_role_name[unum-1]->text().toStdString();
-        if ( role_name.empty() )
-        {
-            std::cerr << "(FormationEditorWindow::applyToField) ERROR: Empty role name." << std::endl;
-        }
-        else
-        {
-            ptr->updateRoleData( unum, paired_number, role_name );
-        }
+        const int side_index = M_role_side[i]->currentIndex();
+        role_types[i] = rcsc::RoleType( static_cast< rcsc::RoleType::Type >( M_role_type[i]->currentIndex() ),
+                                        side_index == 1 ? rcsc::RoleType::Left
+                                        : side_index == 2 ? rcsc::RoleType::Right
+                                        : rcsc::RoleType::Center );
 
         bool ok_x = false;
         bool ok_y = false;
-        double x = M_player_x[unum-1]->text().toDouble( &ok_x );
-        double y = M_player_y[unum-1]->text().toDouble( &ok_y );
-        if ( ok_x && ok_y )
+        const double x = M_player_x[i]->text().toDouble( &ok_x );
+        const double y = M_player_y[i]->text().toDouble( &ok_y );
+        if ( ok_x && ok_y
+             && static_cast< size_t >( i ) < players.size() )
         {
-            ptr->movePlayerTo( unum, x, y );
+            players[i].assign( x, y );
         }
-
-        ptr->updateRoleType( unum,
-                             M_role_type[unum-1]->currentIndex(),
-                             M_role_side[unum-1]->currentIndex() );
     }
 
-    // updatePanel();
+    const std::string err = ptr->applyRolesAndPositions( role_names,
+                                                         role_types,
+                                                         position_pairs,
+                                                         ball,
+                                                         players );
+    if ( ! err.empty() )
+    {
+        showWarningMessage( err );
+        return;
+    }
 
-    Options::instance().setFeditDataAutoSelect( data_auto_select );
-    Options::instance().setFeditPlayerAutoMove( player_auto_move );
-    Options::instance().setFeditPairMode( pair_mode );
-    Options::instance().setFeditSnapMode( snap_mode );
-
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/

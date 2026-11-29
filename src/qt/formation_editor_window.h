@@ -97,6 +97,9 @@ private:
     QAction * M_save_data_as_act;
 
     // edit
+    QAction * M_undo_act;
+    QAction * M_redo_act;
+
     QAction * M_toggle_ball_sync_move_act;
     QAction * M_toggle_player_auto_move_act;
     QAction * M_toggle_data_auto_select_act;
@@ -160,6 +163,9 @@ private:
 
     void showWarningMessage( const std::string & err );
 
+    void updateUndoActions();
+    void updateViewsAfterEdit();
+
     bool checkConsistency();
 
 public:
@@ -194,6 +200,9 @@ private slots:
     void saveDataAs();
 
     // edit
+    void undo();
+    void redo();
+
     // void setPlayerAutoMove( bool onoff );
     // void setDataAutoSelect( bool on );
     // void setPairMode( bool on );

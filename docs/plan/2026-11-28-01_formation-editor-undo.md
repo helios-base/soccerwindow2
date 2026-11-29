@@ -14,7 +14,7 @@
 
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
-| 1 | 履歴の仕組みと、データとロールの Undo/Redo (§4.1。D1、D2、D5、D6、S1〜S13、S18、S19) | — | https://github.com/helios-base/soccerwindow2/issues/110 |
+| 1 | 履歴の仕組みと、データとロールの Undo/Redo (§4.1。D1、D2、D5、D6、S1〜S13、S18〜S22) | 4.1.2 (2026-11-29) | https://github.com/helios-base/soccerwindow2/issues/110 |
 | 2 | フィールドの操作の Undo/Redo と、メインの窓からのキー (§4.2。D1、S11、S14、S15) | — | https://github.com/helios-base/soccerwindow2/issues/111 |
 | 3 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.3。D3、D4、S16、S19) | — | https://github.com/helios-base/soccerwindow2/issues/112 |
 
@@ -116,11 +116,14 @@
 | S16 | マニュアルの例と画面の文言は、実際のアプリで確かめて書く。書く中で見つけた、動きと文言の食い違い (例: Insert Data のステータスの文は「今のデータの後に入れる」だが、実際は前に入る) はユーザに示し、直すか `docs/todo.md` に記録するかを決める。Ball Sync Move がオンのときは、Undo の後もボールがログに合わせて動くことを書く | マニュアルと実物を一致させる |
 | S17 | librcsc に入れる変更 (§4 の初め): L1 `FormationData` のコピーのコンストラクタと代入を既定のものにする。L2 `Formation` に、11 人分の対の番号をまとめて確かめて設定する関数を足す (範囲 -1〜11、自分を指さない、正の対は互いを指す。正しくなければ何も変えずに false)。L3 `FormationData` の添字の範囲の誤り (2.3) を直す。L1 と L2 は追加なので、librcsc を使うほかのプログラムには影響しない。<br>2026-11-28 (librcsc の前提の作業の中で) の追加: L4 フォーメーションのファイルから読んだ対の番号を、必ず互いを指す形にする。`FormationParser::checkPositionPair()` で、指されている `-1` を、指している選手の番号に置き換え、L2 の関数で確かめる。JSON の形式のパーサもこれを呼ぶ (D6)。L4 で、`-1` の選手が後にあるファイルの対は互いを指す形で読まれ、対が整合しない JSON のファイルは読めなくなる (helios-base のフォーメーションのファイル 42 個は、変更の前後で同じに読める)。<br>実際の形: L1 は、移動のコンストラクタと代入も既定のものにした。L2 は `bool Formation::setPositionPairs( const std::array< int, 11 > & pairs )` で、誰からも指されない `-1` は認め、指されている `-1` は拒む | L1、L2 で、soccerwindow2 の側の回避策 (データの入れ直し、対を 0 にしてからの入れ直し) が要らなくなる。L3 は調べる中で見つけた不具合で、同じファイルなので一緒に直す。L4: 片方向の対が残ると、写しの対を L2 の関数で戻せない (2.3) |
 | S19 | L4 の後は、開いたフォーメーション、New の既定のロール、Apply のどれでも、対の番号は L2 の条件を満たす。Apply の前の窓の整合の確かめ (`checkConsistency()`) は、L2 の条件に左右の条件を加えたもので、今のまま使う。そのため、写しの対の復元 (S5) は失敗しない前提で作り、soccerwindow2 の側で対の番号を整える処理は書かない。復元が失敗したら、内部の誤りとして何も変えない。L4 による読み込みの変化 (`-1` の選手が後にあるファイルは互いを指す形で読まれ、何も変えない Apply が誤りにならない。対が整合しない JSON のファイルは開けない) を、RELEASE_NOTES とマニュアルの「困ったとき」に書く | 写しはどれも L2 の条件を満たすので、整える処理は要らない。読み込みの変化は、使う人に見える |
+| S20 | Undo の項目に出す操作の名前 (§3.3。Phase 1 の初めに決めた): "Add Data"、"Insert Data"、"Replace Data"、"Delete Data"、"Change Data Index" (並べ替え)、"Edit Ball" と "Edit Player N" (一覧での座標の編集)、"Open Training Data"、"Apply"。Phase 2 の操作は、S14 のとおり "Move Ball" と "Move Player N"、ReverseY は "ReverseY" とする。項目は "Undo <名前>"、"Redo <名前>" とし、戻せないときは "Undo"、"Redo" にする | メニューの項目と同じ語にして、どの操作が戻るかを分かるようにする。UI は英語だけで、model のライブラリは Qt を使わないので、名前は英語の `std::string` で持つ |
+| S21 | 窓のテストの入口 (S13 の細部。Phase 1 の初めに決めた): テストの中で `MainData` と `FormationEditorWindow` を作り (メインの窓は作らない)、`Options::parseCmdLine()` に `--fedit-conf test/data/formation_undo.conf` を渡してから、`openFilesByOption()` で開く。モーダルのダイアログ (New の方式の選択、警告) は、テストのタイマで閉じて種類を記録する | コマンドラインと同じ入口で、public のメンバを増やさずに開ける (`parseCmdLine()` はほかのテストも使っている)。警告が出たときに、テストが待ち続けずに失敗する |
+| S22 | 写しの比較 (`hasSameContents()`、`isSameAs()`) では、座標をファイルに保存する精度 (`FormationData::PRECISION`、0.01) で比べる。両方の値を `FormationData::round_xy()` で丸めてから `==` で比べる (Phase 1 の確認で、ユーザの指摘を受けて決めた) | 座標は、ファイルからの読み込み (librcsc が `round_xy()` で丸める) とエディタの操作 (同じ式で丸める) で、ふつうは同じ値になる。ただし、グリッドへの吸着は値を「整数 × グリッドの幅」で作るので、同じ位置でも下の桁が違うことがある (グリッド 0.1 で 3 × 0.1 = 0.30000000000000004、ファイルの 0.3 は 0.29999999999999999)。値の `==` では、見た目も保存の内容も変わらない手が積まれ、閉じるときに保存を尋ねる。差の閾値 (\|a − b\| < ε) より、「保存の内容が同じか」という S9 の意味にそのまま合う。吸着の後に丸め直すだけでは、丸めない経路 (Phase 2 で直す `selectObject()` など、2.4) が残る |
 | S18 | soccerwindow2 は、librcsc の版を `configure` と CMake で調べない。L1、L2 のない古い librcsc ではコンパイルに失敗することを、RELEASE_NOTES と `docs/build.md` に書く | `docs/plan/2026-11-25-00_rcg-load-in-memory.md` の D4 と同じ。文書は既に最新の librcsc (`develop`) を求めている (2.3) |
 
 ### 3.3 Phase の初めに決めること
 
-- Phase 1: Undo の項目に出す操作の名前の文言。窓のテストでフォーメーションを開く入口の細部 (S13)。
+- Phase 1: Undo の項目に出す操作の名前の文言。窓のテストでフォーメーションを開く入口の細部 (S13)。→ S20、S21 に決めた (2026-11-29)。
 - Phase 3: スクリーンショットの撮り方 (offscreen で撮る仕組みを作るか、ユーザの画面で撮るか) と、使うフォーメーション。
 
 ## 4. 設計
@@ -157,6 +160,38 @@ librcsc の前提の作業:
   - テストのための `objectName` (Undo、Redo、Add Data、番号のスピンボックス、一覧)
 - ビルド: `src/model/CMakeLists.txt`、`src/model/Makefile.am`、`test/CMakeLists.txt`、ルートの `Makefile.am` の `EXTRA_DIST` (テストのファイルとデータ)。
 - `RELEASE_NOTES.md` に日付つきで足す (Undo/Redo、直した不具合、必要な librcsc (`develop` の `8684789` 以降)、L4 による読み込みの変化。S18、S19)。`docs/build.md` に必要な librcsc を書く。
+
+#### 4.1.2 実装 (2026-11-29)
+
+4.1.1 のとおり実装した。計画から決めたことも書く。
+
+- `FormationEditState` と `FormationEditHistory` (`src/model/formation_edit_history.{h,cpp}`、新規):
+  - 写しは、学習データのコピー (`std::shared_ptr< const FormationData >`)、ロールの名前、種類、対の番号の配列、フィールドの 1 組、今の番号を持つ。`hasSameContents()` はデータ (`index_` は比べない) とロールを、`isSameAs()` はフィールドの 1 組と番号も比べる。座標は、ファイルに保存する精度で比べる (S22)。
+  - 1 手は {名前、戻る先の写し}。Undo の手の写しは操作の前の写し、Redo の手の写しは Undo する前の写し。100 手を超えたら古い手を捨てる。Undo は `undoState()` で戻す先を見て、戻せたら `undone( 今の写し )` で手を Redo の側に移す (Redo も同じ)。戻すのに失敗したときに履歴が動かないように、見ることと移すことを分けた。
+  - 記録 (S7、S8) も履歴が持つ (4.1.1 では `FormationEditData` に置く設計だったが、1 手の作り方を履歴にまとめた)。`beginRecord( 名前、前の写し )` で記録を始め、`endRecord( 今の写し )` で終える。記録は入れ子にでき、内側も前の写しを持つ。外側の終わりで、前の写しと今が違うときだけ 1 手にする。`cancelRecord()` は 1 手にせずに前の写しを返す (内側の取り消しは内側の分だけ)。記録の途中は Undo と Redo をしない (`canUndo()` と `canRedo()` が false)。1 手を積むのは記録の終わりだけで、直接積む関数は private にした。
+- `FormationEditData`:
+  - `makeState()` と `restoreState()` (S4、S5): 対の番号を先に `setPositionPairs()` で戻し、失敗したら何も変えずに false を返す (S19)。続けて名前と種類、学習データのコピー、学習と三角形分割、フィールドの 1 組と番号を戻す。
+  - 記録の `beginEdit( 名前 )`、`endEdit()`、`cancelEdit()` を public にした (Phase 2 で、ドラッグの押す・離すから呼ぶ)。これらは写しを作って履歴の記録に渡し、取り消しでは履歴が返す前の写しに戻す。各操作は、`formation_edit_data.cpp` の中だけのクラス `RecordScope` で包む。`RecordScope` は作るときに記録を始め、`commit()` しないまま消えると取り消すので、途中で誤りを返すと前の状態に戻る (S7)。
+  - 記録する操作は、addData、insertData、replaceData、replaceBall、replacePlayer、deleteData、changeDataIndex、openData、applyRolesAndPositions (名前は S20)。Fit Model は内容を変えないので記録しない (S8)。
+  - S7 の修正: addData は最初の誤りを返す。insertData は、Pair Mode でもボールが中央 (\|y\| < 0.5) なら対を入れない。replaceDataImpl は、対のデータを足せないと誤りを返す。openData は新しい `FormationData` に読んでから入れ替え、失敗したら何も変えない (三角形分割も消さない)。
+  - `M_modified` をやめ、`isModified()` を、開いたとき・保存したときの写しとの `hasSameContents()` で決める (S9)。新規は保存するまで変更あり。
+  - `undo()`、`redo()`、`canUndo()` と `canRedo()` (記録の途中は false)、`undoName()`、`redoName()`、`history()` (読むだけ。テストで手の数を見る)。
+  - `updateRoleData()` と `updateRoleType()` を消し、Apply のための `applyRolesAndPositions( 名前、種類、対、ボール、11 人の位置 )` を足した。対は `setPositionPairs()` でまとめて設定し、名前と種類は 1 人ずつ設定し、位置は丸める。スナップと Pair Mode は使わない (今までの Apply が、モードを一時的に切って `moveBallTo()` と `movePlayerTo()` を呼んでいたのと同じ)。名前が空なら誤りにし、設定した対も戻す。
+- `FormationEditorWindow`:
+  - Edit メニューの先頭に Undo と Redo を置き、その後に区切りを置いた (S10)。`objectName` は `formation_editor_undo` と `formation_editor_redo`。項目の名前は `updateUndoActions()` で "Undo <名前>"、"Redo <名前>" にし、戻せないときは "Undo"、"Redo" で無効にする。
+  - `updateViewsAfterEdit()` (S12): 番号のスピンボックスと一覧のシグナルを `QSignalBlocker` で止めてから、一覧、番号の範囲と値、一覧の選択を直す。続けてパネル、Undo と Redo の項目を更新し、`editorUpdated()` を出す。データの操作、Undo、Redo、Apply、Fit Model、Open formation、Open training data、New のスロットはこれを使う。Clear All と、窓を表示したとき (`showEvent()`) は、Undo と Redo の項目を更新する。
+  - Undo と Redo のスロットは、一覧の値を編集している間 (`FormationDataView::isEditing()`、新規) は戻さず、ステータスバーに知らせる (S11)。戻したら、ステータスバーに "Undo <名前>" を出す。
+  - Apply (`applyToField()`): `checkConsistency()` の後、パネルの値を集めて `applyRolesAndPositions()` を 1 回呼ぶ。数でない座標は今の位置のままにする (今までと同じ)。
+  - テストのための `objectName`: Add Data (`formation_editor_add_data`)、Delete Data (`formation_editor_delete_data`)、番号のスピンボックス (`formation_editor_index`)、一覧 (`formation_editor_data_view`)、Apply のボタン (`formation_editor_apply`)。Delete Data と Apply のボタンは、4.1.1 の一覧に足した。
+  - Delete Data のスロットの `setCurrentIndex( -1 )` は、モデルの deleteData が番号を -1 にするので消した。
+- テストのデータ `test/data/formation_undo.conf` (JSON。左右対称の 5 つのデータ。3 の対は -1 で、3 を指す 2 より後にある。§6)。
+- テスト `formation_edit_history` (新規、20 の試験) と `formation_editor_window` (新規、8 の試験)。窓のテストは S21 の入口で開く。New の後は、古いデータが破棄されたことを `std::weak_ptr` で確かめる (新しいデータが同じアドレスに作られることがあり、ポインタの比較では確かめられない)。
+- ビルド: `src/model/CMakeLists.txt`、`src/model/Makefile.am`、`test/CMakeLists.txt`、ルートの `Makefile.am` の `EXTRA_DIST`。
+- 文書: `RELEASE_NOTES.md` (2026-11-29)、`docs/build.md` (必要な librcsc を 2026-11-28 (PR #125) 以降にし、テストの一覧に 2 つを足した)。
+- 確かめたこと (2026-11-29):
+  - CMake の Qt 6.4.2 と Qt 5.15.13 のビルドで、警告なしにビルドでき、`ctest` のテスト 22 個 (新しい 2 つを含む。`monitor_client_live` は飛ばす) がすべて通った。`gui_smoke` のショートカットの重なりの試験も通った。窓のテストを 15 回続けて走らせ、毎回通った。
+  - 修正を外すとテストが失敗することを確かめた: 表示の更新でシグナルを止めない (`fieldKeptAfterUndo`、`undoRedoAddData`)、編集中の判定をしない (`noUndoWhileEditing`)、Pair Mode の挿入で \|y\| を見ない (`pairModeInsertOnCenter`)、Pair Mode の追加の誤りを捨てる (`failedAdd`)、座標を値の `==` で比べる (`positionPrecision`。グリッド 0.1 に吸着した 0.3 で置換すると、1 手が積まれる)、入れ子の内側の終わりで 1 手にし、記録の途中でも Undo を許す (`historyRecord`、`nestedRecord`、`cancelledRecord`)。
+  - Autotools (Qt 6) で、作業ツリーの写しを `./bootstrap`、`./configure` からビルドでき (コンパイルの警告なし)、`make check` の 4 つと `make distcheck` が通った。配布物に、新しいソース、テスト、テストのデータが入る。
 
 ### 4.2 Phase 2: フィールドの操作の Undo/Redo と、メインの窓からのキー
 
@@ -281,3 +316,12 @@ librcsc の前提の作業:
 - 反映した節: 冒頭の表、「Phase と Issue」の表の内容、§1、§2.3、D6、S17 (経緯の書き足し)、S19、§4 の初め、§4.1.1、§4.3.1、§6、§7、§9。
 - `~/.local` の librcsc に `setPositionPairs()` があることを確かめた。Phase 1 の blocked by (https://github.com/helios-base/librcsc/issues/124) は閉じている。
 - この後: ユーザの確認を受けて Phase 1 を始める。
+
+### 2026-11-29: Phase 1 の実装
+
+- ユーザの確認を受けて Phase 1 を始めた。§3.3 の Phase 1 の 2 点を、S20 (操作の名前) と S21 (窓のテストの入口) に決めた。
+- 4.1.2 のとおり実装した。計画から決めたこと: 記録の関数を public にした (Phase 2 で使う)、Fit Model は記録しない、`updateRoleData()` と `updateRoleType()` を `applyRolesAndPositions()` に置き換えた、テストのための `objectName` に Delete Data と Apply のボタンを足した。
+- ユーザの確認の中で、写しの座標を値の `==` で比べているとの指摘を受けた。グリッドへの吸着で、同じ位置でも下の桁が違う値ができることを確かめ (0.1 から 3.0 のグリッドの幅のうち、0.5 の倍数でない幅で起きる)、座標をファイルの精度で比べることにした (S22)。この場合を確かめる試験 `positionPrecision` を足した。
+- 同じく、ユーザの指摘を受けて、記録中の操作の列を `FormationEditData` から `FormationEditHistory` に移した。1 手の作り方 (入れ子、変化のない記録は積まない、記録の途中は Undo しない) を履歴にまとめ、`FormationEditData` は写しを作って戻すことだけを受け持つ (4.1.2)。履歴だけで記録を確かめる試験 `historyRecord` を足した。あわせて、比べる関数の名前を `hasSameContents()` と `isSameAs()` にした (bool を返す関数の名前の付け方に合わせた)。`RecordScope` は public の関数だけを使うので、`FormationEditData` の中のクラスをやめ、`formation_edit_data.cpp` の中だけのクラスにした。写しのフィールドの 1 組のメンバは、構造体の名前と "state" が重ならないように `field_data_` にした (`current_data_` は、一覧で選んでいるデータと紛らわしい)。
+- 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 22 個 (新しい `formation_edit_history` の 20 の試験と `formation_editor_window` の 8 の試験を含む) が通った。修正を外すとテストが失敗する。Autotools の `make check` と `make distcheck` が通った (4.1.2)。
+- この後: ユーザが変更と画面の動きを確かめる (§5 の完了条件)。コミットしてプッシュし、CI を見る。

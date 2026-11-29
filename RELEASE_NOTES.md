@@ -167,6 +167,30 @@ This file summarizes new features and major changes as they are merged.
   They write `1234.0` now, as rcssmonitor does.
 - The manual of the export, `docs/export.md` (2026-11-28): saving the frame shown, the export dialog, the command line, the sizes of the files,
   and recipes of ffmpeg to edit the videos (still frames, pauses between the scenes, fading).
+- Undo and redo in the formation editor (2026-11-29):
+  - "Edit > Undo" (Ctrl+Z) and "Edit > Redo" (Ctrl+Shift+Z) of the formation editor undo and redo the changes of the training data and the roles:
+    Add Data, Insert Data, Replace Data, Delete Data, changing the order of the data, editing the coordinates in the data list,
+    "Open training data", and Apply of the panel. The items show the name of the operation, e.g. "Undo Add Data".
+  - Undo also puts back the ball and the players on the field and the selected data as they were before the operation.
+    Up to 100 steps are kept. New formation, Open formation and Clear All clear the history.
+    Moving the ball and the players on the field is not recorded by this change.
+  - An operation is now done completely or not at all:
+    Add Data in the pair mode reports the error and adds nothing when its paired data cannot be added (e.g. "Too near data"; the error was ignored and the first data was kept),
+    and Replace Data in the pair mode reports the error and changes nothing when its paired data cannot be added (only the first data was replaced).
+  - Insert Data in the pair mode with the ball on the center line (|y| < 0.5) inserts one data, as Add Data does (it failed with "Too near data").
+  - "Open training data" changes nothing when the file cannot be read (the data read halfway was kept).
+  - Apply sets the paired numbers of all the players at once, so that pairs can be exchanged (e.g. from 2-3 and 4-5 to 2-4 and 3-5). They were not changed, without an error.
+  - "Data is changed. Save?" is asked only when the training data or the roles differ from those opened or saved:
+    not after Apply without changes, and not after undoing back to the saved state.
+    The positions are compared at the precision saved in the file (0.01), so a position snapped to the grid is the same as the one read from the file.
+  - The index and the data list no longer select another data while they are updated after an edit.
+    For example, after deleting the last data with Player Auto Move, the ball and the players on the field were replaced by another data.
+  - librcsc of 2026-11-28 or later (the `develop` branch after PR #125) is required. With an older librcsc, the build fails
+    (`rcsc::FormationData` cannot be copied, and `rcsc::Formation::setPositionPairs()` is not found).
+  - With this librcsc, a formation file in which a player with the pair `-1` comes after the player referring to it is read with the pairs referring to each other,
+    so Apply without changes no longer reports "Inconsistency detected." for such a file. A JSON formation file whose pairs are inconsistent cannot be opened.
+  - New tests: `formation_edit_history` (the history and the edits of the formation editor) and `formation_editor_window` (Undo and Redo of the window),
+    with `test/data/formation_undo.conf`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

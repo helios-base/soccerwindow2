@@ -23,7 +23,7 @@ For a quick start, see [README.md](../README.md).
 | Qt WebSockets | the same version as Qt | optional, for the WebSocket connection to rcssserver |
 | CMake | 3.16 or later | for the CMake build (recommended) |
 | Autoconf / Automake | | for the Autotools build |
-| librcsc | the latest version | https://github.com/helios-base/librcsc (the `develop` branch is the latest). 2026-11-25 (PR #123) or later is required |
+| librcsc | the latest version | https://github.com/helios-base/librcsc (the `develop` branch is the latest). 2026-11-28 (PR #125) or later is required |
 | zlib | | optional, to save game logs in gzip (gzip game logs are read by librcsc; see [How game logs are read](#how-game-logs-are-read)) |
 | libdeflate | | optional, for librcsc to read gzip game logs faster (see [How game logs are read](#how-game-logs-are-read)) |
 | ffmpeg | | optional, at run time: the videos of "File > Export Images / Video" ([export.md](export.md)), run as a program (`ffmpeg` on Ubuntu), with libx264 for H.264. The test of the videos (`ffmpeg_sink`) uses it if it is installed |
@@ -262,6 +262,10 @@ The tests are:
   as in the CMake Qt6 jobs of the CI, which install ffmpeg.
 - `export_batch` (CMake only, with Qt Test): checks the export from the command line: the options, the ranges (the goals and the parts of the game),
   the images, the videos with a fake ffmpeg, and the failures and their reasons.
+- `formation_edit_history`, `formation_editor_window` (CMake only, with Qt Test): check Undo and Redo of the formation editor
+  (`docs/plan/2026-11-28-01_formation-editor-undo.md`) with `test/data/formation_undo.conf`: the history, the edits of the training data
+  and the roles undone and redone (including the model and the state on the field), the failed edits that change nothing,
+  the check of the changes to save, and the Undo and Redo items and keys of the window.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
   (see [Testing the connection with rcssserver](#testing-the-connection-with-rcssserver)).
   It is skipped unless the environment variable `RCSSSERVER` is set.

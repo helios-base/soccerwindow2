@@ -62,6 +62,15 @@ public:
     void selectData( int idx );
     void unselectData();
 
+    /*!
+      \brief check if a value of the list is being edited. Undo and redo are
+      not done while it is edited (docs/plan/2026-11-28-01_formation-editor-undo.md S11).
+    */
+    bool isEditing() const
+      {
+          return this->state() == QAbstractItemView::EditingState;
+      }
+
 protected:
 
     void showEvent( QShowEvent * event );
