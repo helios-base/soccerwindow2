@@ -173,7 +173,7 @@ This file summarizes new features and major changes as they are merged.
     "Open training data", and Apply of the panel. The items show the name of the operation, e.g. "Undo Add Data".
   - Undo also puts back the ball and the players on the field and the selected data as they were before the operation.
     Up to 100 steps are kept. New formation, Open formation and Clear All clear the history.
-    Moving the ball and the players on the field is not recorded by this change.
+    Moving the ball and the players on the field is recorded since 2026-11-30 (the next item).
   - An operation is now done completely or not at all:
     Add Data in the pair mode reports the error and adds nothing when its paired data cannot be added (e.g. "Too near data"; the error was ignored and the first data was kept),
     and Replace Data in the pair mode reports the error and changes nothing when its paired data cannot be added (only the first data was replaced).
@@ -191,6 +191,19 @@ This file summarizes new features and major changes as they are merged.
     so Apply without changes no longer reports "Inconsistency detected." for such a file. A JSON formation file whose pairs are inconsistent cannot be opened.
   - New tests: `formation_edit_history` (the history and the edits of the formation editor) and `formation_editor_window` (Undo and Redo of the window),
     with `test/data/formation_undo.conf`.
+- Undo of the operations on the field in the formation editor (2026-11-30):
+  - Dragging a player ("Move Player 7"; one drag is one step), moving the ball by a drag or the right button ("Move Ball"),
+    and ReverseY ("ReverseY") are recorded and can be undone. Moving the ball by Ball Sync Move is not recorded.
+  - Consecutive moves of the ball are one step, so that moving the ball many times to see the positions of the model does not fill the history.
+    One undo puts back the state before the first move, including the players arranged by hand that Player Auto Move replaced.
+    Another operation between the moves starts a new step, and moving the ball back to where it started leaves no step.
+  - Ctrl+Z and Ctrl+Shift+Z also work in the main window, where the field is operated, while the formation editor is shown.
+    A text field or a spin box with the focus keeps the keys for its own undo. Undo and Redo are disabled while the formation editor is hidden.
+    Undo is refused while a drag is in progress.
+  - Pressing the left button on the ball or a player no longer moves it to the pressed point: it moves with the first move of the mouse,
+    with the snap and the pair mode. A click without a move changes nothing and is not recorded.
+  - ReverseY updates the panel.
+  - New tests of the operations on the field, and of a key that works in all the windows not being assigned to another action (`gui_smoke`).
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

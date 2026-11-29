@@ -379,6 +379,8 @@ MainWindow::init()
              this, SIGNAL( viewUpdated() ) );
     connect( M_field_canvas, SIGNAL( feditObjectMoved() ),
              M_formation_editor_window, SLOT( updatePanel() ) );
+    connect( M_field_canvas, SIGNAL( feditEdited() ),
+             M_formation_editor_window, SLOT( updateUndoActions() ) );
     connect( M_log_player, &LogPlayer::updated,
              [this]()
                {

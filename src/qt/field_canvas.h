@@ -175,6 +175,14 @@ signals:
 
     void feditObjectMoved();
 
+    /*!
+      \brief an operation of the formation editor on the field is finished
+      and may be a step of the history: a drag is released, or the ball is
+      moved by the right button
+      (docs/plan/2026-11-28-01_formation-editor-undo.md S14)
+    */
+    void feditEdited();
+
 };
 
 #endif

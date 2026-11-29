@@ -84,7 +84,8 @@ struct FormationEditState {
   An operation is recorded between beginRecord() and endRecord(). Records
   can be nested: only the outermost one makes a step, and only when the
   state was changed. Each step has the name of the operation and the
-  snapshot to go back to.
+  snapshot to go back to. Consecutive records of an operation that merges
+  (moving the ball) make one step (D7).
 */
 class FormationEditHistory {
 public:
@@ -98,9 +99,17 @@ private:
     struct Step {
         std::string name_; //!< the name of the operation
         FormationEditState state_; //!< the snapshot to go back to
+        bool merge_ = false; //!< true if the operation merges into the last step of the same name (D7)
     };
 
     std::size_t M_limit; //!< the maximum number of the steps
+
+    /*!
+      true if the last step to undo was made by a record that merges, and
+      nothing has been undone, redone or recorded after it: the next record
+      of the same name that merges continues it (D7)
+    */
+    bool M_merging;
 
     /*!
       the operations being recorded, each with the snapshot before it. the
@@ -143,14 +152,20 @@ public:
       \brief start recording an operation
       \param name the name of the operation, e.g. "Add Data"
       \param before the snapshot before the operation
+      \param merge true if consecutive records of the operation make one step,
+      e.g. moving the ball (D7)
     */
     void beginRecord( const std::string & name,
-                      FormationEditState before );
+                      FormationEditState before,
+                      const bool merge = false );
 
     /*!
       \brief end recording the last operation started. The outermost record
       adds a step if the current snapshot differs from the one before it (S8).
-      Nothing is done if no operation is being recorded.
+      A record that merges continues the last step instead, if that step was
+      made by the same operation just before; the step is removed if the
+      state is back to its snapshot (D7). Nothing is done if no operation is
+      being recorded.
       \param current the snapshot after the operation
     */
     void endRecord( const FormationEditState & current );

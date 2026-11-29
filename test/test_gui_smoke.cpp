@@ -9,6 +9,8 @@
     when MainWindow and the other windows and dialogs are created,
   - the main shortcut keys are assigned as expected,
   - no shortcut key is assigned to two or more actions in the same window,
+    and a key that works in all the windows (Qt::ApplicationShortcut, e.g.
+    Undo of the formation editor) is not assigned to another action,
   - the palette of the desktop is used by default (System), the color scheme
     (System, Light or Dark) can be changed from the menu and the command line
     option, and the selection from the menu is used at the next start,
@@ -343,6 +345,7 @@ private slots:
     void shortcut_data();
     void shortcut();
     void noDuplicatedShortcut();
+    void noApplicationShortcutConflict();
 };
 
 /*-------------------------------------------------------------------*/
@@ -1354,6 +1357,73 @@ GuiSmokeTest::noDuplicatedShortcut()
     }
 
     QVERIFY2( duplicated.isEmpty(), qPrintable( duplicated.join( QLatin1Char( '\n' ) ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  a key of an action that works in all the windows (Qt::ApplicationShortcut)
+  is not assigned to another action of any window
+  (docs/plan/2026-11-28-01_formation-editor-undo.md S15)
+*/
+void
+GuiSmokeTest::noApplicationShortcutConflict()
+{
+    QVERIFY( M_main_window );
+
+    QList< QAction * > actions;
+    for ( QWidget * top : QApplication::topLevelWidgets() )
+    {
+        for ( QAction * act : top->findChildren< QAction * >() )
+        {
+            if ( owner_window( act )
+                 && ! actions.contains( act ) )
+            {
+                actions << act;
+            }
+        }
+    }
+
+    const auto name = []( const QAction * act )
+                        {
+                            return act->objectName().isEmpty()
+                                ? act->text()
+                                : act->objectName();
+                        };
+
+    int application_keys = 0;
+    QStringList conflicts;
+    for ( const QAction * act : actions )
+    {
+        if ( act->shortcutContext() != Qt::ApplicationShortcut )
+        {
+            continue;
+        }
+
+        for ( const QKeySequence & key : act->shortcuts() )
+        {
+            if ( key.isEmpty() )
+            {
+                continue;
+            }
+
+            ++application_keys;
+            for ( const QAction * other : actions )
+            {
+                if ( other != act
+                     && other->shortcuts().contains( key ) )
+                {
+                    conflicts << QString( "%1: %2 and %3" )
+                        .arg( key.toString( QKeySequence::PortableText ),
+                              name( act ),
+                              name( other ) );
+                }
+            }
+        }
+    }
+
+    // at least Undo and Redo of the formation editor
+    QVERIFY( application_keys >= 2 );
+    QVERIFY2( conflicts.isEmpty(), qPrintable( conflicts.join( QLatin1Char( '\n' ) ) ) );
 }
 
 /*-------------------------------------------------------------------*/

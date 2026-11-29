@@ -163,7 +163,6 @@ private:
 
     void showWarningMessage( const std::string & err );
 
-    void updateUndoActions();
     void updateViewsAfterEdit();
 
     bool checkConsistency();
@@ -186,6 +185,7 @@ protected:
 
 public slots:
     void updatePanel();
+    void updateUndoActions();
 
 private slots:
 

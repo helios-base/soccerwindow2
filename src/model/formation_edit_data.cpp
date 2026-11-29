@@ -111,11 +111,12 @@ private:
 
 public:
     RecordScope( FormationEditData & data,
-                 const std::string & name )
+                 const std::string & name,
+                 const bool merge = false )
         : M_data( data ),
           M_committed( false )
       {
-          M_data.beginEdit( name );
+          M_data.beginEdit( name, merge );
       }
 
     ~RecordScope()
@@ -170,7 +171,8 @@ FormationEditData::init()
         M_current_state.players_[i].assign( -3.0 * i + 3.0, -37.0 );
     }
 
-    //M_select_type = NO_SELECT;
+    // the drag being recorded is cleared with the history
+    M_select_type = NO_SELECT;
     M_select_index = 0;
 
     M_triangulation.clear();
@@ -593,9 +595,10 @@ FormationEditData::restoreState( const FormationEditState & state )
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditData::beginEdit( const std::string & name )
+FormationEditData::beginEdit( const std::string & name,
+                              const bool merge )
 {
-    M_history.beginRecord( name, makeState() );
+    M_history.beginRecord( name, makeState(), merge );
 }
 
 /*-------------------------------------------------------------------*/
@@ -757,6 +760,18 @@ FormationEditData::moveBallTo( const double x,
     }
 }
 
+/*-------------------------------------------------------------------*/
+void
+FormationEditData::placeBallAt( const double x,
+                                const double y )
+{
+    // consecutive moves of the ball are one step (D7)
+    RecordScope record( *this, "Move Ball", true );
+
+    moveBallTo( x, y );
+
+    record.commit();
+}
 
 /*-------------------------------------------------------------------*/
 void
@@ -850,6 +865,9 @@ bool
 FormationEditData::selectObject( const double x,
                                  const double y )
 {
+    // a drag not released (e.g. the release was not received): end it first
+    releaseObject();
+
     const Vector2D pos( x, y );
     const double dist2_thr = 1.5 * 1.5;
 
@@ -886,19 +904,24 @@ FormationEditData::selectObject( const double x,
         }
     }
 
-    //
-    // update the current state according to the given position
-    //
-    if ( M_select_type == SELECT_BALL )
+    if ( M_select_type == NO_SELECT )
     {
-        M_current_state.ball_ = pos;
-    }
-    else if ( M_select_type == SELECT_PLAYER )
-    {
-        M_current_state.players_[M_select_index] = pos;
+        return false;
     }
 
-    return ( M_select_type != NO_SELECT );
+    // The position is not written here: the first move places it, with the
+    // snap and the pair mode, and a click without a move changes nothing.
+    // The drag is one step (docs/plan/2026-11-28-01_formation-editor-undo.md
+    // S14). Consecutive moves of the ball are one step (D7).
+    if ( M_select_type == SELECT_BALL )
+    {
+        beginEdit( "Move Ball", true );
+    }
+    else
+    {
+        beginEdit( "Move Player " + std::to_string( M_select_index + 1 ) );
+    }
+    return true;
 }
 
 /*-------------------------------------------------------------------*/
@@ -908,13 +931,16 @@ FormationEditData::selectObject( const double x,
 bool
 FormationEditData::releaseObject()
 {
-    if ( M_select_type != NO_SELECT )
+    if ( M_select_type == NO_SELECT )
     {
-        M_select_type = NO_SELECT;
-        return true;
+        return false;
     }
 
-    return false;
+    M_select_type = NO_SELECT;
+
+    // a step only if the drag changed something (S8, S14)
+    endEdit();
+    return true;
 }
 
 /*-------------------------------------------------------------------*/
@@ -1308,9 +1334,13 @@ FormationEditData::reverseY()
         return;
     }
 
+    RecordScope record( *this, "ReverseY" );
+
     M_current_state.ball_.y *= -1.0;
 
     reverseYImpl( &M_current_state.players_ );
+
+    record.commit();
 }
 
 /*-------------------------------------------------------------------*/

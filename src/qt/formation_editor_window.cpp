@@ -215,9 +215,13 @@ FormationEditorWindow::createActionsEdit()
 {
     // undo and redo (docs/plan/2026-11-28-01_formation-editor-undo.md S10).
     // The text has the name of the operation (updateUndoActions()).
+    // The keys work also in the main window, where the field is operated,
+    // while this window is shown (S15). A line edit or a spin box with the
+    // focus takes them for its own undo.
     M_undo_act = new QAction( tr( "Undo" ), this );
     M_undo_act->setObjectName( "formation_editor_undo" );
     M_undo_act->setShortcuts( QKeySequence::Undo );
+    M_undo_act->setShortcutContext( Qt::ApplicationShortcut );
     M_undo_act->setStatusTip( tr( "Undo the last edit." ) );
     M_undo_act->setEnabled( false );
     connect( M_undo_act, SIGNAL( triggered() ), this, SLOT( undo() ) );
@@ -226,6 +230,7 @@ FormationEditorWindow::createActionsEdit()
     M_redo_act = new QAction( tr( "Redo" ), this );
     M_redo_act->setObjectName( "formation_editor_redo" );
     M_redo_act->setShortcuts( QKeySequence::Redo );
+    M_redo_act->setShortcutContext( Qt::ApplicationShortcut );
     M_redo_act->setStatusTip( tr( "Redo the last undone edit." ) );
     M_redo_act->setEnabled( false );
     connect( M_redo_act, SIGNAL( triggered() ), this, SLOT( redo() ) );
@@ -352,6 +357,7 @@ FormationEditorWindow::createActionsEdit()
     M_reverse_y_act = new QAction( UIIcon::fromName( "reverse" ),
                                    tr( "ReverseY" ),
                                    this );
+    M_reverse_y_act->setObjectName( "formation_editor_reverse_y" );
     M_reverse_y_act->setToolTip( tr( "Reverse Y positions." ) );
     M_reverse_y_act->setStatusTip( tr( "Reverse Y positions." ) );
     connect( M_reverse_y_act, SIGNAL( triggered() ), this, SLOT( reverseY() ) );
@@ -882,21 +888,24 @@ FormationEditorWindow::showWarningMessage( const std::string & err )
 /*!
   enable or disable Undo and Redo, and show the names of the operations in
   their texts (docs/plan/2026-11-28-01_formation-editor-undo.md S10).
-  They are updated even if the window is hidden (S12).
+  The texts are updated even if the window is hidden (S12). They are
+  disabled while the window is hidden, because their keys work in all the
+  windows (S15).
 */
 void
 FormationEditorWindow::updateUndoActions()
 {
     std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    const bool shown = this->isVisible();
 
     const bool can_undo = ( ptr && ptr->canUndo() );
-    M_undo_act->setEnabled( can_undo );
+    M_undo_act->setEnabled( shown && can_undo );
     M_undo_act->setText( can_undo
                          ? tr( "Undo %1" ).arg( QString::fromStdString( ptr->undoName() ) )
                          : tr( "Undo" ) );
 
     const bool can_redo = ( ptr && ptr->canRedo() );
-    M_redo_act->setEnabled( can_redo );
+    M_redo_act->setEnabled( shown && can_redo );
     M_redo_act->setText( can_redo
                          ? tr( "Redo %1" ).arg( QString::fromStdString( ptr->redoName() ) )
                          : tr( "Redo" ) );
@@ -1284,6 +1293,9 @@ FormationEditorWindow::hideEvent( QHideEvent * event )
 {
     QMainWindow::hideEvent( event );
 
+    // their keys would work in the other windows (S15)
+    updateUndoActions();
+
     Options::instance().setFeditMode( false );
     emit editorUpdated();
 }
@@ -1660,6 +1672,13 @@ FormationEditorWindow::undo()
         return;
     }
 
+    // not while dragging on the field (S11)
+    if ( ptr->isRecording() )
+    {
+        this->statusBar()->showMessage( tr( "Finish the operation on the field to undo." ), 2000 );
+        return;
+    }
+
     const QString name = QString::fromStdString( ptr->undoName() );
     if ( ! ptr->undo() )
     {
@@ -1683,6 +1702,12 @@ FormationEditorWindow::redo()
     if ( M_tree_view->isEditing() )
     {
         this->statusBar()->showMessage( tr( "Finish editing the data list to redo." ), 2000 );
+        return;
+    }
+
+    if ( ptr->isRecording() )
+    {
+        this->statusBar()->showMessage( tr( "Finish the operation on the field to redo." ), 2000 );
         return;
     }
 
@@ -1851,8 +1876,9 @@ FormationEditorWindow::reverseY()
 
     std::cerr << "(FormationEditorWindow::reverseY)" << std::endl;
 
+    // one step "ReverseY" (S14)
     ptr->reverseY();
-    emit editorUpdated();
+    updateViewsAfterEdit();
 }
 
 /*-------------------------------------------------------------------*/

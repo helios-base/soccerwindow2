@@ -37,6 +37,7 @@
 #include <QtWidgets>
 #include <QtTest>
 
+#include "field_canvas.h"
 #include "formation_data_view.h"
 #include "formation_edit_data.h"
 #include "formation_editor_window.h"
@@ -118,6 +119,38 @@ fieldText( const FormationEditData & edit )
     return text;
 }
 
+/*!
+  a window that stands for the main window, where the field is operated:
+  a button and a line edit to have the focus
+*/
+class OtherWindow
+    : public QWidget {
+public:
+    QPushButton * M_button;
+    QLineEdit * M_line_edit;
+
+    OtherWindow()
+        : M_button( new QPushButton( "button" ) ),
+          M_line_edit( new QLineEdit() )
+      {
+          QVBoxLayout * layout = new QVBoxLayout( this );
+          layout->addWidget( M_button );
+          layout->addWidget( M_line_edit );
+      }
+
+    //! show and activate it
+    bool activate()
+      {
+          this->show();
+          if ( ! QTest::qWaitForWindowExposed( this ) )
+          {
+              return false;
+          }
+          QApplication::setActiveWindow( this );
+          return QTest::qWaitForWindowActive( this );
+      }
+};
+
 }
 
 /*-------------------------------------------------------------------*/
@@ -144,6 +177,7 @@ private:
     QSpinBox * indexSpinBox() { return find< QSpinBox >( "formation_editor_index" ); }
     FormationDataView * dataView() { return find< FormationDataView >( "formation_editor_data_view" ); }
     QPushButton * applyButton() { return find< QPushButton >( "formation_editor_apply" ); }
+    QAction * reverseYAction() { return find< QAction >( "formation_editor_reverse_y" ); }
 
     std::shared_ptr< FormationEditData > editData()
       {
@@ -209,6 +243,10 @@ private slots:
     void noUndoWhileEditing();
     void historyClearedByOpen();
     void historyClearedByNew();
+    void keysInOtherWindow();
+    void keysDisabledWhileHidden();
+    void reverseY();
+    void fieldCanvas();
 };
 
 /*-------------------------------------------------------------------*/
@@ -436,6 +474,151 @@ TestFormationEditorWindow::historyClearedByNew()
     QVERIFY( ! editData()->canRedo() );
     QVERIFY( ! undoAction()->isEnabled() );
     QVERIFY( ! redoAction()->isEnabled() );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  the keys work in another window (the main window) while the editor is
+  shown. A line edit with the focus takes them for its own undo (S15).
+*/
+void
+TestFormationEditorWindow::keysInOtherWindow()
+{
+    editData()->moveBallTo( 10.0, 5.0 );
+    addDataAction()->trigger();
+    QCOMPARE( dataCount(), 6 );
+
+    OtherWindow other;
+    QVERIFY( other.activate() );
+
+    other.M_button->setFocus();
+    QTest::keySequence( other.M_button, QKeySequence( QKeySequence::Undo ) );
+    QCOMPARE( dataCount(), 5 );
+    QTest::keySequence( other.M_button, QKeySequence( QKeySequence::Redo ) );
+    QCOMPARE( dataCount(), 6 );
+
+    other.M_line_edit->setFocus();
+    QTest::keyClicks( other.M_line_edit, "abc" );
+    QTest::keySequence( other.M_line_edit, QKeySequence( QKeySequence::Undo ) );
+    QVERIFY( other.M_line_edit->text() != QLatin1String( "abc" ) );
+    QCOMPARE( dataCount(), 6 );
+}
+
+/*-------------------------------------------------------------------*/
+//! the editor hidden: Undo and Redo are disabled, and their keys do nothing (S15)
+void
+TestFormationEditorWindow::keysDisabledWhileHidden()
+{
+    editData()->moveBallTo( 10.0, 5.0 );
+    addDataAction()->trigger();
+    QVERIFY( undoAction()->isEnabled() );
+
+    M_window->hide();
+    QVERIFY( ! undoAction()->isEnabled() );
+    QCOMPARE( undoAction()->text(), QString( "Undo Add Data" ) );
+
+    OtherWindow other;
+    QVERIFY( other.activate() );
+    other.M_button->setFocus();
+    QTest::keySequence( other.M_button, QKeySequence( QKeySequence::Undo ) );
+    QCOMPARE( dataCount(), 6 );
+
+    M_window->show();
+    QVERIFY( QTest::qWaitForWindowExposed( M_window.get() ) );
+    QVERIFY( undoAction()->isEnabled() );
+}
+
+/*-------------------------------------------------------------------*/
+//! ReverseY is one step, and the views are updated (S14)
+void
+TestFormationEditorWindow::reverseY()
+{
+    // the data 1 on the field: the ball at (-30, -20)
+    Options::instance().setFeditPlayerAutoMove( true );
+    indexSpinBox()->setValue( 2 );
+    QCOMPARE( editData()->currentState().ball_.y, -20.0 );
+
+    reverseYAction()->trigger();
+    QCOMPARE( editData()->currentState().ball_.y, 20.0 );
+    QVERIFY( undoAction()->isEnabled() );
+    QCOMPARE( undoAction()->text(), QString( "Undo ReverseY" ) );
+
+    undoAction()->trigger();
+    QCOMPARE( editData()->currentState().ball_.y, -20.0 );
+    QCOMPARE( editData()->currentIndex(), 1 );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  a drag and the right button on the field (FieldCanvas): a step for the
+  drag, and one for the consecutive moves of the ball (D7). feditEdited()
+  updates Undo, as connected by the main window. A click without a move is
+  no step (S14).
+*/
+void
+TestFormationEditorWindow::fieldCanvas()
+{
+    // the data 0 on the field: the player 7 at (0, -12)
+    Options::instance().setFeditPlayerAutoMove( true );
+    indexSpinBox()->setValue( 1 );
+    Options::instance().setFeditPlayerAutoMove( false );
+
+    FieldCanvas canvas( *M_main_data );
+    connect( &canvas, SIGNAL( feditEdited() ), M_window.get(), SLOT( updateUndoActions() ) );
+    QSignalSpy edited( &canvas, SIGNAL( feditEdited() ) );
+
+    canvas.resize( 640, 480 );
+    canvas.show();
+    QVERIFY( QTest::qWaitForWindowExposed( &canvas ) );
+    canvas.repaint(); // the scale and the center of the field
+
+    const Options & opt = Options::instance();
+    const auto screen = [&opt]( const double x, const double y )
+                          {
+                              return QPoint( qRound( opt.absScreenX( x ) ),
+                                             qRound( opt.absScreenY( y ) ) );
+                          };
+
+    const rcsc::Vector2D p7 = editData()->currentState().players_[6];
+    const QPoint from = screen( p7.x, p7.y );
+    const QPoint to = screen( p7.x + 5.0, p7.y + 3.0 );
+
+    // a click without a move
+    QTest::mousePress( &canvas, Qt::LeftButton, Qt::NoModifier, from );
+    QVERIFY( editData()->isRecording() );
+    QTest::mouseRelease( &canvas, Qt::LeftButton, Qt::NoModifier, from );
+    QVERIFY( ! editData()->isRecording() );
+    QCOMPARE( editData()->history().undoCount(), std::size_t( 0 ) );
+
+    // a drag
+    // FieldCanvas takes the moves after the first one as a drag
+    QTest::mousePress( &canvas, Qt::LeftButton, Qt::NoModifier, from );
+    for ( const QPoint & p : { ( from + to ) / 2, to } )
+    {
+        QMouseEvent move( QEvent::MouseMove, QPointF( p ), QPointF( canvas.mapToGlobal( p ) ),
+                          Qt::NoButton, Qt::LeftButton, Qt::NoModifier );
+        QApplication::sendEvent( &canvas, &move );
+    }
+    QTest::mouseRelease( &canvas, Qt::LeftButton, Qt::NoModifier, to );
+    QCOMPARE( edited.count(), 2 );
+    QCOMPARE( editData()->history().undoCount(), std::size_t( 1 ) );
+    QVERIFY( editData()->currentState().players_[6].dist( p7 ) > 4.0 );
+    QVERIFY( undoAction()->isEnabled() );
+    QCOMPARE( undoAction()->text(), QString( "Undo Move Player 7" ) );
+
+    // the right button, twice: one step (D7)
+    QTest::mousePress( &canvas, Qt::RightButton, Qt::NoModifier, screen( 10.0, 5.0 ) );
+    QTest::mouseRelease( &canvas, Qt::RightButton, Qt::NoModifier, screen( 10.0, 5.0 ) );
+    QTest::mousePress( &canvas, Qt::RightButton, Qt::NoModifier, screen( 20.0, -5.0 ) );
+    QTest::mouseRelease( &canvas, Qt::RightButton, Qt::NoModifier, screen( 20.0, -5.0 ) );
+    QCOMPARE( edited.count(), 4 );
+    QCOMPARE( editData()->history().undoCount(), std::size_t( 2 ) );
+    QCOMPARE( undoAction()->text(), QString( "Undo Move Ball" ) );
+
+    undoAction()->trigger();
+    undoAction()->trigger();
+    QCOMPARE( editData()->currentState().players_[6].x, p7.x );
+    QCOMPARE( editData()->currentState().players_[6].y, p7.y );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationEditorWindow )

@@ -202,6 +202,22 @@ private:
           return edit;
       }
 
+    //! open the test formation, with the data of the index on the field
+    std::shared_ptr< FormationEditData > openOnData( const int index )
+      {
+          std::shared_ptr< FormationEditData > edit = open();
+          if ( ! edit )
+          {
+              return edit;
+          }
+
+          Options & opt = Options::instance();
+          opt.setFeditPlayerAutoMove( true );
+          const bool ok = edit->setCurrentIndex( index );
+          opt.setFeditPlayerAutoMove( false );
+          return ok ? edit : std::shared_ptr< FormationEditData >();
+      }
+
 private slots:
 
     void init()
@@ -219,6 +235,7 @@ private slots:
     void history();
     void historyLimit();
     void historyRecord();
+    void historyMerge();
     void openedFormation();
     void addData();
     void pairModeAdd();
@@ -236,6 +253,12 @@ private slots:
     void openTrainingData();
     void modified();
     void positionPrecision();
+    void dragPlayer();
+    void pairModeDrag();
+    void dragBall();
+    void placeBall();
+    void reverseY();
+    void unreleasedDrag();
 };
 
 /*-------------------------------------------------------------------*/
@@ -370,6 +393,81 @@ TestFormationEditHistory::historyRecord()
     QVERIFY( ! h.isRecording() );
     QVERIFY( ! h.canUndo() );
     QVERIFY( ! h.canRedo() );
+}
+
+/*-------------------------------------------------------------------*/
+//! FormationEditHistory: consecutive records that merge make one step (D7)
+void
+TestFormationEditHistory::historyMerge()
+{
+    FormationEditHistory h;
+
+    // consecutive: one step, with the snapshot before the first one
+    h.beginRecord( "Move Ball", stateWithIndex( 0 ), true );
+    h.endRecord( stateWithIndex( 1 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 1 ), true );
+    h.endRecord( stateWithIndex( 2 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 1 ) );
+    QCOMPARE( h.undoState()->current_index_, 0 );
+
+    // a record without a change does not end them
+    h.beginRecord( "Move Ball", stateWithIndex( 2 ), true );
+    h.endRecord( stateWithIndex( 2 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 2 ), true );
+    h.endRecord( stateWithIndex( 3 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 1 ) );
+
+    // records that do not merge, or of another name, are steps
+    h.beginRecord( "Move Ball", stateWithIndex( 3 ) );
+    h.endRecord( stateWithIndex( 4 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 2 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 4 ), true );
+    h.endRecord( stateWithIndex( 5 ) );
+    h.beginRecord( "Other", stateWithIndex( 5 ), true );
+    h.endRecord( stateWithIndex( 6 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 4 ) );
+
+    // after undo and redo, a new step
+    h.beginRecord( "Other", stateWithIndex( 6 ), true );
+    h.endRecord( stateWithIndex( 7 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 4 ) );
+    h.undone( stateWithIndex( 7 ) );
+    h.redone( stateWithIndex( 5 ) );
+    h.beginRecord( "Other", stateWithIndex( 7 ), true );
+    h.endRecord( stateWithIndex( 8 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 5 ) );
+
+    // back to the snapshot of the step: the step is removed, and the next
+    // record is a new step
+    h.beginRecord( "Other", stateWithIndex( 8 ), true );
+    h.endRecord( stateWithIndex( 7 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 4 ) );
+    QCOMPARE( h.undoName(), std::string( "Other" ) );
+    QCOMPARE( h.undoState()->current_index_, 5 );
+    h.beginRecord( "Other", stateWithIndex( 7 ), true );
+    h.endRecord( stateWithIndex( 9 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 5 ) );
+
+    // after undo, a new step: not merged into the step before the one undone
+    h.clear();
+    h.beginRecord( "Move Ball", stateWithIndex( 0 ), true );
+    h.endRecord( stateWithIndex( 1 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 1 ) );
+    h.endRecord( stateWithIndex( 2 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 2 ), true );
+    h.endRecord( stateWithIndex( 3 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 3 ) );
+    h.undone( stateWithIndex( 3 ) );
+    h.beginRecord( "Move Ball", stateWithIndex( 2 ), true );
+    h.endRecord( stateWithIndex( 4 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 3 ) );
+    QCOMPARE( h.undoState()->current_index_, 2 );
+
+    // clear() ends them
+    h.clear();
+    h.beginRecord( "Move Ball", stateWithIndex( 0 ), true );
+    h.endRecord( stateWithIndex( 1 ) );
+    QCOMPARE( h.undoCount(), std::size_t( 1 ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -886,6 +984,197 @@ TestFormationEditHistory::positionPrecision()
     QCOMPARE( edit->history().undoCount(), steps + 1 );
     QCOMPARE( edit->undoName(), std::string( "Replace Data" ) );
     QVERIFY( edit->isModified() );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  a drag on the field is one step "Move Player N". Pressing does not write
+  the position, and a click without a move is no step. No undo while
+  dragging (S11, S14).
+*/
+void
+TestFormationEditHistory::dragPlayer()
+{
+    // the player 7 of the data 0 is at (0, -12)
+    std::shared_ptr< FormationEditData > edit = openOnData( 0 );
+    QVERIFY( edit );
+    const QString before = describe( *edit );
+
+    // a click without a move
+    QVERIFY( edit->selectObject( 0.5, -12.5 ) );
+    QCOMPARE( edit->selectType(), FormationEditData::SELECT_PLAYER );
+    QCOMPARE( edit->selectIndex(), 6 );
+    QVERIFY( edit->isRecording() );
+    QCOMPARE( describe( *edit ), before );
+    QVERIFY( edit->releaseObject() );
+    QVERIFY( ! edit->isRecording() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 0 ) );
+    QVERIFY( ! edit->releaseObject() );
+
+    // a drag
+    QVERIFY( edit->selectObject( 0.5, -12.5 ) );
+    QVERIFY( edit->moveSelectObjectTo( 3.0, -10.0 ) );
+    QVERIFY( edit->moveSelectObjectTo( 5.0, -9.0 ) );
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->undoName(), std::string( "Move Player 7" ) );
+    QCOMPARE( edit->currentState().players_[6].x, 5.0 );
+    QCOMPARE( edit->currentState().players_[6].y, -9.0 );
+    const QString after = describe( *edit );
+
+    // no undo while dragging
+    QVERIFY( edit->selectObject( 5.0, -9.0 ) );
+    QVERIFY( ! edit->canUndo() );
+    QVERIFY( ! edit->undo() );
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+    QVERIFY( edit->redo() );
+    QCOMPARE( describe( *edit ), after );
+}
+
+/*-------------------------------------------------------------------*/
+//! a drag in the pair mode moves the paired player too; undo puts both back
+void
+TestFormationEditHistory::pairModeDrag()
+{
+    // the ball of the data 0 is on the center line, and 7 and 8 are paired
+    std::shared_ptr< FormationEditData > edit = openOnData( 0 );
+    QVERIFY( edit );
+    Options::instance().setFeditPairMode( true );
+    const QString before = describe( *edit );
+
+    QVERIFY( edit->selectObject( 0.0, -12.0 ) );
+    QVERIFY( edit->moveSelectObjectTo( 4.0, -10.0 ) );
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->currentState().players_[6].y, -10.0 );
+    QCOMPARE( edit->currentState().players_[7].x, 4.0 );
+    QCOMPARE( edit->currentState().players_[7].y, 10.0 );
+
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+}
+
+/*-------------------------------------------------------------------*/
+//! a drag of the ball: Data Auto Select changes the index, and undo puts it back
+void
+TestFormationEditHistory::dragBall()
+{
+    std::shared_ptr< FormationEditData > edit = openOnData( 0 );
+    QVERIFY( edit );
+    Options & opt = Options::instance();
+    opt.setFeditDataAutoSelect( true );
+    opt.setFeditPlayerAutoMove( true );
+    const QString before = describe( *edit );
+
+    // onto the ball of the data 1
+    QVERIFY( edit->selectObject( 0.3, 0.3 ) );
+    QCOMPARE( edit->selectType(), FormationEditData::SELECT_BALL );
+    QVERIFY( edit->moveSelectObjectTo( -30.0, -20.0 ) );
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->undoName(), std::string( "Move Ball" ) );
+    QCOMPARE( edit->currentIndex(), 1 );
+    QCOMPARE( edit->currentState().players_[6].x, -18.0 );
+
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+    QCOMPARE( edit->currentIndex(), 0 );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  the ball moved by the right button and by drags: consecutive moves are one
+  step "Move Ball", which goes back to the state before the first one.
+  Another operation between them starts a new step (D7).
+*/
+void
+TestFormationEditHistory::placeBall()
+{
+    // the ball of the data 0 is at (0, 0)
+    std::shared_ptr< FormationEditData > edit = openOnData( 0 );
+    QVERIFY( edit );
+    const QString before = describe( *edit );
+
+    edit->placeBallAt( 10.0, 5.0 );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->undoName(), std::string( "Move Ball" ) );
+    QCOMPARE( edit->currentState().ball_.x, 10.0 );
+
+    // more moves by the right button and by a drag: the same step
+    edit->placeBallAt( 20.0, -5.0 );
+    QVERIFY( edit->selectObject( 20.0, -5.0 ) );
+    QVERIFY( edit->moveSelectObjectTo( 25.0, -6.0 ) );
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->currentState().ball_.x, 25.0 );
+
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 0 ) );
+
+    // after undo, a move is a new step
+    QVERIFY( edit->redo() );
+    edit->placeBallAt( 10.0, 5.0 );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 2 ) );
+
+    // another operation between moves: a new step for the next move
+    QVERIFY( edit->selectObject( 0.0, -12.0 ) );
+    QVERIFY( edit->moveSelectObjectTo( 5.0, -9.0 ) );
+    QVERIFY( edit->releaseObject() );
+    edit->placeBallAt( -10.0, 0.0 );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 4 ) );
+    QCOMPARE( edit->undoName(), std::string( "Move Ball" ) );
+
+    // the ball back to where the moves started: no step
+    edit->placeBallAt( 10.0, 5.0 );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 3 ) );
+    QCOMPARE( edit->undoName(), std::string( "Move Player 7" ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! ReverseY is one step
+void
+TestFormationEditHistory::reverseY()
+{
+    // the ball of the data 1 is at (-30, -20)
+    std::shared_ptr< FormationEditData > edit = openOnData( 1 );
+    QVERIFY( edit );
+    const QString before = describe( *edit );
+
+    edit->reverseY();
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->undoName(), std::string( "ReverseY" ) );
+    QCOMPARE( edit->currentState().ball_.y, 20.0 );
+    // 2 and 3 are paired: 3 takes the place of 2, reversed
+    QCOMPARE( edit->currentState().players_[2].y, 16.0 );
+
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+}
+
+/*-------------------------------------------------------------------*/
+//! a drag not released is ended by the next selection (S14)
+void
+TestFormationEditHistory::unreleasedDrag()
+{
+    std::shared_ptr< FormationEditData > edit = openOnData( 0 );
+    QVERIFY( edit );
+
+    QVERIFY( edit->selectObject( 0.0, -12.0 ) );
+    QVERIFY( edit->moveSelectObjectTo( 5.0, -9.0 ) );
+
+    // the player 8 at (0, 12)
+    QVERIFY( edit->selectObject( 0.0, 12.0 ) );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+    QCOMPARE( edit->undoName(), std::string( "Move Player 7" ) );
+    QVERIFY( edit->isRecording() );
+    QCOMPARE( edit->selectIndex(), 7 );
+
+    QVERIFY( edit->releaseObject() );
+    QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationEditHistory )

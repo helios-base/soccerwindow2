@@ -159,7 +159,8 @@ const std::size_t FormationEditHistory::DEFAULT_LIMIT = 100;
 
 /*-------------------------------------------------------------------*/
 FormationEditHistory::FormationEditHistory( const std::size_t limit )
-    : M_limit( limit > 0 ? limit : 1 )
+    : M_limit( limit > 0 ? limit : 1 ),
+      M_merging( false )
 {
 
 }
@@ -180,9 +181,10 @@ FormationEditHistory::push( Step step )
 /*-------------------------------------------------------------------*/
 void
 FormationEditHistory::beginRecord( const std::string & name,
-                                   FormationEditState before )
+                                   FormationEditState before,
+                                   const bool merge )
 {
-    M_recording_steps.push_back( Step{ name, std::move( before ) } );
+    M_recording_steps.push_back( Step{ name, std::move( before ), merge } );
 }
 
 /*-------------------------------------------------------------------*/
@@ -203,10 +205,28 @@ FormationEditHistory::endRecord( const FormationEditState & current )
         return;
     }
 
+    // the same operation as the last step, just after it: continue the step,
+    // which keeps the snapshot before the first one (D7)
+    if ( step.merge_
+         && M_merging
+         && ! M_undo_steps.empty()
+         && M_undo_steps.back().name_ == step.name_ )
+    {
+        // back to the state before the first one: no step
+        if ( current.isSameAs( M_undo_steps.back().state_ ) )
+        {
+            M_undo_steps.pop_back();
+            M_merging = false;
+        }
+        return;
+    }
+
     // no step for an operation without any change (S8)
     if ( ! current.isSameAs( step.state_ ) )
     {
+        const bool merge = step.merge_;
         push( std::move( step ) );
+        M_merging = merge;
     }
 }
 
@@ -231,6 +251,7 @@ FormationEditHistory::clear()
     M_recording_steps.clear();
     M_undo_steps.clear();
     M_redo_steps.clear();
+    M_merging = false;
 }
 
 /*-------------------------------------------------------------------*/
@@ -280,6 +301,7 @@ FormationEditHistory::undone( const FormationEditState & current )
 
     M_redo_steps.push_back( Step{ M_undo_steps.back().name_, current } );
     M_undo_steps.pop_back();
+    M_merging = false;
 }
 
 /*-------------------------------------------------------------------*/
@@ -293,4 +315,5 @@ FormationEditHistory::redone( const FormationEditState & current )
 
     M_undo_steps.push_back( Step{ M_redo_steps.back().name_, current } );
     M_redo_steps.pop_back();
+    M_merging = false;
 }
