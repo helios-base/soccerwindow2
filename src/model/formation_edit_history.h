@@ -44,6 +44,26 @@
 #include <vector>
 
 /*!
+  \brief check if the positions are the same at the precision saved in a
+  file (FormationData::PRECISION). The values are not compared by ==, because
+  a position snapped to the grid (k * grid size) can differ in the last bits
+  from the same position read from a file (rounded by
+  FormationData::round_xy()).
+  (docs/plan/2026-11-28-01_formation-editor-undo.md S22. It is also used to
+  compare the revisions: docs/plan/2026-11-30-00_formation-revision-history.md
+  S5, S13)
+*/
+bool same_formation_position( const rcsc::Vector2D & a,
+                              const rcsc::Vector2D & b );
+
+/*!
+  \brief check if the ball and the players are the same, as
+  same_formation_position(). The serial numbers (index_) are not compared.
+*/
+bool same_formation_data( const rcsc::FormationData::Data & a,
+                          const rcsc::FormationData::Data & b );
+
+/*!
   \struct FormationEditState
   \brief a snapshot of the formation editor: the training data, the roles,
   the data on the field (the ball and the players) and the current index

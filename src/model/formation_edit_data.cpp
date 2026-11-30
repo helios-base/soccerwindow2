@@ -526,6 +526,38 @@ FormationEditData::isModified() const
 }
 
 /*-------------------------------------------------------------------*/
+std::optional< FormationContents >
+FormationEditData::contents() const
+{
+    if ( ! M_formation )
+    {
+        return std::nullopt;
+    }
+
+    FormationContents result;
+    result.method_ = M_formation->methodName();
+    result.state_ = makeState();
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+std::optional< FormationContents >
+FormationEditData::savedContents() const
+{
+    if ( ! M_formation
+         || ! M_has_saved_state )
+    {
+        return std::nullopt;
+    }
+
+    // the method is not changed by the editor
+    FormationContents result;
+    result.method_ = M_formation->methodName();
+    result.state_ = M_saved_state;
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
 FormationEditState
 FormationEditData::makeState() const
 {

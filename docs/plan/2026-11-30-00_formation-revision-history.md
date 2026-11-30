@@ -14,7 +14,7 @@
 
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
-| 1 | 内容の正規形、変更の要約、版の置き場 (§4.1。D1、D2、S1〜S6、S13、S21) | — | https://github.com/helios-base/soccerwindow2/issues/115 |
+| 1 | 内容の正規形、変更の要約、版の置き場 (§4.1。D1、D2、S1〜S6、S13、S21) | 4.1.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/115 |
 | 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27) | — | https://github.com/helios-base/soccerwindow2/issues/116 |
 | 3 | 履歴の一覧: 変更ごとの一覧、詳細、メモの修正、追記、まとめ直し、削除、書き出し (§4.3。D7、D9、S14、S17、S18、S28、S29) | — | https://github.com/helios-base/soccerwindow2/issues/117 |
 | 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、S15、S16、S19) | — | https://github.com/helios-base/soccerwindow2/issues/118 |
@@ -169,6 +169,36 @@
   - `makeId( 時刻、乱数 )` (純粋な関数) と `contentsHash()`
 - ビルド: `src/model/CMakeLists.txt`、`src/model/Makefile.am`、`src/qt/CMakeLists.txt`、`src/qt/Makefile.am`、`test/CMakeLists.txt`、ルートの `Makefile.am` の `EXTRA_DIST`。
 - 画面は変わらない。`RELEASE_NOTES.md` には、Phase 2 でまとめて書く。
+
+#### 4.1.2 実装 (2026-11-30)
+
+4.1.1 のとおり実装した。計画から決めたことも書く。
+
+- 座標の比べ方: `formation_edit_history.cpp` の無名の名前空間にあった `same_position()` と `same_data()` を、`same_formation_position()` と `same_formation_data()` として `formation_edit_history.h` に出した (中身は変えていない)。
+- `src/model/formation_contents.{h,cpp}` (新規):
+  - `FormationContents` は、メソッドの名前 (`method_`) と `FormationEditState` (`state_`。フィールドの 1 組と番号は使わない) を持つ。`hasSameContents()` は、メソッドと `FormationEditState::hasSameContents()` を比べる。
+  - 正規形のテキスト (S5): 1 行目が `formation-contents 1`、続いて `method`、11 行の `role 番号 "名前" 種類 左右 対`、`data-size 数`、データごとに `data ボールの x y 選手 1 の x y …` を書く。座標は、`rint( 値 / PRECISION )` の整数から小数 2 桁で書く。この整数は `FormationData::round_xy()` で丸めた値と 1 対 1 に対応し、符号つきのゼロを持たないので、`-0.00` は出ない。名前の `"`、`\`、制御文字はエスケープする。
+  - `read_formation_contents()` は、`FormationParser::parse()` と `toData()` で読み、読めなければ空を返す (例外も捕まえる)。
+  - 変更の要約 (S13): データの対応づけは、ボールの位置を正規形と同じ整数の組にして行う。並べ替えの数は、対応したデータの前の番号を後の順に並べた列の、最長増加部分列 (狭義) の長さを引いて求める。ボールだけの移動は、対応しなかった前のデータと後のデータのうち、選手がすべて同じものの組を前から順に取る。テキストは、メソッド、データ (数が変わらなければ `Data 5: …`)、ロールの順に `. ` でつなぐ。変化がなければ `No changes`、前がなければ `First revision: N data` にする。
+- `FormationEditData` に `contents()` (形がなければ空) と `savedContents()` (開いていないか、新規で保存していなければ空) を足した。メソッドの名前は、エディタで変わらないので、今の形のものを使う。
+- `src/qt/formation_revision_store.{h,cpp}` (新規。S1〜S6):
+  - `FormationRevision` (メタデータ。S3 の項目と、知らないキーの `unknown`)、`FormationRevisionNote` (ノート。S4)、`FormationRevisionProblem` (使えないファイルの名前と理由。S6)。
+  - `FormationRevisionStore` は根のディレクトリを受け取る (D2)。関数は 4.1.1 のとおり。`historyDirName()`、`exists()`、`metaPath()`、`notePath()`、`isValidId()`、`newId()`、`rawHash()` も足した。版を足すまでディレクトリを作らない (一覧、`find()`、`notes()` は作らない)。
+  - ID は `yyyyMMddTHHmmssZ-` と 8 桁の小文字の 16 進。`add()` と `addNote()` は、ID が空なら時刻と乱数 (`QRandomGenerator`) で作り、使われていれば 5 回まで作り直す。ID が与えられていれば、形を確かめ、使われていれば誤りにする。
+  - JSON は `QJsonDocument::toJson( Indented )` で書く (キーは名前の順)。時刻は UTC でミリ秒までの ISO 8601。省ける項目 (`memo_updated`、`restored_from`、`origin`、`source`、ノートの `updated`) は、空なら書かない。
+  - 計画から決めたこと: 書き直すときは、知らないキーに加えて、この版より新しい `format` も残す (新しいプログラムが書いたメタデータを、古い `format` にしない。S3)。
+  - `list()` は、ファイル名の形で版、`.conf`、ノートを分け、S6 の使えないファイル (読めない JSON、`id` がファイル名と違う、片方だけのファイル、版のないノート) を理由とともに返す。並びは記録の時刻、同じ時刻なら ID の順。`find()` は、使えない版には空を返す。
+  - `remove()` は、メタデータ、ノート、`.conf` の順に消す。`exportConf()` は `QSaveFile` で書く (あるファイルは置き換える)。
+  - `continues` の書き換え (S29) は Phase 3 で足す。
+- テストのビルド: `test/CMakeLists.txt` に 2 つのテストを足した。ルートの `Makefile.am` の `EXTRA_DIST` にテストのソースを足した。`docs/build.md` のテストの一覧に、2 つのテストを書いた。
+- テスト:
+  - `formation_contents` (新規、11 の試験): 読み込み (読めないファイルは空)、`version` と `index` の違いを無視する正規形とその形、符号つきのゼロ、正規形と `hasSameContents()` の一致 (精度より小さい違い、次の値に丸まる違い、グリッドへの吸着の下の桁、ボール、順、ロールの名前・種類・左右・対、メソッド)、変更の要約 (同じ内容、最初の版、追加、削除、選手の変更、並べ替え (1 つと逆順)、ボールだけの移動、ボールと選手の移動、すべての組み合わせ、ロール、対の入れ替え、メソッド、テキスト)、`FormationEditData` の `contents()` と `savedContents()`。
+  - `formation_revision_store` (新規、13 の試験): ID の形と、同じ秒の 1000 個の ID が重ならないこと、`defaultRoot()`、ハッシュ、足して一覧に出る (すべての項目、順、省ける項目は書かない、足すまでディレクトリを作らない)、JSON のバイト列 (版とノート、日本語のメモ)、メモの修正で知らないキーと新しい `format` が残る、ノートの追加・修正・削除 (別のファイル)、削除はその版のファイルだけを消し、子の `parent` を書き換えない、使えないファイル (5 種類) と知らないファイルの無視、明示した ID の重なり、2 つの置き場のファイルを合わせた一覧、書き出し (バイトのまま)、一時ファイルが残らない。
+- 確かめたこと (2026-11-30):
+  - CMake の Qt 6.4.2 と Qt 5.15.13 のビルド (scratchpad に一から作った。librcsc は `~/.local` の `8684789` 以降) で、警告なしにビルドでき、`ctest` のテスト 24 個 (新しい 2 つを含む。`monitor_client_live` は飛ばす) がすべて通った。JSON のバイト列の試験が Qt5 と Qt6 の両方で通り、同じバイト列になることを確かめた。
+  - 一時ディレクトリを ext4 に置いても (`TMPDIR`。CI と同じ。手元の `/tmp` は tmpfs)、新しい 2 つのテストが通った。
+  - 実装の要点を外すとテストが失敗することを確かめた: 座標を丸めた値の `%.2f` で書く (`textWithoutSignOfZero`)、ボールだけの移動の組を取らない (`diffData`)、新しい `format` を残さない (`memoKeepsUnknownKeys`)。
+  - Autotools (Qt 6) で、作業ツリーの写しを `./bootstrap`、`./configure` からビルドでき (コンパイルの警告なし)、`make check` の 4 つと `make distcheck` が通った。配布物に、新しいソース 4 つとテスト 2 つが入る。
 
 ### 4.2 Phase 2: 保存のときの版の記録とメモ
 
@@ -338,3 +368,10 @@
 - 6 つとも常設の Project (helios-base の 9) に追加し、Status を Todo にした。冒頭の表と「Phase と Issue」の表に URL を書いた。
 - ほかのリポジトリの作業はないので、追従 Issue と blocked by はない。
 - この後: ユーザの確認を受けて Phase 1 を始める。
+
+### 2026-11-30: Phase 1 の実装
+
+- ユーザの確認を受けて Phase 1 を始めた (Phase 1 には §3.3 で決めることはない)。
+- 4.1.2 のとおり実装した。計画から決めたこと: 座標の比べ方の関数の名前 (`same_formation_position()`、`same_formation_data()`)、正規形のテキストの形と座標の書き方、書き直すときに新しい `format` を残すこと、`docs/build.md` のテストの一覧に書くこと。
+- 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 24 個が通った (`formation_contents` は 11 の試験、`formation_revision_store` は 13 の試験)。一時ディレクトリが ext4 でも通る。実装の要点を外すとテストが失敗する。Autotools の `make check` と `make distcheck` が通った (4.1.2)。
+- この後: ユーザが変更を確かめる (§5 の完了条件。画面は変わらない)。コミットしてプッシュし、CI を見る。

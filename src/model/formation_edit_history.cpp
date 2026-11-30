@@ -39,29 +39,21 @@
 
 using namespace rcsc;
 
-namespace {
-
-/*!
-  the positions are the same at the precision saved in a file
-  (FormationData::PRECISION). The values are not compared by ==, because a
-  position snapped to the grid (k * grid size) can differ in the last bits
-  from the same position read from a file (rounded by
-  FormationData::round_xy()). (S22)
-*/
+/*-------------------------------------------------------------------*/
 bool
-same_position( const Vector2D & a,
-               const Vector2D & b )
+same_formation_position( const Vector2D & a,
+                         const Vector2D & b )
 {
     return FormationData::round_xy( a.x ) == FormationData::round_xy( b.x )
         && FormationData::round_xy( a.y ) == FormationData::round_xy( b.y );
 }
 
-//! the ball and the players are the same. index_ is not compared
+/*-------------------------------------------------------------------*/
 bool
-same_data( const FormationData::Data & a,
-           const FormationData::Data & b )
+same_formation_data( const FormationData::Data & a,
+                     const FormationData::Data & b )
 {
-    if ( ! same_position( a.ball_, b.ball_ )
+    if ( ! same_formation_position( a.ball_, b.ball_ )
          || a.players_.size() != b.players_.size() )
     {
         return false;
@@ -69,7 +61,7 @@ same_data( const FormationData::Data & a,
 
     for ( std::size_t i = 0; i < a.players_.size(); ++i )
     {
-        if ( ! same_position( a.players_[i], b.players_[i] ) )
+        if ( ! same_formation_position( a.players_[i], b.players_[i] ) )
         {
             return false;
         }
@@ -77,6 +69,8 @@ same_data( const FormationData::Data & a,
 
     return true;
 }
+
+namespace {
 
 bool
 same_data_cont( const std::shared_ptr< const FormationData > & a,
@@ -103,7 +97,7 @@ same_data_cont( const std::shared_ptr< const FormationData > & a,
           ia != ca.end();
           ++ia, ++ib )
     {
-        if ( ! same_data( *ia, *ib ) )
+        if ( ! same_formation_data( *ia, *ib ) )
         {
             return false;
         }
@@ -149,7 +143,7 @@ bool
 FormationEditState::isSameAs( const FormationEditState & other ) const
 {
     return current_index_ == other.current_index_
-        && same_data( field_data_, other.field_data_ )
+        && same_formation_data( field_data_, other.field_data_ )
         && hasSameContents( other );
 }
 

@@ -12,6 +12,7 @@ add_library(model STATIC
   features_log.cpp
   features_log_parser.cpp
   field_evaluator_message_parser.cpp
+  formation_contents.cpp
   formation_edit_data.cpp
   formation_edit_history.cpp
   game_event_holder.cpp

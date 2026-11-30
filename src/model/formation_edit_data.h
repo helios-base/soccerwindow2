@@ -32,9 +32,11 @@
 #ifndef FORMATION_EDIT_DATA_H
 #define FORMATION_EDIT_DATA_H
 
+#include "formation_contents.h"
 #include "formation_edit_history.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -107,6 +109,21 @@ public:
       is saved. (S9)
     */
     bool isModified() const;
+
+    /*!
+      \brief get the current contents: the method, the roles and the
+      training data (docs/plan/2026-11-30-00_formation-revision-history.md
+      4.1)
+      \return the contents, or nullopt if there is no formation
+    */
+    std::optional< FormationContents > contents() const;
+
+    /*!
+      \brief get the contents last opened or saved
+      \return the contents, or nullopt if there is no formation, or a new
+      formation has not been saved
+    */
+    std::optional< FormationContents > savedContents() const;
 
     const rcsc::FormationData::Data & currentState() const
       {

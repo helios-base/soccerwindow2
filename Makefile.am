@@ -80,8 +80,10 @@ EXTRA_DIST = \
 	test/test_export_timing.cpp \
 	test/test_ffmpeg_sink.cpp \
 	test/test_field_canvas_render.cpp \
+	test/test_formation_contents.cpp \
 	test/test_formation_edit_history.cpp \
 	test/test_formation_editor_window.cpp \
+	test/test_formation_revision_store.cpp \
 	test/test_gui_smoke.cpp \
 	test/test_image_sequence_sink.cpp \
 	test/test_log_player_slider.cpp \

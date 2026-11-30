@@ -268,6 +268,10 @@ The tests are:
   the check of the changes to save, the operations on the field (drags, the ball moved by the right button and merged, ReverseY),
   the Undo and Redo items and keys of the window (also in another window), the data list (the column widths, the drop position,
   the index column not edited), and the save prompt cancelled.
+- `formation_contents`, `formation_revision_store` (CMake only, with Qt Test): check the revision history of the formation editor
+  (`docs/plan/2026-11-30-00_formation-revision-history.md`) with `test/data/formation_undo.conf`: the canonical text of the contents
+  of a formation (the same text for the same contents), the summary of the changes between two contents, and the store of the revisions
+  (the IDs, the metadata and the notes as files, the files that cannot be used, two histories merged, the export).
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket

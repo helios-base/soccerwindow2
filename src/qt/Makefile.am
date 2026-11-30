@@ -40,6 +40,7 @@ soccerwindow2_SOURCES = \
 	formation_data_view.cpp \
 	formation_editor_painter.cpp \
 	formation_editor_window.cpp \
+	formation_revision_store.cpp \
 	frame_image.cpp \
 	frame_scope.cpp \
 	frame_sink.cpp \
@@ -152,6 +153,7 @@ noinst_HEADERS = \
 	formation_data_view.h \
 	formation_editor_painter.h \
 	formation_editor_window.h \
+	formation_revision_store.h \
 	frame_image.h \
 	frame_scope.h \
 	frame_sink.h \
