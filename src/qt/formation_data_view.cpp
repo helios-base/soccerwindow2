@@ -43,7 +43,26 @@
 #include "formation_edit_data.h"
 #include "main_data.h"
 
+#include <algorithm>
 #include <iostream>
+
+namespace {
+
+//! the width of the index column
+int
+index_column_width( const QFontMetrics & fm )
+{
+    return fm.horizontalAdvance( QStringLiteral( "1234567890" ) ) + 64;
+}
+
+//! the width of the X and Y columns that shows their values without cutting them
+int
+coordinate_column_width( const QFontMetrics & fm )
+{
+    return fm.horizontalAdvance( QStringLiteral( "-12.3456" ) ) + 32;
+}
+
+}
 
 /*-------------------------------------------------------------------*/
 FormationDataView::FormationDataView( const MainData & main_data,
@@ -71,9 +90,9 @@ FormationDataView::FormationDataView( const MainData & main_data,
     this->setHeaderLabels( header_labels );
     //this->setHeaderHidden( true );
 
-    this->setColumnWidth( 0, this->fontMetrics().horizontalAdvance( tr( "1234567890" ) ) + 64 );
-    this->setColumnWidth( 1, this->fontMetrics().horizontalAdvance( tr( "-12.3456" ) ) + 32 );
-    this->setColumnWidth( 2, this->fontMetrics().horizontalAdvance( tr( "-12.3456" ) ) + 32 );
+    this->setColumnWidth( 0, index_column_width( this->fontMetrics() ) );
+    this->setColumnWidth( 1, coordinate_column_width( this->fontMetrics() ) );
+    this->setColumnWidth( 2, coordinate_column_width( this->fontMetrics() ) );
 
     //     M_constraints = new QTreeWidgetItem( this );
     //     M_constraints->setText( 0, tr( "Constraints" ) );
@@ -226,15 +245,61 @@ FormationDataView::unselectData()
 // }
 
 /*-------------------------------------------------------------------*/
+QSize
+FormationDataView::sizeHint() const
+{
+    QSize size = QTreeWidget::sizeHint();
+    const int width = index_column_width( this->fontMetrics() )
+        + 2 * coordinate_column_width( this->fontMetrics() )
+        + this->verticalScrollBar()->sizeHint().width()
+        + 2 * this->frameWidth();
+    size.setWidth( std::max( size.width(), width ) );
+    return size;
+}
+
+/*-------------------------------------------------------------------*/
 void
 FormationDataView::showEvent( QShowEvent * event )
 {
     QTreeWidget::showEvent( event );
 
-    int xy_width = ( this->viewport()->width() - this->columnWidth( 0 ) ) / 2;
+    updateColumnWidths();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationDataView::resizeEvent( QResizeEvent * event )
+{
+    QTreeWidget::resizeEvent( event );
+
+    // the widths were set only when shown: X was cut when the window was
+    // small then, and only Y was widened with the window
+    updateColumnWidths();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationDataView::updateColumnWidths()
+{
+    const int xy_width = std::max( coordinate_column_width( this->fontMetrics() ),
+                                   ( this->viewport()->width() - this->columnWidth( 0 ) ) / 2 );
 
     this->setColumnWidth( 1, xy_width );
     this->setColumnWidth( 2, xy_width );
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationDataView::edit( const QModelIndex & index,
+                         EditTrigger trigger,
+                         QEvent * event )
+{
+    if ( index.column() == 0 )
+    {
+        return false;
+    }
+
+    return QTreeWidget::edit( index, trigger, event );
 }
 
 /*-------------------------------------------------------------------*/
@@ -275,19 +340,32 @@ FormationDataView::contextMenuEvent( QContextMenuEvent * event )
 }
 
 /*-------------------------------------------------------------------*/
+int
+FormationDataView::droppedIndex( const int moving_index,
+                                 const int dest_index,
+                                 const bool above )
+{
+    // the data dropped goes after this one (-1: at the top)
+    const int after = ( above ? dest_index - 1 : dest_index );
+
+    // the data after the dragged one move up by one when it is taken out
+    return ( moving_index <= after
+             ? after
+             : after + 1 );
+}
+
+/*-------------------------------------------------------------------*/
 void
 FormationDataView::dropEvent( QDropEvent * event )
 {
-    //std::cerr << "dropEvent action=" << std::hex << event->dropAction()
-    //          << " possibleActions=" << std::hex << event->possibleActions()
-    //          << " proposedAction=" << std::hex << event->proposedAction()
-    //          << "\n  pos=" << event->pos().x() << ',' << event->pos().y()
-    //          << std::endl;
+    // the data are moved by indexChangeRequested(), not by QTreeWidget
+    event->ignore();
 
+    // only the data (the top level items) are moved, among them
     QTreeWidgetItem * moving = this->currentItem();
-    if ( ! moving )
+    if ( ! moving
+         || moving->parent() )
     {
-        event->ignore();
         return;
     }
 
@@ -297,55 +375,24 @@ FormationDataView::dropEvent( QDropEvent * event )
     const QPoint drop_pos = event->pos();
 #endif
     QTreeWidgetItem * dest = this->itemAt( drop_pos );
-    if ( ! dest )
+    if ( ! dest
+         || dest->parent() )
     {
-        event->ignore();
         return;
     }
 
-    if ( this->dropIndicatorPosition() == QAbstractItemView::AboveItem )
+    // where the drop indicator shows. A data dragged up went one row above
+    // it (docs/plan/2026-11-28-01_formation-editor-undo.md 4.3, S16).
+    const int moving_index = this->indexOfTopLevelItem( moving );
+    const int new_index = droppedIndex( moving_index,
+                                        this->indexOfTopLevelItem( dest ),
+                                        this->dropIndicatorPosition() == QAbstractItemView::AboveItem );
+    if ( new_index == moving_index )
     {
-        int dest_index = this->indexOfTopLevelItem( dest );
-        if ( dest_index > 0 )
-        {
-            dest = this->topLevelItem( dest_index - 1 );
-            if ( ! dest )
-            {
-                event->ignore();
-                return;
-            }
-        }
-    }
-
-    if ( moving == dest )
-    {
-        event->ignore();
         return;
     }
 
-    if ( moving->parent() != dest->parent() )
-    {
-        event->ignore();
-        return;
-    }
-
-    event->ignore();
-
-    //std::cerr << "  moving item = " << moving->text( 0 ).toStdString()
-    //          << " , " << moving->text( 1 ).toStdString()
-    //          << "\n  dest=" << dest->text( 0 ).toStdString()
-    //          << " , " << dest->text( 1 ).toStdString()
-    //          << std::endl;
-
-    if ( ! moving->parent() )
-    {
-        int visual_moving_index = this->indexOfTopLevelItem( moving ) + 1;
-        int visual_dest_index = this->indexOfTopLevelItem( dest ) + 1;
-
-        emit indexChangeRequested( visual_moving_index, visual_dest_index );
-    }
-
-    //QTreeWidget::dropEvent( event );
+    emit indexChangeRequested( moving_index + 1, new_index + 1 );
 }
 
 

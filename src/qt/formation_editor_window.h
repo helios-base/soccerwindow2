@@ -97,6 +97,9 @@ private:
     QAction * M_save_data_as_act;
 
     // edit
+    QAction * M_undo_act;
+    QAction * M_redo_act;
+
     QAction * M_toggle_ball_sync_move_act;
     QAction * M_toggle_player_auto_move_act;
     QAction * M_toggle_data_auto_select_act;
@@ -160,6 +163,8 @@ private:
 
     void showWarningMessage( const std::string & err );
 
+    void updateViewsAfterEdit();
+
     bool checkConsistency();
 
 public:
@@ -180,6 +185,7 @@ protected:
 
 public slots:
     void updatePanel();
+    void updateUndoActions();
 
 private slots:
 
@@ -188,12 +194,17 @@ private slots:
     void clearAll();
     void openConf();
     void openBackgroundConf();
-    void saveConf();
-    void saveConfAs();
+    //! \return true if the formation is saved (S16)
+    bool saveConf();
+    //! \return true if the formation is saved, false if failed or cancelled (S16)
+    bool saveConfAs();
     void openData();
     void saveDataAs();
 
     // edit
+    void undo();
+    void redo();
+
     // void setPlayerAutoMove( bool onoff );
     // void setDataAutoSelect( bool on );
     // void setPairMode( bool on );

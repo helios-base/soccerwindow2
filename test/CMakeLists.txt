@@ -150,6 +150,49 @@ set_tests_properties(export_batch soccerwindow2_export
   TIMEOUT 60
   )
 
+# the undo and redo of the formation editor
+# (docs/plan/2026-11-28-01_formation-editor-undo.md 4.1, §6): the history and
+# FormationEditData, and FormationEditorWindow, with
+# test/data/formation_undo.conf
+soccerwindow2_add_qt_test(formation_edit_history)
+soccerwindow2_add_qt_test(formation_editor_window)
+foreach(name formation_edit_history formation_editor_window)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(formation_edit_history formation_editor_window
+  PROPERTIES
+  TIMEOUT 60
+  )
+
+# The screenshots of the manual of the formation editor
+# (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
+# 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a
+# test, but the test formation_editor_capture runs it with the test formation
+# so that it keeps working.
+add_executable(capture_formation_editor
+  capture_formation_editor.cpp
+  )
+target_link_libraries(capture_formation_editor
+  PRIVATE
+  soccerwindow2_gui
+  Qt::Test
+  )
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(capture_formation_editor PRIVATE -W -Wall)
+endif()
+add_test(NAME formation_editor_capture
+  COMMAND capture_formation_editor
+  ${CMAKE_CURRENT_SOURCE_DIR}/data/formation_undo.conf
+  ${CMAKE_CURRENT_BINARY_DIR}/formation_editor_capture
+  )
+set_tests_properties(formation_editor_capture
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # MonitorClient with a real rcssserver. It runs only when the environment
 # variable RCSSSERVER is set to the path of rcssserver, and is skipped
 # (exit status 77) otherwise, e.g. in CI:

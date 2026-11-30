@@ -32,7 +32,11 @@
 #ifndef FORMATION_EDIT_DATA_H
 #define FORMATION_EDIT_DATA_H
 
+#include "formation_edit_history.h"
+
+#include <array>
 #include <string>
+#include <vector>
 
 #include <rcsc/formation/formation_data.h>
 #include <rcsc/formation/formation.h>
@@ -55,7 +59,6 @@ public:
 private:
 
     std::string M_filepath;
-    bool M_modified;
     std::string M_saved_datetime; //!< YYYYmmdd-HHMMSS
 
     rcsc::FormationData::Data M_current_state; //!< current state on the edit canvas.
@@ -70,6 +73,15 @@ private:
     int M_current_index;
     SelectType M_select_type;
     int M_select_index;
+
+    //
+    // undo and redo (docs/plan/2026-11-28-01_formation-editor-undo.md 4.1)
+    //
+
+    FormationEditHistory M_history; //!< the steps and the edits being recorded
+
+    bool M_has_saved_state; //!< true if the contents were opened or saved
+    FormationEditState M_saved_state; //!< the contents last opened or saved (S9)
 
     // not used
     FormationEditData( const FormationEditData & ) = delete;
@@ -89,10 +101,12 @@ public:
           return M_filepath;
       }
 
-    bool isModified() const
-      {
-          return M_modified;
-      }
+    /*!
+      \brief check if the contents (the training data and the roles) differ
+      from those last opened or saved. A new formation is modified until it
+      is saved. (S9)
+    */
+    bool isModified() const;
 
     const rcsc::FormationData::Data & currentState() const
       {
@@ -153,26 +167,139 @@ private:
     void updateTriangulation();
     void updatePlayerPosition();
 
+    //! a snapshot of the current state (S1)
+    FormationEditState makeState() const;
+
+    /*!
+      \brief restore a snapshot (S4, S5). The model is trained again, but the
+      players on the field are not moved by the model.
+      \return false (and nothing is changed) if the paired numbers are illegal
+    */
+    bool restoreState( const FormationEditState & state );
+
 public:
 
-    void updateRoleData( const int num,
-                         const int paired_unum,
-                         const std::string & role_name );
-    void updateRoleType( const int num,
-                         const int type_index,
-                         const int side_index );
+    //
+    // undo and redo
+    //
 
+    /*!
+      \brief start recording an edit. Recordings can be nested: only the
+      outermost one makes a step of the history, when it ends with a change
+      (S8).
+      \param name the name of the operation, e.g. "Add Data"
+      \param merge true if consecutive edits of the operation make one step,
+      e.g. moving the ball (D7)
+    */
+    void beginEdit( const std::string & name,
+                    const bool merge = false );
+
+    /*!
+      \brief end recording the last edit started
+    */
+    void endEdit();
+
+    /*!
+      \brief cancel the last edit started: its state before is restored (S7)
+    */
+    void cancelEdit();
+
+    bool isRecording() const
+      {
+          return M_history.isRecording();
+      }
+
+    const FormationEditHistory & history() const
+      {
+          return M_history;
+      }
+
+    //! false while an edit is being recorded (S8)
+    bool canUndo() const
+      {
+          return M_history.canUndo();
+      }
+
+    //! false while an edit is being recorded (S8)
+    bool canRedo() const
+      {
+          return M_history.canRedo();
+      }
+
+    std::string undoName() const
+      {
+          return M_history.undoName();
+      }
+
+    std::string redoName() const
+      {
+          return M_history.redoName();
+      }
+
+    /*!
+      \brief go back to the state before the last operation
+      \return false if nothing is undone (no step, or an edit is being recorded)
+    */
+    bool undo();
+
+    /*!
+      \brief do the operation undone last again
+      \return false if nothing is redone (no step, or an edit is being recorded)
+    */
+    bool redo();
+
+    //
+    // edit
+    //
+
+    /*!
+      \brief set the roles and the positions on the field at once, as one
+      step "Apply" (Apply of the panel. S5, S8). The paired numbers are set
+      by Formation::setPositionPairs(), so pairs can be exchanged.
+      \return an error message (nothing is changed), or an empty string
+    */
+    std::string applyRolesAndPositions( const std::array< std::string, 11 > & role_names,
+                                        const std::array< rcsc::RoleType, 11 > & role_types,
+                                        const std::array< int, 11 > & position_pairs,
+                                        const rcsc::Vector2D & ball,
+                                        const std::vector< rcsc::Vector2D > & players );
+
+    /*!
+      \brief move the ball on the field, with the snap, Data Auto Select and
+      Player Auto Move. Not recorded: Ball Sync Move and Apply also call it
+      (docs/plan/2026-11-28-01_formation-editor-undo.md S14, D1).
+    */
     void moveBallTo( const double x,
                      const double y );
     void movePlayerTo( const int num,
                        const double x,
                        const double y );
 
+    /*!
+      \brief move the ball on the field by hand (the right button), as a
+      step "Move Ball" (S14). Consecutive moves of the ball are one step (D7).
+    */
+    void placeBallAt( const double x,
+                      const double y );
+
     bool moveSelectObjectTo( const double x,
                              const double y );
 
+    /*!
+      \brief select the ball or the player near the point, to drag it, and
+      start recording the drag ("Move Ball", "Move Player N"). The position
+      is not written: the first move places it (S14). A drag not released is
+      released first.
+      \return true if an object is selected
+    */
     bool selectObject( const double x,
                        const double y );
+
+    /*!
+      \brief release the selected object, and end recording the drag. It is
+      a step only if something was changed (S8, S14).
+      \return true if an object was selected
+    */
     bool releaseObject();
 
     std::string addData();
@@ -194,6 +321,8 @@ public:
                                  const int new_idx );
 
     bool setCurrentIndex( const int idx );
+
+    //! reverse the ball and the players on the field, as one step "ReverseY" (S14)
     void reverseY();
 private:
     void reverseYImpl( std::vector< rcsc::Vector2D > * players );

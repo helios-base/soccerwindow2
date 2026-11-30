@@ -433,8 +433,10 @@ FieldCanvas::mousePressEvent( QMouseEvent * event )
                 if ( std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData() )
                 {
                     QPointF field_pos = M_transform.inverted().map( QPointF( event->pos() ) );
-                    ptr->moveBallTo( field_pos.x(), field_pos.y() );
+                    // one step "Move Ball" (S14)
+                    ptr->placeBallAt( field_pos.x(), field_pos.y() );
                     emit feditObjectMoved();
+                    emit feditEdited();
                     this->update();
                 }
             }
@@ -468,17 +470,17 @@ FieldCanvas::mouseReleaseEvent( QMouseEvent * event )
             M_mouse_state[0].setMenuFailed( false );
         }
 
-        if ( Options::instance().feditMode() )
+        // the drag of the formation editor ends here, even if the editor was
+        // hidden during it (S14)
+        std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+        if ( ptr
+             && ptr->releaseObject() )
         {
-            if ( std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData() )
-            {
-                if ( ptr->releaseObject() )
-                {
-                    this->update();
-                }
-            }
+            emit feditEdited();
+            this->update();
         }
-        else if ( Options::instance().monitorClientMode() )
+        else if ( ! Options::instance().feditMode()
+                  && Options::instance().monitorClientMode() )
         {
             if ( M_mouse_state[0].pressedPoint() == event->pos()
                  && M_monitor_menu )

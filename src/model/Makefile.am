@@ -17,6 +17,7 @@ libsoccerwindow2_model_a_SOURCES = \
 	features_log_parser.cpp \
 	field_evaluator_message_parser.cpp \
 	formation_edit_data.cpp \
+	formation_edit_history.cpp \
 	game_event_holder.cpp \
 	game_event_log_parser.cpp \
 	grid_field_evaluation_data.cpp \
@@ -47,6 +48,7 @@ noinst_HEADERS = \
 	features_log_parser.h \
 	field_evaluator_message_parser.h \
 	formation_edit_data.h \
+	formation_edit_history.h \
 	game_event.h \
 	game_event_holder.h \
 	game_event_log_parser.h \
