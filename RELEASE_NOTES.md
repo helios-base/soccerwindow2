@@ -217,6 +217,11 @@ This file summarizes new features and major changes as they are merged.
     the status tip of Fit Model is fixed ("trainig"), "Show Goalie Movable Area" (was "Movalble"),
     the window title is "Formation Editor - ... -" also after "Save formation as..." and New formation, and is reset by Clear All,
     and small fixes of punctuation and the file filters.
+- The manual of the formation editor (2026-11-30): `docs/formation-editor.md` (Japanese) and `docs/formation-editor.en.md` (English),
+  with screenshots: the window, the operations on the field, the modes, editing the data and the roles, undo and redo, the view, the files
+  (including the automatic backup), an example of the work, the keys, and troubleshooting.
+  The screenshots in `docs/images/` are taken by `capture_formation_editor` (built with CMake) on the offscreen platform,
+  and the test `formation_editor_capture` runs it with the test formation.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

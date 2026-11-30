@@ -265,7 +265,11 @@ The tests are:
 - `formation_edit_history`, `formation_editor_window` (CMake only, with Qt Test): check Undo and Redo of the formation editor
   (`docs/plan/2026-11-28-01_formation-editor-undo.md`) with `test/data/formation_undo.conf`: the history, the edits of the training data
   and the roles undone and redone (including the model and the state on the field), the failed edits that change nothing,
-  the check of the changes to save, and the Undo and Redo items and keys of the window.
+  the check of the changes to save, the operations on the field (drags, the ball moved by the right button and merged, ReverseY),
+  the Undo and Redo items and keys of the window (also in another window), the data list (the column widths, the drop position,
+  the index column not edited), and the save prompt cancelled.
+- `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
+  ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
   (see [Testing the connection with rcssserver](#testing-the-connection-with-rcssserver)).
   It is skipped unless the environment variable `RCSSSERVER` is set.

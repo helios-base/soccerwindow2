@@ -274,6 +274,22 @@ S16 で見つけた点の修正 (D10):
   - CMake の Qt 6.4.2 と Qt 5.15.13 のビルド (librcsc は `develop` の `8684789` を scratchpad に入れて使った) で、警告なしにビルドでき、`ctest` の 22 個がすべて通った (`monitor_client_live` は飛ばす)。この修正のコミットに入れるファイルだけを、HEAD の写しに置いて確かめた。
   - 修正を外すとテストが失敗することを確かめた: X と Y の列の下限をなくす、大きさが変わったときに幅を決め直さない、`sizeHint()` を上書きしない (`columnWidths`)、もとのドロップの位置 (`droppedIndex`)、Index の列を編集する (`indexColumnNotEdited`)、保存の確認で保存の結果を見ない (`savePromptCancelled`)、グリッドの幅を 3.0 まで (`gridSizeRange`)。
 
+撮るプログラムとマニュアル (D8、D9):
+
+- 撮るプログラム `test/capture_formation_editor.cpp` (新規。`capture_formation_editor FORMATION_CONF OUTPUT_DIR`):
+  - テストと同じく、一時的なホームディレクトリと offscreen で動く (`set_test_environment()`)。`main()` と同じ手順で `MainWindow` を作り、`--geometry 960x720`、`--ui-color-scheme light`、`--fedit-conf` を渡す。
+  - 3 番めのデータ (`normal-formation.conf` ではボールが中央) を選び、エディタの窓を推奨の大きさ (大きな画面で最初に開く大きさ) にして、入力欄のフォーカスを外してから撮る。
+  - 撮るもの: エディタの窓 (`formation-editor-window.png`)、フィールド (`formation-editor-field.png`)、ツールバー (`formation-editor-toolbar.png`)、中央を 2 回拡大したフィールド (`formation-editor-field-detail.png`)。拡大の図は、計画から足した (全体の図では、選んでいるデータの四角やボールを含む三角形が小さい)。
+  - CMake のビルドだけで作る (Autotools ではソースを配布物に入れるだけ)。テスト `formation_editor_capture` が、テストのフォーメーションで撮り、動き続けることを確かめる。
+  - `MainWindow` の中の `MainData` を外から取らない (public のメンバを増やさない) ため、拡大の中心は、ボールの位置ではなく、フィールドの中央にした。
+- 画像: `docs/images/` の 4 つ (合わせて約 260 KB)。HELIOS-Base の `normal-formation.conf` で撮った (D9)。
+- マニュアル: `docs/formation-editor.md` (日本語) と `docs/formation-editor.en.md` (英語)。4.3.1 の章に、「スクリーンショットの撮り直し」の章と、概要の中の「対の選手」の節 (左右対称の考え方、対の例、Pair Mode と ReverseY での使われ方、フィールドの選手の色の意味。ユーザの指摘を受けて足した) を足した。両方の版で、見出しの並び、表の行の数、画像を同じにした。書いた内容は、画面の項目の一覧と、コードで確かめた事実による。今の動きのうち、直さなかったもの (`docs/todo.md`) も、そのとおりに書いた (例: Add Data で Pair Mode の反転のデータも足すと、反転のデータが選ばれる)。
+- `README.md` に「Formation editor」の節、`docs/build.md` のテストの一覧 (Phase 2 で足したフィールドの操作の試験も書き足した)、ルートの `Makefile.am` の `EXTRA_DIST` (マニュアル、画像、撮るプログラム)、`RELEASE_NOTES.md` (2026-11-30)。
+- 確かめたこと (2026-11-30):
+  - CMake の Qt6 と Qt5 で、警告なしにビルドでき、`ctest` の 23 個 (`formation_editor_capture` を含む) が通った。
+  - マニュアルに出てくる画面の文言 (メニュー、ボタン、モード、メッセージ、Undo の操作の名前、コマンドラインの引数) が、すべて soccerwindow2 か librcsc のコードにあることを、文字列の検索で確かめた。目次と文中のリンク (各 28 個) と画像のパスが、すべて行き先を持つ。
+  - Autotools (Qt 6) で、作業ツリーの写しからビルドでき (警告なし)、`make distcheck` が通った。配布物に、マニュアル、画像、撮るプログラムのソースが入る。
+
 ## 5. Phase
 
 どの Phase も、ビルドでき、CI が通る。Phase 1 の前に、librcsc の前提の作業 (§4 の初め) が librcsc の `develop` に入っている。
@@ -394,3 +410,10 @@ S16 で見つけた点の修正 (D10):
 - 4.3.2 のとおり、D10 の点を直した。
 - 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 22 個が通った (`formation_editor_window` は 17 の試験)。修正を外すとテストが失敗する (4.3.2)。
 - この後: 撮るプログラムと、マニュアル (日本語と英語) を書く。
+
+### 2026-11-30: Phase 3 の操作マニュアル
+
+- 4.3.2 のとおり、撮るプログラム、スクリーンショット、マニュアル (日本語と英語) を作り、README、`docs/build.md`、`EXTRA_DIST`、`RELEASE_NOTES.md` を直した。計画から決めたこと: 拡大したフィールドの図と、「スクリーンショットの撮り直し」の章を足した。拡大の中心はフィールドの中央にした。
+- ユーザがマニュアルを読み、選手の色が違う理由を最初に疑問に思う人が多いので、対の選手の考え方と意味を早いうちに説明するよう指摘した。概要の中に「対の選手」の節を足し、目次、ロールの説明、フィールドの説明からリンクした。
+- 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 23 個が通った。マニュアルの文言がコードにあり、リンクと画像の行き先がある。Autotools の `make distcheck` が通った (4.3.2)。
+- この後: ユーザがマニュアルを読んで確かめる (§5 の完了条件)。コミットし、CMake の `distcheck` の後にプッシュして、CI を見る。計画の最後の Phase なので、PR の案を示す。

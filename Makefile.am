@@ -61,6 +61,7 @@ EXTRA_DIST = \
 	RELEASE_NOTES.md \
 	soccerwindow2.desktop.in \
 	test/CMakeLists.txt \
+	test/capture_formation_editor.cpp \
 	test/check_desktop_entry.sh \
 	test/check_icons.sh \
 	test/check_websocket.sh \
@@ -93,8 +94,14 @@ EXTRA_DIST = \
 	Doxyfile.in \
 	docs/build.md \
 	docs/export.md \
+	docs/formation-editor.md \
+	docs/formation-editor.en.md \
 	docs/icons.md \
 	docs/icons.en.md \
+	docs/images/formation-editor-field-detail.png \
+	docs/images/formation-editor-field.png \
+	docs/images/formation-editor-toolbar.png \
+	docs/images/formation-editor-window.png \
 	icons/app/make_soccerwindow2_svg.py \
 	icons/generate.sh \
 	icons/generated.sha256 \

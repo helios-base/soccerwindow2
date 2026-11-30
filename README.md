@@ -155,6 +155,21 @@ Use `--export-images DIR` for images instead, and see "Export Options" of `socce
 See [docs/export.md](docs/export.md) for the details: the export dialog, the options of the command line,
 the sizes of the files, and recipes of ffmpeg to edit the videos.
 
+### Formation editor
+
+"Editor > Formation Editor" (Ctrl+Alt+F) opens the formation editor.
+It makes a formation, the positions of the players for each position of the ball,
+by moving the players and the ball on the field of the main window.
+Its edits, including the moves on the field, can be undone by Ctrl+Z and redone by Ctrl+Shift+Z.
+A formation file can also be opened from the command line:
+
+```
+soccerwindow2 --fedit-conf formation.conf
+```
+
+See [docs/formation-editor.en.md](docs/formation-editor.en.md) ([Japanese](docs/formation-editor.md)) for the details:
+the operations on the field, the modes, editing the data and the roles, undo, the files, and troubleshooting.
+
 ## Reference
 
 - Hidehisa Akiyama, Tomoharu Nakashima, HELIOS Base: An Open Source Package for the RoboCup Soccer 2D Simulation, In Sven Behnke, Manuela
