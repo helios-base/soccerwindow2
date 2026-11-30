@@ -47,6 +47,7 @@
   - View の「Tool Bar」の項目は、ツールバーをほかの方法で隠したときに、チェックが合わなくなる。
   - 題が「Error」のメッセージボックスの一部が、警告のアイコン (`QMessageBox::warning()`) を使う。
   - ツールバーのグリッドの幅のスピンボックスには、ラベルもツールチップもない。
+  - エディタの窓が推奨の大きさより狭いと、足りない幅をおもにデータの一覧が受け持ち、一覧がとても狭くなる (最小の 600 px の窓で 70〜95 px。フォントによる)。値は切れず、横のスクロールバーが出る。パネルとの幅の分け方 (伸び縮みの割合や最小の幅) を決めれば直せる。
   - `Options` のコンストラクタで、`M_fedit_show_goalie_movable_area` を初期化していない (静的な初期化で偽になっている)。
   - 使われていない UI のコード: Data List の窓と項目、Edit メニューの Data のサブメニュー、ツールバーの Fit Model、Delete Data の Delete キー、`createMenuOptions()` (宣言だけ)、New のダイアログのほかの方式、一覧の `doubleClickItem()` と `dropMimeData()`、`SELECT_SAMPLE`。
   - Label Editor にも、同じ文言の揺れ (`No such a file or not readable. \n`) がある (フォーメーションエディタの外なので直さなかった)。

@@ -723,10 +723,17 @@ TestFormationEditorWindow::indexColumnNotEdited()
     QVERIFY( ! view->isEditing() );
 
     // a double click as from a mouse: press, release, double click, release
-    // (QTest::mouseDClick() sends only the double click)
+    // (QTest::mouseDClick() sends only the double click). The window in its
+    // size hint (its first size on a large screen): in the minimum width of
+    // the offscreen platform, the list can be narrower than the index column,
+    // depending on the fonts.
+    M_window->resize( M_window->sizeHint() );
+    QCoreApplication::processEvents();
     QVERIFY( ! item->isExpanded() );
     const QRect rect = view->visualItemRect( item );
     const QPoint index_pos( view->columnWidth( 0 ) / 2, rect.center().y() );
+    QVERIFY( view->viewport()->rect().contains( index_pos ) );
+    QCOMPARE( view->itemAt( index_pos ), item );
     QTest::mouseClick( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
     QTest::mouseDClick( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
     QTest::mouseRelease( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
