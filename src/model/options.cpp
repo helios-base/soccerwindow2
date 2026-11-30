@@ -741,7 +741,7 @@ Options::parseCmdLine( int argc,
         }
 
         std::cout << "Usage: " << PACKAGE_NAME
-                  << " [options ... ] [<GameLogFile>] [<Formation1st>] [Fomation2nd]\n";
+                  << " [options ... ] [<GameLogFile>] [<Formation1st>] [Formation2nd]\n";
         system_options.printHelp( std::cout, false );
         client_options.printHelp( std::cout );
         logplayer_options.printHelp( std::cout );

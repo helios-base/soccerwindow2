@@ -33,3 +33,20 @@
 - (2026-11-28) 背景のフォーメーションの読み込みと、表示やモードの切り替えの取り消し。(§8)
 - (2026-11-28) Ball Sync Move による移動と、データの選択 (一覧と番号) の取り消し。データの選択は、Player Auto Move がオンならフィールドの 1 組を上書きするが、取り消しの対象にしなかった。(D1、§8)
 - (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
+- (2026-11-30) マニュアルを書くために画面とコードを照らし合わせて見つけた点のうち、Phase 3 で直さなかったもの。マニュアルには今の動きを書いた。(D10、S16)
+  - データの番号の数え方が混ざっている。データの一覧の Index の列とフィールドの番号は 0 から、ツールバーの番号のスピンボックスと一覧の「Change Index」は 1 から数える (0 は選んでいない)。
+  - パネルの入力欄の範囲 (X は ±57.5、Y は ±39) と、Apply やフィールドの操作で丸める範囲 (X は ±54.5、Y は ±36) が違う。
+  - パネルの Pair の欄は `QIntValidator( -1, 11 )` で、12 などを入力の途中として受け付ける。Apply の整合の確かめ (`checkConsistency()`) を通り、librcsc の `setPositionPairs()` で「Illegal paired numbers」になる。
+  - Ball Sync Move は、エディタを隠していても動き、ログのフレームに合わせてエディタのボールを動かし続ける (`MainData::syncFormationEditBall()` は編集のモードを見ない)。
+  - Fit Model は、学習をやり直してフィールドの選手を模型の位置に動かすが、Undo の対象にしていない。
+  - Editor メニューの「Formation Editor」(Ctrl+Alt+F) でエディタを隠すときは、保存を尋ねない (Close では尋ねる)。データは残り、次に表示したときに戻る。
+  - 保存 (Save formation) で、既存のファイルへの書き込みに失敗すると、知らせずに「Save formation as...」のダイアログを開く。
+  - 自動のバックアップ (保存の前後にファイルの写しを作る) は常にオンで、切り替える UI もコマンドラインの引数もない (`Options::M_fedit_auto_backup` のコメントはモードの選択肢としている)。
+  - `DrawConfig` の `fedit_*` の色とフォントは、設定から読むだけで使われていない。描画 (`FormationEditorPainter`) は固定の色を使う。三角形分割を消したときは、背景のフォーメーションの頂点を前景の赤のペンで描く。`M_background_font_pen` も使われていない。Show Circumcircle は、Show Triangulation がオンのときだけ描かれる。
+  - ファイルのダイアログの始めの場所 (`last_filepath`) は、Open formation でだけ覚える。保存、背景のフォーメーション、学習データのダイアログは場所を覚えない。
+  - View の「Tool Bar」の項目は、ツールバーをほかの方法で隠したときに、チェックが合わなくなる。
+  - 題が「Error」のメッセージボックスの一部が、警告のアイコン (`QMessageBox::warning()`) を使う。
+  - ツールバーのグリッドの幅のスピンボックスには、ラベルもツールチップもない。
+  - `Options` のコンストラクタで、`M_fedit_show_goalie_movable_area` を初期化していない (静的な初期化で偽になっている)。
+  - 使われていない UI のコード: Data List の窓と項目、Edit メニューの Data のサブメニュー、ツールバーの Fit Model、Delete Data の Delete キー、`createMenuOptions()` (宣言だけ)、New のダイアログのほかの方式、一覧の `doubleClickItem()` と `dropMimeData()`、`SELECT_SAMPLE`。
+  - Label Editor にも、同じ文言の揺れ (`No such a file or not readable. \n`) がある (フォーメーションエディタの外なので直さなかった)。

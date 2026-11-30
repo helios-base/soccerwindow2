@@ -205,7 +205,7 @@ FormationEditorWindow::createActionsFile()
     //
     M_save_data_as_act = new QAction( tr( "Save training data as..." ),
                                       this );
-    M_save_data_as_act->setStatusTip( tr( "Save the training data to a new file" ) );
+    M_save_data_as_act->setStatusTip( tr( "Save the training data to a new file." ) );
     connect( M_save_data_as_act, SIGNAL( triggered() ), this, SLOT( saveDataAs() ) );
 }
 
@@ -329,7 +329,7 @@ FormationEditorWindow::createActionsEdit()
                                      tr( "Insert Data" ),
                                      this );
     M_insert_data_act->setToolTip( tr( "Insert a new data." ) );
-    M_insert_data_act->setStatusTip( tr( "Insert the field state as a new data after the current index." ) );
+    M_insert_data_act->setStatusTip( tr( "Insert the field state as a new data before the current index data." ) );
     connect( M_insert_data_act, SIGNAL( triggered() ), this, SLOT( insertData() ) );
     this->addAction( M_insert_data_act );
 
@@ -367,8 +367,8 @@ FormationEditorWindow::createActionsEdit()
     M_fit_model_act = new QAction( UIIcon::fromName( "train" ),
                                    tr( "Fit Model" ),
                                    this );
-    M_fit_model_act->setStatusTip( tr( "Fit a formation model." ) );
-    M_fit_model_act->setStatusTip( tr( "Fit a formation model to the current trainig data." ) );
+    M_fit_model_act->setToolTip( tr( "Fit a formation model." ) );
+    M_fit_model_act->setStatusTip( tr( "Fit a formation model to the current training data." ) );
     connect( M_fit_model_act, SIGNAL( triggered() ), this, SLOT( fitModel() ) );
     this->addAction( M_fit_model_act );
 }
@@ -397,7 +397,7 @@ FormationEditorWindow::createActionsView()
     //
     M_show_background_data_act = new QAction( tr( "Background Data" ),
                                               this );
-    M_show_background_data_act->setStatusTip( tr( "Show/Hide Background Data" ) );
+    M_show_background_data_act->setStatusTip( tr( "Show/Hide background data." ) );
     connect( M_show_background_data_act, SIGNAL( toggled( bool ) ),
              this, SLOT( showBackgroundData( bool ) ) );
     M_show_background_data_act->setCheckable( true );
@@ -455,7 +455,7 @@ FormationEditorWindow::createActionsView()
     this->addAction( M_show_shoot_lines_act );
 
     //
-    M_show_goalie_movable_area_act = new QAction( tr( "Show Goalie Movalble Area" ), this );
+    M_show_goalie_movable_area_act = new QAction( tr( "Show Goalie Movable Area" ), this );
     M_show_goalie_movable_area_act->setStatusTip( tr( "Show/Hide goalie reachable area." ) );
     connect( M_show_goalie_movable_area_act, SIGNAL( toggled( bool ) ),
              this, SLOT( showGoalieMovableArea( bool ) ) );
@@ -829,7 +829,8 @@ FormationEditorWindow::addToolBarActions()
 
     M_grid_size_spin_box = new QDoubleSpinBox();
     M_grid_size_spin_box->setValue( 0.5 );
-    M_grid_size_spin_box->setRange( 0.1, 3.0 );
+    // the same range as setGridSize() (S16)
+    M_grid_size_spin_box->setRange( 0.1, 2.0 );
     M_grid_size_spin_box->setDecimals( 1 );
     M_grid_size_spin_box->setSingleStep( 0.1 );
     connect( M_grid_size_spin_box, SIGNAL( valueChanged( double ) ),
@@ -1037,7 +1038,12 @@ FormationEditorWindow::saveChanges()
         if ( ptr->isModified() )
         {
             std::cerr << "(FormationEditorWindow::saveChanges)" << std::endl;
-            saveConf();
+            // not saved (e.g. the file dialog of Save As was cancelled):
+            // the same as Cancel, so that the changes are not lost (S16)
+            if ( ! saveConf() )
+            {
+                return false;
+            }
         }
     }
 
@@ -1068,7 +1074,7 @@ FormationEditorWindow::openConfFile( const QString & filepath )
     {
         QMessageBox::warning( this,
                               tr( "Warning" ),
-                              tr( "No such a file or not readable. \n" ) + filepath,
+                              tr( "No such file or not readable.\n" ) + filepath,
                               QMessageBox::Ok,
                               QMessageBox::NoButton );
         return false;
@@ -1162,7 +1168,7 @@ FormationEditorWindow::openBackgroundConfFile( const QString & filepath )
     {
         QMessageBox::warning( this,
                               tr( "Warning" ),
-                              tr( "No such a file or not readable. \n" ) + filepath,
+                              tr( "No such file or not readable.\n" ) + filepath,
                               QMessageBox::Ok,
                               QMessageBox::NoButton );
         return false;
@@ -1220,7 +1226,7 @@ FormationEditorWindow::openDataFile( const QString & filepath )
     {
         QMessageBox::warning( this,
                               tr( "Warning" ),
-                              tr( "No such a file or not readable.\n" ) + filepath,
+                              tr( "No such file or not readable.\n" ) + filepath,
                               QMessageBox::Ok,
                               QMessageBox::NoButton );
         return false;
@@ -1403,7 +1409,7 @@ FormationEditorWindow::newFile()
         M_main_data.clearFormationEditData();
     }
 
-    this->setWindowTitle( tr( "FormationEditor - New Formation -" ) );
+    this->setWindowTitle( tr( "Formation Editor - New Formation -" ) );
 
     // create new data
 
@@ -1458,6 +1464,9 @@ FormationEditorWindow::clearAll()
     M_input_panel->setEnabled( false );
     M_tree_view->setEnabled( false );
 
+    // no file (S16)
+    this->setWindowTitle( tr( "Formation Editor" ) );
+
     updateUndoActions();
 
     emit editorUpdated();
@@ -1506,35 +1515,34 @@ FormationEditorWindow::openBackgroundConf()
 }
 
 /*-------------------------------------------------------------------*/
-void
+bool
 FormationEditorWindow::saveConf()
 {
     std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
     if ( ! ptr
          || ! ptr->formation() )
     {
-        return;
+        return false;
     }
 
     if ( ptr->saveConf() )
     {
         this->statusBar()->showMessage( tr( "Saved %1" ).arg( QString::fromStdString( ptr->filePath() ) ), 2000 );
+        return true;
     }
-    else
-    {
-        saveConfAs();
-    }
+
+    return saveConfAs();
 }
 
 /*-------------------------------------------------------------------*/
-void
+bool
 FormationEditorWindow::saveConfAs()
 {
     std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
     if ( ! ptr
          || ! ptr->formation() )
     {
-        return;
+        return false;
     }
 
     QString filter( tr( "Formation file (*.conf);;"
@@ -1545,7 +1553,7 @@ FormationEditorWindow::saveConfAs()
                                                      filter );
     if ( filepath.isEmpty() )
     {
-        return;
+        return false;
     }
 
     if ( filepath.length() <= 5
@@ -1557,19 +1565,19 @@ FormationEditorWindow::saveConfAs()
     if ( ptr->saveConfAs( filepath.toStdString() ) )
     {
         QFileInfo fileinfo( filepath );
-        this->setWindowTitle( tr( "FormationEditor - " )
+        this->setWindowTitle( tr( "Formation Editor - " )
                               + fileinfo.fileName()
                               + tr( " -") );
         this->statusBar()->showMessage( tr( "Saved %1" ).arg( filepath ), 2000 );
+        return true;
     }
-    else
-    {
-        QMessageBox::critical( this,
-                               tr( "Error" ),
-                               tr( "Failed to save the file " ) + filepath,
-                               QMessageBox::Ok,
-                               QMessageBox::NoButton );
-    }
+
+    QMessageBox::critical( this,
+                           tr( "Error" ),
+                           tr( "Failed to save the file " ) + filepath,
+                           QMessageBox::Ok,
+                           QMessageBox::NoButton );
+    return false;
 }
 
 /*-------------------------------------------------------------------*/
@@ -1601,7 +1609,7 @@ FormationEditorWindow::saveDataAs()
         return;
     }
 
-    QString filter( tr( "Formation Data file (*.dat);;"
+    QString filter( tr( "Formation data file (*.dat);;"
                         "All files (*)" ) );
     QString filepath = QFileDialog::getSaveFileName( this,
                                                      tr( "Save Training Data" ),

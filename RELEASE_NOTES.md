@@ -204,6 +204,19 @@ This file summarizes new features and major changes as they are merged.
     with the snap and the pair mode. A click without a move changes nothing and is not recorded.
   - ReverseY updates the panel.
   - New tests of the operations on the field, and of a key that works in all the windows not being assigned to another action (`gui_smoke`).
+- Fixes of the formation editor found while writing its manual (2026-11-30):
+  - "Data is changed. Save?" answered with Yes, then the file dialog of saving cancelled (it is shown when the formation has no file yet, or when saving fails):
+    the formation editor is not closed and the changes are kept, as with Cancel. Close, New formation, Open formation, and quitting soccerwindow2 discarded the changes.
+  - The data list shows the X and Y values without cutting them: the default size of the window has room for them,
+    and the X and Y columns share the width when the window is widened (the X column was cut, and only the Y column was widened).
+  - A data dragged up in the data list goes where the drop indicator shows (it went one row above).
+  - The Index column of the data list (and p1 to p11) is no longer edited by a double click, which now expands the data.
+    Changing a player's label made editing its coordinates fail ("Illegal player number").
+  - The grid size of the tool bar goes up to 2.0, the largest value used (up to 3.0 could be chosen).
+  - Texts: the status tip of Insert Data says that the data is inserted before the current data (it said after),
+    the status tip of Fit Model is fixed ("trainig"), "Show Goalie Movable Area" (was "Movalble"),
+    the window title is "Formation Editor - ... -" also after "Save formation as..." and New formation, and is reset by Clear All,
+    and small fixes of punctuation and the file filters.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

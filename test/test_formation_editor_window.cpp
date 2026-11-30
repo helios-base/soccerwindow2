@@ -46,6 +46,7 @@
 
 #include "test_environment.h"
 
+#include <cmath>
 #include <memory>
 #include <vector>
 
@@ -60,7 +61,8 @@ const QByteArray CONF = SOCCERWINDOW2_TEST_DATA_DIR "/formation_undo.conf";
 
 /*!
   closes the modal dialogs shown while it lives, and records their classes:
-  an input dialog (New formation) is accepted, the others are rejected.
+  an input dialog (New formation) is accepted, a message box is answered by
+  the given button if any, and the others are rejected.
   A test fails, instead of waiting forever, if an unexpected warning is shown.
 */
 class ModalCloser
@@ -68,9 +70,12 @@ class ModalCloser
 private:
     QTimer M_timer;
     QStringList M_closed;
+    QMessageBox::StandardButton M_message_answer;
 
 public:
-    ModalCloser()
+    explicit
+    ModalCloser( const QMessageBox::StandardButton message_answer = QMessageBox::NoButton )
+        : M_message_answer( message_answer )
       {
           connect( &M_timer, &QTimer::timeout,
                    [this]()
@@ -81,9 +86,16 @@ public:
                              return;
                          }
                          M_closed << QString::fromLatin1( w->metaObject()->className() );
+                         QMessageBox * box = qobject_cast< QMessageBox * >( w );
                          if ( QInputDialog * input = qobject_cast< QInputDialog * >( w ) )
                          {
                              input->accept();
+                         }
+                         else if ( box
+                                   && M_message_answer != QMessageBox::NoButton
+                                   && box->button( M_message_answer ) )
+                         {
+                             box->button( M_message_answer )->click();
                          }
                          else if ( QDialog * dialog = qobject_cast< QDialog * >( w ) )
                          {
@@ -247,6 +259,11 @@ private slots:
     void keysDisabledWhileHidden();
     void reverseY();
     void fieldCanvas();
+    void columnWidths();
+    void droppedIndex();
+    void indexColumnNotEdited();
+    void savePromptCancelled();
+    void gridSizeRange();
 };
 
 /*-------------------------------------------------------------------*/
@@ -619,6 +636,155 @@ TestFormationEditorWindow::fieldCanvas()
     undoAction()->trigger();
     QCOMPARE( editData()->currentState().players_[6].x, p7.x );
     QCOMPARE( editData()->currentState().players_[6].y, p7.y );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  the X and Y columns of the data list show the values without cutting them,
+  even in a narrow window. The window in its size hint (its first size on a
+  large screen; the screen of the offscreen platform is small) has the three
+  columns in the list. The X and Y columns share the width when the window
+  is widened (S16).
+*/
+void
+TestFormationEditorWindow::columnWidths()
+{
+    FormationDataView * view = dataView();
+    const auto columns = [view]()
+                           {
+                               return view->columnWidth( 0 ) + view->columnWidth( 1 ) + view->columnWidth( 2 );
+                           };
+    const int value_width = view->fontMetrics().horizontalAdvance( QStringLiteral( "-54.50" ) );
+
+    // narrower than the size hint (the minimum width): not cut, with a scroll bar
+    M_window->resize( M_window->minimumWidth(), M_window->height() );
+    QCoreApplication::processEvents();
+    QVERIFY( view->viewport()->width() < view->columnWidth( 0 ) + 2 * value_width );
+    QVERIFY( view->columnWidth( 1 ) > value_width );
+    QVERIFY( view->columnWidth( 2 ) > value_width );
+
+    M_window->resize( M_window->sizeHint() );
+    QCoreApplication::processEvents();
+    QVERIFY( view->columnWidth( 1 ) > value_width );
+    QVERIFY( view->columnWidth( 2 ) > value_width );
+    QVERIFY( columns() <= view->viewport()->width() + 1 );
+
+    const int x_width = view->columnWidth( 1 );
+    M_window->resize( M_window->width() + 200, M_window->height() );
+    QCoreApplication::processEvents();
+    QVERIFY( view->columnWidth( 1 ) > x_width );
+    QVERIFY( std::abs( view->columnWidth( 1 ) - view->columnWidth( 2 ) ) <= 1 );
+    QVERIFY( std::abs( columns() - view->viewport()->width() ) <= 1 );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  a data dropped in the list goes where the drop indicator shows, dragged
+  down or up (S16)
+*/
+void
+TestFormationEditorWindow::droppedIndex()
+{
+    // down: below the data 2, or above it
+    QCOMPARE( FormationDataView::droppedIndex( 0, 2, false ), 2 );
+    QCOMPARE( FormationDataView::droppedIndex( 0, 2, true ), 1 );
+    // up: below the data 1 (it went above the data 1), or above it
+    QCOMPARE( FormationDataView::droppedIndex( 3, 1, false ), 2 );
+    QCOMPARE( FormationDataView::droppedIndex( 3, 1, true ), 1 );
+    // to the top
+    QCOMPARE( FormationDataView::droppedIndex( 3, 0, true ), 0 );
+    // onto itself, or next to it: not moved
+    QCOMPARE( FormationDataView::droppedIndex( 2, 2, false ), 2 );
+    QCOMPARE( FormationDataView::droppedIndex( 2, 2, true ), 2 );
+    QCOMPARE( FormationDataView::droppedIndex( 2, 1, false ), 2 );
+    QCOMPARE( FormationDataView::droppedIndex( 2, 3, true ), 2 );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  the index column of the data list is not edited, and a double click on it
+  expands the data; the coordinates are edited (S16)
+*/
+void
+TestFormationEditorWindow::indexColumnNotEdited()
+{
+    FormationDataView * view = dataView();
+    QTreeWidgetItem * item = view->topLevelItem( 1 );
+    QVERIFY( item );
+
+    view->editItem( item, 0 );
+    QVERIFY( ! view->isEditing() );
+    view->editItem( item->child( 6 ), 0 );
+    QVERIFY( ! view->isEditing() );
+
+    view->editItem( item, 1 );
+    QVERIFY( view->isEditing() );
+    QTest::keyClick( QApplication::focusWidget(), Qt::Key_Escape );
+    QVERIFY( ! view->isEditing() );
+
+    // a double click as from a mouse: press, release, double click, release
+    // (QTest::mouseDClick() sends only the double click)
+    QVERIFY( ! item->isExpanded() );
+    const QRect rect = view->visualItemRect( item );
+    const QPoint index_pos( view->columnWidth( 0 ) / 2, rect.center().y() );
+    QTest::mouseClick( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
+    QTest::mouseDClick( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
+    QTest::mouseRelease( view->viewport(), Qt::LeftButton, Qt::NoModifier, index_pos );
+    QVERIFY( item->isExpanded() );
+    QVERIFY( ! view->isEditing() );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  Yes to "Data is changed. Save?", then the file dialog of Save As
+  cancelled: the window is not closed, and the changes are kept (S16)
+*/
+void
+TestFormationEditorWindow::savePromptCancelled()
+{
+    // a new formation has no file, and is modified until saved
+    QAction * new_act = nullptr;
+    for ( QAction * act : M_window->findChildren< QAction * >() )
+    {
+        if ( act->text() == QLatin1String( "New formation" ) )
+        {
+            new_act = act;
+        }
+    }
+    QVERIFY( new_act );
+    {
+        ModalCloser closer;
+        new_act->trigger();
+    }
+    QVERIFY( editData()->isModified() );
+    const std::shared_ptr< FormationEditData > created = editData();
+
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        QVERIFY( ! M_window->close() );
+        QCOMPARE( closer.closed(), QStringList() << "QMessageBox" << "QFileDialog" );
+    }
+    QVERIFY( M_window->isVisible() );
+    QCOMPARE( editData(), created );
+    QVERIFY( editData()->isModified() );
+
+    // Cancel
+    {
+        ModalCloser closer( QMessageBox::Cancel );
+        QVERIFY( ! M_window->close() );
+    }
+    QVERIFY( M_window->isVisible() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the grid size of the tool bar is in the range that the editor takes (S16)
+void
+TestFormationEditorWindow::gridSizeRange()
+{
+    QDoubleSpinBox * grid = M_window->findChild< QDoubleSpinBox * >();
+    QVERIFY( grid );
+    QCOMPARE( grid->minimum(), 0.1 );
+    QCOMPARE( grid->maximum(), 2.0 );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationEditorWindow )

@@ -71,12 +71,45 @@ public:
           return this->state() == QAbstractItemView::EditingState;
       }
 
+    /*!
+      \brief the size that shows the index and the coordinates without
+      cutting them (docs/plan/2026-11-28-01_formation-editor-undo.md 4.3, S16)
+    */
+    QSize sizeHint() const override;
+
+    /*!
+      \brief the position where a data dropped in the list goes
+      \param moving_index the 0-based index of the data dragged
+      \param dest_index the 0-based index of the data at the drop position
+      \param above true if the drop indicator is above the data at the drop
+      position (it is below or on it otherwise)
+      \return the new 0-based index of the data dragged. It is moving_index
+      if the data does not move.
+    */
+    static int droppedIndex( const int moving_index,
+                             const int dest_index,
+                             const bool above );
+
 protected:
 
-    void showEvent( QShowEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void resizeEvent( QResizeEvent * event ) override;
 
-    void contextMenuEvent( QContextMenuEvent * event );
-    void dropEvent( QDropEvent * event );
+    void contextMenuEvent( QContextMenuEvent * event ) override;
+    void dropEvent( QDropEvent * event ) override;
+
+    /*!
+      \brief the index column is not edited: a double click on it expands
+      the data, and the player numbers are not changed
+    */
+    bool edit( const QModelIndex & index,
+               EditTrigger trigger,
+               QEvent * event ) override;
+
+private:
+
+    //! the X and Y columns share the rest of the view, but are not narrower than their values
+    void updateColumnWidths();
 
 private slots:
 

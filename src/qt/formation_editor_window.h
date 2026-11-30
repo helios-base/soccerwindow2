@@ -194,8 +194,10 @@ private slots:
     void clearAll();
     void openConf();
     void openBackgroundConf();
-    void saveConf();
-    void saveConfAs();
+    //! \return true if the formation is saved (S16)
+    bool saveConf();
+    //! \return true if the formation is saved, false if failed or cancelled (S16)
+    bool saveConfAs();
     void openData();
     void saveDataAs();
 
