@@ -39,6 +39,7 @@
 #include "formation_contents.h"
 #include "formation_revision_store.h"
 
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -160,6 +161,9 @@ private slots:
     void mergeTwoStores();
     void exportConf();
     void noTemporaryFiles();
+    void changes();
+    void regroup();
+    void changeSummary();
 };
 
 /*-------------------------------------------------------------------*/
@@ -711,6 +715,198 @@ TestFormationRevisionStore::noTemporaryFiles()
               QStringList() << rev.id_ + QStringLiteral( ".conf" )
               << rev.id_ + QStringLiteral( ".json" )
               << rev.id_ + QStringLiteral( ".note-" ) + note.id_ + QStringLiteral( ".json" ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionStore::changes()
+{
+    // a revision of the list: the ID, the parent, and "continues"
+    const auto revision = []( const char * id,
+                              const char * parent,
+                              const bool continues )
+      {
+          FormationRevision rev;
+          rev.id_ = QString::fromLatin1( id );
+          rev.parent_ = QString::fromLatin1( parent );
+          rev.continues_ = continues;
+          return rev;
+      };
+
+    // the indices of the revisions of the changes
+    const auto indicesOf = []( const std::vector< FormationRevisionStore::Change > & changes )
+      {
+          std::vector< std::vector< std::size_t > > result;
+          for ( const FormationRevisionStore::Change & change : changes )
+          {
+              result.push_back( change.revisions_ );
+          }
+          return result;
+      };
+
+    QVERIFY( FormationRevisionStore::make_changes( std::vector< FormationRevision >() ).empty() );
+
+    // (S25) a change continued by the next save, a new change with two
+    // revisions that continue the same parent, a change that starts at a
+    // revision whose parent was removed, and a revision without a parent
+    // (e.g. the first revision after Save As, which has only the origin)
+    const std::vector< FormationRevision > revisions = {
+        revision( "r0", "", false ),
+        revision( "r1", "r0", true ),
+        revision( "r2", "r1", false ),
+        revision( "r3", "r2", true ),
+        revision( "r4", "r2", true ),
+        revision( "r5", "removed", true ),
+        revision( "r6", "r5", true ),
+        revision( "r7", "", false ),
+    };
+    const std::vector< FormationRevisionStore::Change > changes = FormationRevisionStore::make_changes( revisions );
+    QCOMPARE( indicesOf( changes ),
+              ( std::vector< std::vector< std::size_t > >{ { 0, 1 }, { 2, 3, 4 }, { 5, 6 }, { 7 } } ) );
+    QCOMPARE( changes[0].start_, std::size_t( 0 ) );
+    QCOMPARE( changes[1].start_, std::size_t( 2 ) );
+    QCOMPARE( changes[2].start_, std::size_t( 5 ) );
+    QCOMPARE( changes[3].start_, std::size_t( 7 ) );
+
+    // a child listed before its parent (the clocks of two computers differ):
+    // the change starts at the parent
+    const std::vector< FormationRevisionStore::Change > skewed
+        = FormationRevisionStore::make_changes( { revision( "child", "parent", true ),
+                                                  revision( "parent", "", false ) } );
+    QCOMPARE( skewed.size(), std::size_t( 1 ) );
+    QCOMPARE( skewed[0].start_, std::size_t( 1 ) );
+    QCOMPARE( skewed[0].revisions_, ( std::vector< std::size_t >{ 0, 1 } ) );
+
+    // broken parents in a loop do not stop it
+    const std::vector< FormationRevisionStore::Change > loop
+        = FormationRevisionStore::make_changes( { revision( "a", "b", true ),
+                                                  revision( "b", "a", true ) } );
+    QCOMPARE( loop.size(), std::size_t( 2 ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionStore::regroup()
+{
+    const QString root = newRoot();
+    FormationRevisionStore store( root );
+
+    FormationRevision r1 = saveRevision( "2026-11-30T01:00:00.000Z" );
+    QVERIFY( store.add( &r1, "r1" ) );
+    FormationRevision r2 = saveRevision( "2026-11-30T02:00:00.000Z" );
+    r2.parent_ = r1.id_;
+    r2.unknown_.insert( QStringLiteral( "future_key" ), QStringLiteral( "kept" ) );
+    QVERIFY( store.add( &r2, "r2" ) );
+    FormationRevision r3 = saveRevision( "2026-11-30T03:00:00.000Z" );
+    r3.parent_ = r2.id_;
+    r3.continues_ = true;
+    QVERIFY( store.add( &r3, "r3" ) );
+
+    // the bytes of all the files
+    const auto bytesOfFiles = [&]()
+      {
+          std::map< QString, QByteArray > bytes;
+          for ( const QString & name : filesIn( root ) )
+          {
+              bytes[name] = readFile( QDir( root ).filePath( name ) );
+          }
+          return bytes;
+      };
+    // the sizes of the changes
+    const auto sizesOfChanges = [&]()
+      {
+          std::vector< std::size_t > sizes;
+          for ( const FormationRevisionStore::Change & change : FormationRevisionStore::make_changes( store.list() ) )
+          {
+              sizes.push_back( change.revisions_.size() );
+          }
+          return sizes;
+      };
+
+    const std::map< QString, QByteArray > original = bytesOfFiles();
+    QCOMPARE( sizesOfChanges(), ( std::vector< std::size_t >{ 1, 2 } ) );
+
+    // Merge with Previous: the change of r2 joins that of r1. Only the
+    // metadata of r2 is rewritten (S29)
+    QString error;
+    QVERIFY2( store.updateContinues( r2.id_, true, &error ), qPrintable( error ) );
+    QCOMPARE( sizesOfChanges(), ( std::vector< std::size_t >{ 3 } ) );
+    std::map< QString, QByteArray > merged = bytesOfFiles();
+    QVERIFY( merged[r2.id_ + QStringLiteral( ".json" )] != original.at( r2.id_ + QStringLiteral( ".json" ) ) );
+    merged[r2.id_ + QStringLiteral( ".json" )] = original.at( r2.id_ + QStringLiteral( ".json" ) );
+    QVERIFY( merged == original );
+    QVERIFY( store.find( r2.id_ )->continues_ );
+    QCOMPARE( store.find( r2.id_ )->unknown_.value( QStringLiteral( "future_key" ) ).toString(),
+              QStringLiteral( "kept" ) );
+
+    // Split Here at r3
+    QVERIFY( store.updateContinues( r3.id_, false ) );
+    QCOMPARE( sizesOfChanges(), ( std::vector< std::size_t >{ 2, 1 } ) );
+
+    // the reverse operations restore the files
+    QVERIFY( store.updateContinues( r3.id_, true ) );
+    QVERIFY( store.updateContinues( r2.id_, false ) );
+    QVERIFY( bytesOfFiles() == original );
+
+    QVERIFY( ! store.updateContinues( QStringLiteral( "20261130T000000Z-00000000" ), true, &error ) );
+    QVERIFY( ! error.isEmpty() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionStore::changeSummary()
+{
+    FormationRevisionStore store( newRoot() );
+
+    const QByteArray original = readFile( QString::fromStdString( CONF ) );
+    QByteArray changed = original;
+    changed.replace( "\"OffensiveHalf\"", "\"SideHalf\"" );
+    QByteArray changed_more = changed;
+    changed_more.replace( "\"DefensiveHalf\"", "\"CenterHalf\"" );
+
+    // r1 | r2 r3: the change of r2 and r3 starts at r2, after r1
+    FormationRevision r1 = saveRevision( "2026-11-30T01:00:00.000Z" );
+    QVERIFY( store.add( &r1, original ) );
+    FormationRevision r2 = saveRevision( "2026-11-30T02:00:00.000Z" );
+    r2.parent_ = r1.id_;
+    QVERIFY( store.add( &r2, changed ) );
+    FormationRevision r3 = saveRevision( "2026-11-30T03:00:00.000Z" );
+    r3.parent_ = r2.id_;
+    r3.continues_ = true;
+    QVERIFY( store.add( &r3, changed_more ) );
+
+    const std::optional< FormationContents > contents = store.readContents( r1.id_ );
+    QVERIFY( contents );
+    QCOMPARE( contents->method_, std::string( "DelaunayTriangulation" ) );
+    QVERIFY( ! store.readContents( QString() ) );
+
+    std::vector< FormationRevision > revisions = store.list();
+    std::vector< FormationRevisionStore::Change > changes = FormationRevisionStore::make_changes( revisions );
+    QCOMPARE( changes.size(), std::size_t( 2 ) );
+    QCOMPARE( store.makeChangeSummary( revisions, changes[0] ), QStringLiteral( "First revision: 5 data" ) );
+    // from r1 (the parent of r2) to r3 (S28)
+    QCOMPARE( store.makeChangeSummary( revisions, changes[1] ),
+              QStringLiteral( "Roles: #6 name DefensiveHalf -> CenterHalf;"
+                              " #7 name OffensiveHalf -> SideHalf;"
+                              " #8 name OffensiveHalf -> SideHalf" ) );
+
+    // the last revision could not be read
+    FormationRevision broken = saveRevision( "2026-11-30T04:00:00.000Z" );
+    broken.parent_ = r3.id_;
+    broken.continues_ = true;
+    QVERIFY( store.add( &broken, "broken" ) );
+    revisions = store.list();
+    changes = FormationRevisionStore::make_changes( revisions );
+    QCOMPARE( store.makeChangeSummary( revisions, changes[1] ), QStringLiteral( "Could not be read as a formation" ) );
+    QVERIFY( store.remove( broken.id_ ) );
+
+    // the parent of the change was removed (S17)
+    QVERIFY( store.remove( r1.id_ ) );
+    revisions = store.list();
+    changes = FormationRevisionStore::make_changes( revisions );
+    QCOMPARE( changes.size(), std::size_t( 1 ) );
+    QCOMPARE( store.makeChangeSummary( revisions, changes[0] ),
+              QStringLiteral( "The previous contents could not be read: 5 data" ) );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionStore )

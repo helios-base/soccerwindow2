@@ -504,6 +504,72 @@ FormationRevisionStore::make_raw_hash( const QByteArray & bytes )
 }
 
 /*-------------------------------------------------------------------*/
+std::vector< FormationRevisionStore::Change >
+FormationRevisionStore::make_changes( const std::vector< FormationRevision > & revisions )
+{
+    std::map< QString, std::size_t > index_of;
+    for ( std::size_t i = 0; i < revisions.size(); ++i )
+    {
+        index_of.emplace( revisions[i].id_, i );
+    }
+
+    // the revision each revision's change starts at: the parents are
+    // followed while "continues" is true and the parent is found
+    std::vector< std::size_t > start_of( revisions.size() );
+    for ( std::size_t i = 0; i < revisions.size(); ++i )
+    {
+        std::size_t current = i;
+        std::set< std::size_t > visited;
+        while ( revisions[current].continues_
+                && visited.insert( current ).second ) // stop at a loop of broken parents
+        {
+            const std::map< QString, std::size_t >::const_iterator parent = index_of.find( revisions[current].parent_ );
+            if ( parent == index_of.end() )
+            {
+                // the parent was removed, or is in another history: the
+                // change starts here
+                break;
+            }
+            current = parent->second;
+        }
+        start_of[i] = current;
+    }
+
+    // the changes in the order of the revisions they start at
+    std::map< std::size_t, Change > changes_by_start;
+    for ( std::size_t i = 0; i < revisions.size(); ++i )
+    {
+        Change & change = changes_by_start[start_of[i]];
+        change.start_ = start_of[i];
+        change.revisions_.push_back( i );
+    }
+
+    std::vector< Change > changes;
+    changes.reserve( changes_by_start.size() );
+    for ( std::map< std::size_t, Change >::value_type & value : changes_by_start )
+    {
+        changes.push_back( std::move( value.second ) );
+    }
+    return changes;
+}
+
+/*-------------------------------------------------------------------*/
+QString
+FormationRevisionStore::make_summary_text( const std::optional< FormationContents > & before,
+                                           const bool has_before,
+                                           const FormationContents & after )
+{
+    if ( has_before && ! before )
+    {
+        const std::size_t size = ( after.state_.data_ ? after.state_.data_->dataCont().size() : 0 );
+        return QStringLiteral( "The previous contents could not be read: %1 data" ).arg( size );
+    }
+
+    return QString::fromStdString( FormationContentsDiff::compare( before ? &*before : nullptr,
+                                                                   after ).makeText() );
+}
+
+/*-------------------------------------------------------------------*/
 FormationRevisionStore::FormationRevisionStore( const QString & root )
     : M_root( root )
 {
@@ -712,6 +778,44 @@ FormationRevisionStore::find( const QString & id ) const
 }
 
 /*-------------------------------------------------------------------*/
+std::optional< FormationContents >
+FormationRevisionStore::readContents( const QString & id ) const
+{
+    if ( ! is_valid_id( id ) )
+    {
+        return std::nullopt;
+    }
+
+    return FormationContents::create_from_file( QFile::encodeName( confPath( id ) ).toStdString() );
+}
+
+/*-------------------------------------------------------------------*/
+QString
+FormationRevisionStore::makeChangeSummary( const std::vector< FormationRevision > & revisions,
+                                           const Change & change ) const
+{
+    if ( change.revisions_.empty() )
+    {
+        return QString();
+    }
+
+    const FormationRevision & start = revisions[change.start_];
+    const FormationRevision & last = revisions[change.revisions_.back()];
+
+    const std::optional< FormationContents > after = readContents( last.id_ );
+    if ( ! after )
+    {
+        return QStringLiteral( "Could not be read as a formation" );
+    }
+
+    // the contents before the change: the parent of the revision the change
+    // starts at. If the parent was removed, it cannot be read (S17)
+    return make_summary_text( readContents( start.parent_ ),
+                              ! start.parent_.isEmpty(),
+                              *after );
+}
+
+/*-------------------------------------------------------------------*/
 bool
 FormationRevisionStore::add( FormationRevision * revision,
                              const QByteArray & conf,
@@ -795,6 +899,23 @@ FormationRevisionStore::updateMemo( const QString & id,
 
     rev->memo_ = memo;
     rev->memo_updated_at_ = time.toUTC();
+    return write_file( metaPath( id ), json_bytes( revision_to_json( *rev ) ), error );
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationRevisionStore::updateContinues( const QString & id,
+                                         const bool continues,
+                                         QString * error )
+{
+    std::optional< FormationRevision > rev = find( id );
+    if ( ! rev )
+    {
+        set_error( error, QStringLiteral( "No revision %1" ).arg( id ) );
+        return false;
+    }
+
+    rev->continues_ = continues;
     return write_file( metaPath( id ), json_bytes( revision_to_json( *rev ) ), error );
 }
 

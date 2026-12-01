@@ -32,16 +32,17 @@
 #ifndef SOCCERWINDOW2_QT_FORMATION_REVISION_STORE_H
 #define SOCCERWINDOW2_QT_FORMATION_REVISION_STORE_H
 
+#include "formation_contents.h"
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonObject>
 #include <QString>
 #include <QtGlobal>
 
+#include <cstddef>
 #include <optional>
 #include <vector>
-
-struct FormationContents;
 
 /*!
   \struct FormationRevision
@@ -113,6 +114,20 @@ public:
     };
 
     /*!
+      \struct FormationRevisionStore::Change
+      \brief a change (D8, S25): the revisions saved with one intent. A change
+      starts at a revision whose "continues" is false or whose parent is not
+      found, and has the revisions that continue it, followed from the
+      parents. It has no ID; it is made from the list by make_changes().
+    */
+    struct Change {
+        //! the index of the revision the change starts at, in the list
+        std::size_t start_ = 0;
+        //! the indices of the revisions in the list, in the order of the list (the time)
+        std::vector< std::size_t > revisions_;
+    };
+
+    /*!
       the version of the schema (the keys and their meanings) of the
       metadata and the notes written by this program: the key
       "schema_version". It is raised when the schema is changed, so that a
@@ -164,6 +179,26 @@ public:
     */
     static QString make_raw_hash( const QByteArray & bytes );
 
+    /*!
+      \brief make the changes of the revisions (S25). Two revisions that
+      continue the same parent are in the same change.
+      \param revisions the revisions in the order of list()
+      \return the changes, in the order of the revisions they start at
+    */
+    static std::vector< Change > make_changes( const std::vector< FormationRevision > & revisions );
+
+    /*!
+      \brief make the summary of the changes to the contents (S13)
+      \param before the contents before, if they could be read
+      \param has_before true if there are contents before, even if they could
+      not be read. If false, the summary is that of the first revision.
+      \param after the contents after
+      \return the text of the summary
+    */
+    static QString make_summary_text( const std::optional< FormationContents > & before,
+                                      const bool has_before,
+                                      const FormationContents & after );
+
 private:
 
     QString M_root; //!< the directory of the history
@@ -213,6 +248,26 @@ public:
     std::optional< FormationRevision > find( const QString & id ) const;
 
     /*!
+      \brief read the contents of the formation file of a revision. The
+      formation is trained when it is read; do not call it for every
+      revision of the list (S5).
+      \return the contents, or nullopt if the ID is empty or the file could
+      not be read
+    */
+    std::optional< FormationContents > readContents( const QString & id ) const;
+
+    /*!
+      \brief make the summary of the whole change (S28): from the parent of
+      the revision it starts at to its last revision. The two formation
+      files are read.
+      \param revisions the revisions in the order of list()
+      \param change a change made by make_changes() from the revisions
+      \return the text of the summary
+    */
+    QString makeChangeSummary( const std::vector< FormationRevision > & revisions,
+                               const Change & change ) const;
+
+    /*!
       \brief add a revision. The formation file is written first and the
       metadata last, so that a revision is listed only when it is complete
       (S6). The directory is made if needed.
@@ -239,6 +294,21 @@ public:
                      const QString & memo,
                      const QDateTime & time = QDateTime::currentDateTimeUtc(),
                      QString * error = nullptr );
+
+    /*!
+      \brief change "continues" of a revision, to group the changes again
+      (S29): true joins the revision to the change of its parent (Merge with
+      Previous), false starts a new change at the revision (Split Here). Only
+      the metadata of the revision is rewritten, and the unknown keys are
+      kept.
+      \param id the revision ID
+      \param continues the new value
+      \param error the reason of a failure, if not null
+      \return true if changed
+    */
+    bool updateContinues( const QString & id,
+                          const bool continues,
+                          QString * error = nullptr );
 
     /*!
       \brief remove a revision: its metadata, its notes and its formation

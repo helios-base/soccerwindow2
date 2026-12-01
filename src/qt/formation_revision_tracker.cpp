@@ -128,39 +128,6 @@ newest_with_hash( const std::vector< FormationRevision > & revisions,
     return nullptr;
 }
 
-//! the contents of a revision, or nullopt if the ID is empty or the file could not be read
-std::optional< FormationContents >
-revision_contents( const FormationRevisionStore & store,
-                   const QString & id )
-{
-    if ( id.isEmpty() )
-    {
-        return std::nullopt;
-    }
-    return read_contents( store.confPath( id ) );
-}
-
-/*!
-  the summary of the changes to the contents (S13)
-  \param before the contents before, if they could be read
-  \param has_before true if there is a revision before, even if it could not be read
-  \param after the contents after
-*/
-QString
-summary_text( const std::optional< FormationContents > & before,
-              const bool has_before,
-              const FormationContents & after )
-{
-    if ( has_before && ! before )
-    {
-        const std::size_t size = ( after.state_.data_ ? after.state_.data_->dataCont().size() : 0 );
-        return QStringLiteral( "The previous contents could not be read: %1 data" ).arg( size );
-    }
-
-    return QString::fromStdString( FormationContentsDiff::compare( before ? &*before : nullptr,
-                                                                   after ).makeText() );
-}
-
 /*!
   the revisions of the change that ends at the revision, from the first
   revision of the change: the revisions are followed to the parents while
@@ -285,7 +252,9 @@ FormationRevisionTracker::open( const QString & conf_path,
     {
         rev.parent_ = revisions.back().id_;
     }
-    rev.summary_ = summary_text( revision_contents( store, rev.parent_ ), ! rev.parent_.isEmpty(), contents );
+    rev.summary_ = FormationRevisionStore::make_summary_text( store.readContents( rev.parent_ ),
+                                                              ! rev.parent_.isEmpty(),
+                                                              contents );
     rev.summary_against_ = rev.parent_;
 
     if ( ! store.add( &rev, bytes, &result.error_ ) )
@@ -407,22 +376,22 @@ FormationRevisionTracker::makePendingSave( const QString & save_path,
     //
     if ( has_parent )
     {
-        preview.summary_ = summary_text( parent_contents, true, contents );
+        preview.summary_ = FormationRevisionStore::make_summary_text( parent_contents, true, contents );
         if ( pending.disk_unknown_ )
         {
             // used if the contents on the disk could not be recorded
-            pending.summary_without_parent_ = summary_text( std::nullopt, false, contents );
+            pending.summary_without_parent_ = FormationRevisionStore::make_summary_text( std::nullopt, false, contents );
         }
     }
     else if ( ! pending.origin_file_.isEmpty()
               && saved_contents )
     {
         // against the contents of the file saved as the new file (S10)
-        preview.summary_ = summary_text( saved_contents, true, contents );
+        preview.summary_ = FormationRevisionStore::make_summary_text( saved_contents, true, contents );
     }
     else
     {
-        preview.summary_ = summary_text( std::nullopt, false, contents );
+        preview.summary_ = FormationRevisionStore::make_summary_text( std::nullopt, false, contents );
     }
 
     //
@@ -460,9 +429,10 @@ FormationRevisionTracker::makePendingSave( const QString & save_path,
                                              && pending.parent_ == M_last_saved_id );
         }
 
-        preview.change_summary_ = summary_text( revision_contents( store, change_base ),
-                                                ! change_base.isEmpty(),
-                                                contents );
+        preview.change_summary_
+            = FormationRevisionStore::make_summary_text( store.readContents( change_base ),
+                                                         ! change_base.isEmpty(),
+                                                         contents );
     }
 
     return pending;
@@ -567,9 +537,9 @@ FormationRevisionTracker::recordExternal( PendingSave * pending,
         // the summary of the changes made outside the editor, against the
         // parent (the first revision if there is no parent)
         rev.method_ = QString::fromStdString( pending->disk_contents_->method_ );
-        rev.summary_ = summary_text( revision_contents( store, rev.parent_ ),
-                                     ! rev.parent_.isEmpty(),
-                                     *pending->disk_contents_ );
+        rev.summary_ = FormationRevisionStore::make_summary_text( store.readContents( rev.parent_ ),
+                                                                  ! rev.parent_.isEmpty(),
+                                                                  *pending->disk_contents_ );
     }
     else
     {
