@@ -18,7 +18,7 @@
 | 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27、D11〜D13) | 4.2.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/116 |
 | 3 | 履歴の一覧: 変更ごとの一覧、詳細、メモの修正、追記、まとめ直し、削除、書き出し (§4.3。D7、D9、D14〜D16、S14、S17、S18、S28〜S34) | 4.3.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/117 |
 | 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、D17〜D21、S15、S16、S19、S35〜S37) | 4.4.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/118 |
-| 5 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.5。S24) | — | https://github.com/helios-base/soccerwindow2/issues/119 |
+| 5 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.5。D22、D23、S24、S38) | 4.5.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/119 |
 
 ## 1. 目的と方針
 
@@ -115,6 +115,8 @@
 | D19 | 背景のフォーメーションを消すメニュー項目 File > Close background formation を足す。Compare で出した版も、ファイルから開いた背景も消せる (Claude の案のとおり) | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
 | D20 | フィールドには、編集中のフォーメーション、背景のフォーメーション、比べる版の 3 層を描く。File > Open background formation と `--fedit-back` で開く背景は、同じプレイモードの攻守の組を確かめるために開くことが多いので、Compare で置き換えずに出し続ける。Compare は、背景とは別の層に版を出す (S16 を変えた)。D18 の表示も、背景と比べる版を分けて出す。手間を見積もり (300〜400 行)、別の計画にせず Phase 4 で対応することにした | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
 | D21 | 比べる版の選手は、色のほかに形でも背景の選手と区別できるよう、塗らずにオレンジの太い縁だけの丸で描く (背景の選手は塗った丸のまま)。重なっても下の背景の選手が見える。四角、ひし形、× 印の案と比べて選んだ (Claude の案のとおり) | 2026-12-01 (Phase 4 の 3 層の表示の確認のとき) |
+| D22 | マニュアルの「版の履歴とメモ」の例には、今までの章と同じ HELIOS-Base の `normal-formation.conf` を使う (`docs/plan/2026-11-28-01_formation-editor-undo.md` の D9 と同じ)。3 層の画面だけ、背景に `setplay-opp-formation.conf` を開く。HELIOS-Base の `normal-formation.conf`、`offense-formation.conf`、`defense-formation.conf` は中身が同じで、背景にしても層が重なるため。例の履歴は、撮るプログラムが作る (S24)。`setplay-our-formation.conf` と `setplay-opp-formation.conf` の攻守の組を例にする案、背景を開かない案と比べて選んだ (Claude の案のとおり) | 2026-12-01 (Phase 5 の初め) |
+| D23 | マニュアルの画像は、履歴のドック (`formation-editor-history.png`)、メモのダイアログ (`formation-editor-memo.png`)、3 層のフィールド (`formation-editor-compare.png`) の 3 つにする。取り込める写しの行は画像にしない | 2026-12-01 (Phase 5 の初め) |
 
 ### 3.2 設計上の判断 (Claude)
 
@@ -159,11 +161,12 @@
 | S35 | 版に戻したとき (S15)、戻した版の ID を、Undo の写し (`FormationEditState::restored_from_`) と `FormationEditData` に持たせる。保存する内容の写しからトラッカーが読み、保存の版の `restored_from` に書き、まとめの既定を偽にする (S27)。保存に成功したら、`FormationEditData` から消す | 版に戻したことを Undo で取り消せば、写しとともに戻した版の ID も消え、Redo で戻る。窓やトラッカーが別に持つと、Undo と食い違う |
 | S36 | 一覧の操作のボタンは、上の段に Compare (押したままの形)、Restore、Export... を、下の段に Merge with Previous、Split Here、Delete を置き、Refresh はファイル名の行に置く。Compare、Restore、Export... は、変更の行では変更の最後の版に対して行う (S28)。取り込める写しがあるときだけ、その数と Import Backups... の行を出す。数は `examine_backups()` で写しを読んで数えるので、ファイルが変わったとき、Refresh、取り込みの後にだけ数え直す (保存の後には数えない)。取り込みの後は、ファイルと同じ内容の版を、何も書かずに基の版として探し直す。見比べている版を消したら、背景も消す | 狭いドックに収め、よく使う操作を上に置く。写しは古いもので、保存では増えない。取り込んだ直後に、ファイルの内容の版が太字にならないと分かりにくい |
 | S37 | 3 層 (D20): `FormationEditData` に、背景とは別に比べる版のフォーメーションと三角形分割を持たせる (`openComparedConf()`、`clearComparedConf()`。読めなければ今のものを残す)。描く順は、下から背景、比べる版、編集中のフォーメーション。比べる版はオレンジ (線は (255, 140, 0)、選手は薄いオレンジ、対の右の選手は濃いオレンジ、ボールを含む三角形はオリーブ) で描き、頂点の番号は描かない (選手の形は D21 で、塗らない縁だけの丸にした)。背景は View > Background Data で隠せ、比べる版は Compare で消す。Compare は Background Data を変えない。File > Close background formation は背景だけを消す。ステータスバーは背景と比べる版を別のラベルにし、タイトルは `[Background: other.conf, Compared: revision 2026-11-28 10:45]` の形にする。一覧の印は比べる版の色にする | 背景 (青) と編集中 (赤) のどちらとも区別でき、明るい配色と暗い配色のどちらでも同じに見える (フィールドは配色によらない)。比べる版の番号まで描くと、3 層で文字が重なりすぎる |
+| S38 | 撮るプログラム (`capture_formation_editor FORMATION_CONF OUTPUT_DIR [BACKGROUND_CONF]`) は、今までの 4 つの画像を撮った後、フォーメーションを一時ディレクトリに写し、版の置き場の API で例の履歴を作ってから、写しを開いて 3 つの画像を撮る。例の履歴は、外部の版、DF のラインを下げる 3 回の保存の変更 (3 回目はメモが空) とそのノート、FW を前に出す保存の 5 つの版で、内容は写しの JSON を直して作る。書き手は `user`、時刻と `version` は決まった値にし、撮るときの時刻帯を UTC にする。メモとノートは英語にする。メモのダイアログは、データを消して 2 回保存し、2 回目 (前の変更の続き) を撮ってから Cancel する | 画像が、撮る人、撮る場所、撮る日によって変わらない。日本語版と英語版のマニュアルは同じ画像を使う。ctest の `formation_editor_capture` は、テストのフォーメーションで同じ手順を通す |
 
 ### 3.3 Phase の初めに決めること
 
 - Phase 3: 一覧の列の並びと、詳細の配置の細部 (実際の画面で確かめて決める)。変更 (D8) を表す英語の語 (例: "Change")。2026-12-01 に、語と配置と列を D14〜D16 で決めた。細部は画面で確かめて決める。
-- Phase 5: マニュアルの例に使うフォーメーションと版 (`docs/plan/2026-11-28-01_formation-editor-undo.md` の D9 と同じく、HELIOS-Base の `normal-formation.conf` を使うか)。
+- Phase 5: マニュアルの例に使うフォーメーションと版 (`docs/plan/2026-11-28-01_formation-editor-undo.md` の D9 と同じく、HELIOS-Base の `normal-formation.conf` を使うか)。2026-12-01 に、D22 と D23 で決めた。
 
 ## 4. 設計
 
@@ -398,6 +401,18 @@
 - スクリーンショット (S24): `docs/images/formation-editor-history.png` と `docs/images/formation-editor-memo.png`。
 - `README.md` (必要なら)、ルートの `Makefile.am` の `EXTRA_DIST`、`RELEASE_NOTES.md`。
 
+#### 4.5.2 実装 (2026-12-01)
+
+- 撮るプログラム (`test/capture_formation_editor.cpp`。S24、S38、D22、D23):
+  - 3 つ目の引数で、背景のフォーメーションを受け取るようにした。
+  - 今までの 4 つの画像の後に、`capture_revision_history()` で、フォーメーションの写しに例の履歴を作り (`make_example_history()`)、写しと背景を、コマンドラインと同じく `--fedit-conf` と `--fedit-back` で開いて、3 つの画像を撮る。
+    - `formation-editor-history.png`: エディタの窓と履歴のドック。3 回の保存の変更を開いて選んだ状態 (変更の全体の要約、変更のメモ、ノート)。
+    - `formation-editor-compare.png`: 最初の版を Compare で出し、自陣を 1 段拡大したフィールド (編集中、背景、比べる版の 3 層)。
+    - `formation-editor-memo.png`: データを消して 2 回保存したときの、2 回目のメモのダイアログ (前の変更の続き)。撮った後に Cancel する。
+  - 例の版の内容は、写しの JSON の選手の x とロールの名前を直して作る (`make_variant()`、`move_players()`、`rename_role()`)。
+  - 撮るときの時刻帯を UTC にした (`TZ`)。今までの 4 つの画像は、前と同じバイトになった。
+- 3 つの画像を `docs/images/` に置き、ルートの `Makefile.am` の `EXTRA_DIST` に足した (CMake の配布物は `git archive` で作るので、一覧は要らない)。
+
 ## 5. Phase
 
 どの Phase も、CMake (Qt5 と Qt6) と Autotools でビルドでき、CI が通る。
@@ -567,3 +582,10 @@
 - 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_edit_history` は 32、`formation_revision_tracker` は 19、`formation_revision_window` は 21 の試験)。
 - マニュアルとリリースノートを書いた (4.4.2)。日本語版と英語版で、表の行の数が揃うことを確かめた。
 - この後: ユーザが、実際のフォーメーションと手元の `<file>_<日時>` の写しで確かめる (§5 の完了条件)。プッシュして CI を見る。
+
+### 2026-12-01: Phase 5 の実装
+
+- Phase 5 の初めに、例のフォーメーションと画像の案を示し、ユーザが D22 と D23 を決めた。
+- 撮るプログラムで、例の履歴を作って 3 つの画像を撮るようにした (4.5.2、S38)。
+- 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個 (テストのフォーメーションで撮る `formation_editor_capture` を含む) が通った。HELIOS-Base の `normal-formation.conf` と `setplay-opp-formation.conf` で撮り、今までの 4 つの画像が前と同じバイトであること、3 つの新しい画像の中身を確かめた。
+- この後: マニュアルに「版の履歴とメモ」の章を書く。

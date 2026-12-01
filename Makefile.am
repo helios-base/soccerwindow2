@@ -103,8 +103,11 @@ EXTRA_DIST = \
 	docs/formation-editor.en.md \
 	docs/icons.md \
 	docs/icons.en.md \
+	docs/images/formation-editor-compare.png \
 	docs/images/formation-editor-field-detail.png \
 	docs/images/formation-editor-field.png \
+	docs/images/formation-editor-history.png \
+	docs/images/formation-editor-memo.png \
 	docs/images/formation-editor-toolbar.png \
 	docs/images/formation-editor-window.png \
 	icons/app/make_soccerwindow2_svg.py \
