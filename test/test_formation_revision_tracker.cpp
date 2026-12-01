@@ -223,6 +223,12 @@ private slots:
     void externalNotRecorded();
     void recordWithoutDecision();
     void forgetRevisions();
+
+    // Phase 4
+    void restoredFrom();
+    void findBackups();
+    void importBackups();
+    void importIntoHistory();
 };
 
 /*-------------------------------------------------------------------*/
@@ -754,6 +760,179 @@ TestFormationRevisionTracker::forgetRevisions()
     QVERIFY( preview.needs_recording_ );
     QVERIFY( preview.changed_outside_ );
     QVERIFY( ! preview.continue_by_default_ );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::restoredFrom()
+{
+    const QString path = copyConf();
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( path ) );
+
+    Editor editor;
+    editor.open( path );
+    QVERIFY( editor.addData( 10.0, 10.0 ) );
+    QString first;
+    editor.save( path, QStringLiteral( "first" ), false, &first );
+    const QString external = revisionsOf( path )[0].id_;
+
+    // the contents opened restored (S15), and edited after it
+    const std::optional< FormationContents > contents = store.readContents( external );
+    QVERIFY( contents );
+    QCOMPARE( editor.M_edit.restoreContents( *contents, external.toStdString() ), std::string() );
+    QVERIFY( editor.addData( -10.0, 10.0 ) );
+
+    // not continued by default after a restore (S27, S35)
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.can_continue_ );
+    QVERIFY( ! preview.continue_by_default_ );
+
+    QString second;
+    editor.save( path, QStringLiteral( "after the restore" ), false, &second );
+    QVERIFY( ! second.isEmpty() );
+    QCOMPARE( store.find( second )->restored_from_, external );
+    QCOMPARE( store.find( second )->parent_, first );
+
+    // the next save does not write it again, and continues by default
+    QVERIFY( editor.addData( -10.0, -10.0 ) );
+    QVERIFY( editor.decide( path ).continue_by_default_ );
+    QString third;
+    editor.save( path, QString(), true, &third );
+    QVERIFY( ! third.isEmpty() );
+    QVERIFY( store.find( third )->restored_from_.isEmpty() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::findBackups()
+{
+    const QString path = copyConf();
+    const QString dir = QFileInfo( path ).absolutePath();
+    QVERIFY( FormationRevisionTracker::find_backups( path ).empty() );
+
+    // FILE_YYYYmmdd-HHMMSS only (S19)
+    const QByteArray bytes = readFile( CONF );
+    const char * names[] = {
+        "normal.conf_20261120-101010",
+        "normal.conf_20261119-235959",
+        "normal.conf_bad",
+        "normal.conf_20261399-000000", // not a date
+        "normal.conf_20261120-101010.bak",
+        "other.conf_20261120-101010",
+    };
+    for ( const char * name : names )
+    {
+        QVERIFY( writeFile( dir + QLatin1Char( '/' ) + QLatin1String( name ), bytes ) );
+    }
+
+    const std::vector< FormationRevisionTracker::Backup > backups = FormationRevisionTracker::find_backups( path );
+    QCOMPARE( backups.size(), std::size_t( 2 ) );
+    QCOMPARE( backups[0].name_, QStringLiteral( "normal.conf_20261119-235959" ) );
+    QCOMPARE( backups[0].path_, dir + QStringLiteral( "/normal.conf_20261119-235959" ) );
+    QCOMPARE( backups[0].time_, QDateTime( QDate( 2026, 11, 19 ), QTime( 23, 59, 59 ) ).toUTC() ); // the local time
+    QCOMPARE( backups[1].name_, QStringLiteral( "normal.conf_20261120-101010" ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::importBackups()
+{
+    const QString path = copyConf();
+    const QString dir = QFileInfo( path ).absolutePath();
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( path ) );
+
+    // the original, a change, the same contents as the one before it, and a broken file
+    const QByteArray original = readFile( CONF );
+    const QByteArray changed = changedOutside();
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-100000" ), original ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-110000" ), changed ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-120000" ), changed ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-130000" ), "broken" ) );
+
+    // examined without writing
+    const FormationRevisionTracker::BackupImport examined = FormationRevisionTracker::examine_backups( path );
+    QCOMPARE( examined.imported_, QStringList() << QStringLiteral( "normal.conf_20261120-100000" )
+              << QStringLiteral( "normal.conf_20261120-110000" ) );
+    QCOMPARE( examined.skipped_, QStringList() << QStringLiteral( "normal.conf_20261120-120000" ) );
+    QCOMPARE( examined.problems_.size(), 1 );
+    QVERIFY( examined.problems_.at( 0 ).startsWith( QStringLiteral( "normal.conf_20261120-130000: " ) ) );
+    QVERIFY( ! store.exists() );
+
+    // imported as examined (S19)
+    const FormationRevisionTracker::BackupImport imported = FormationRevisionTracker::import_backups( path );
+    QCOMPARE( imported.imported_, examined.imported_ );
+    QCOMPARE( imported.skipped_, examined.skipped_ );
+    QCOMPARE( imported.problems_, examined.problems_ );
+
+    const std::vector< FormationRevision > revisions = revisionsOf( path );
+    QCOMPARE( revisions.size(), std::size_t( 2 ) );
+    QCOMPARE( revisions[0].kind_, QStringLiteral( "imported" ) );
+    QCOMPARE( revisions[0].source_, QStringLiteral( "normal.conf_20261120-100000" ) );
+    QCOMPARE( revisions[0].created_at_, QDateTime( QDate( 2026, 11, 20 ), QTime( 10, 0, 0 ) ).toUTC() );
+    QCOMPARE( revisions[0].author_, FormationRevisionTracker::get_current_author() );
+    QCOMPARE( revisions[0].file_, QStringLiteral( "normal.conf" ) );
+    QCOMPARE( revisions[0].conf_version_, QStringLiteral( "test" ) );
+    QVERIFY( revisions[0].parent_.isEmpty() );
+    QCOMPARE( revisions[0].summary_, QStringLiteral( "First revision: 5 data" ) );
+    QVERIFY( ! revisions[0].continues_ );
+    QCOMPARE( readFile( store.confPath( revisions[0].id_ ) ), original );
+
+    QCOMPARE( revisions[1].source_, QStringLiteral( "normal.conf_20261120-110000" ) );
+    QCOMPARE( revisions[1].parent_, revisions[0].id_ );
+    QCOMPARE( revisions[1].summary_against_, revisions[0].id_ );
+    QCOMPARE( revisions[1].summary_,
+              QStringLiteral( "Roles: #7 name OffensiveHalf -> SideHalf; #8 name OffensiveHalf -> SideHalf" ) );
+    QCOMPARE( readFile( store.confPath( revisions[1].id_ ) ), changed );
+
+    // the backup files are kept
+    QCOMPARE( readFile( dir + QStringLiteral( "/normal.conf_20261120-110000" ) ), changed );
+
+    // imported again: nothing is added
+    const FormationRevisionTracker::BackupImport again = FormationRevisionTracker::import_backups( path );
+    QVERIFY( again.imported_.isEmpty() );
+    QCOMPARE( again.skipped_.size(), 3 );
+    QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
+    QVERIFY( FormationRevisionTracker::examine_backups( path ).imported_.isEmpty() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::importIntoHistory()
+{
+    const QString path = copyConf();
+    const QString dir = QFileInfo( path ).absolutePath();
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( path ) );
+
+    // a history recorded now
+    Editor editor;
+    editor.open( path );
+    QVERIFY( editor.addData( 10.0, 10.0 ) );
+    QString saved;
+    editor.save( path, QStringLiteral( "memo" ), false, &saved );
+    const std::vector< FormationRevision > before = revisionsOf( path );
+    QCOMPARE( before.size(), std::size_t( 2 ) );
+    const QByteArray external_meta = readFile( store.metaPath( before[0].id_ ) );
+    const QByteArray saved_meta = readFile( store.metaPath( before[1].id_ ) );
+
+    // older backups, and one in the future of the same contents as the save
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-100000" ), readFile( CONF ) ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-110000" ), changedOutside() ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20991231-000000" ), readFile( path ) ) );
+
+    const FormationRevisionTracker::BackupImport imported = FormationRevisionTracker::import_backups( path );
+    QCOMPARE( imported.imported_.size(), 2 );
+    QCOMPARE( imported.skipped_, QStringList() << QStringLiteral( "normal.conf_20991231-000000" ) );
+
+    // the backups come before the history, which is not changed
+    const std::vector< FormationRevision > revisions = revisionsOf( path );
+    QCOMPARE( revisions.size(), std::size_t( 4 ) );
+    QCOMPARE( revisions[0].kind_, QStringLiteral( "imported" ) );
+    QCOMPARE( revisions[1].parent_, revisions[0].id_ );
+    QCOMPARE( revisions[2].id_, before[0].id_ );
+    QCOMPARE( revisions[3].id_, saved );
+    QCOMPARE( readFile( store.metaPath( before[0].id_ ) ), external_meta );
+    QCOMPARE( readFile( store.metaPath( before[1].id_ ) ), saved_meta );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionTracker )

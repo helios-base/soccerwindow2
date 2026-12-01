@@ -45,7 +45,9 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <QRegularExpression>
 
+#include <algorithm>
 #include <set>
 #include <vector>
 
@@ -189,6 +191,190 @@ FormationRevisionTracker::read_version( const QByteArray & bytes )
 }
 
 /*-------------------------------------------------------------------*/
+std::vector< FormationRevisionTracker::Backup >
+FormationRevisionTracker::find_backups( const QString & conf_path )
+{
+    std::vector< Backup > backups;
+
+    // FILE_YYYYmmdd-HHMMSS, the name made by the old automatic backup (S19)
+    const QFileInfo conf( conf_path );
+    const QRegularExpression pattern( QStringLiteral( "^" )
+                                      + QRegularExpression::escape( conf.fileName() )
+                                      + QStringLiteral( "_(\\d{8}-\\d{6})$" ) );
+
+    const QDir dir = conf.absoluteDir();
+    for ( const QString & name : dir.entryList( QDir::Files | QDir::Hidden, QDir::Name ) )
+    {
+        const QRegularExpressionMatch match = pattern.match( name );
+        if ( ! match.hasMatch() )
+        {
+            continue;
+        }
+
+        // the local time of the computer that saved it
+        const QDateTime local = QDateTime::fromString( match.captured( 1 ), QStringLiteral( "yyyyMMdd-HHmmss" ) );
+        if ( ! local.isValid() )
+        {
+            continue;
+        }
+
+        Backup backup;
+        backup.path_ = dir.absoluteFilePath( name );
+        backup.name_ = name;
+        backup.time_ = local.toUTC();
+        backups.push_back( backup );
+    }
+
+    std::stable_sort( backups.begin(), backups.end(),
+                      []( const Backup & lhs,
+                          const Backup & rhs )
+                        {
+                            return lhs.time_ < rhs.time_;
+                        } );
+    return backups;
+}
+
+/*-------------------------------------------------------------------*/
+FormationRevisionTracker::BackupImport
+FormationRevisionTracker::examine_backups( const QString & conf_path )
+{
+    return process_backups( conf_path, false );
+}
+
+/*-------------------------------------------------------------------*/
+FormationRevisionTracker::BackupImport
+FormationRevisionTracker::import_backups( const QString & conf_path )
+{
+    return process_backups( conf_path, true );
+}
+
+/*-------------------------------------------------------------------*/
+FormationRevisionTracker::BackupImport
+FormationRevisionTracker::process_backups( const QString & conf_path,
+                                           const bool write )
+{
+    BackupImport result;
+
+    const QString path = absolute_path( conf_path );
+    FormationRevisionStore store( FormationRevisionStore::make_default_root( path ) );
+    const std::vector< FormationRevision > revisions = store.list();
+
+    // the backups imported before (S19)
+    std::set< QString > sources;
+    for ( const FormationRevision & rev : revisions )
+    {
+        if ( ! rev.source_.isEmpty() )
+        {
+            sources.insert( rev.source_ );
+        }
+    }
+
+    // the revisions in the order of the time, with the backups imported
+    // here: the previous one in the time becomes the parent of a backup
+    struct Entry {
+        QDateTime time_;
+        QString id_; //!< empty for a backup examined but not written
+        QString hash_;
+        std::optional< FormationContents > contents_; //!< only for a backup imported here
+    };
+    std::vector< Entry > timeline;
+    for ( const FormationRevision & rev : revisions )
+    {
+        timeline.push_back( Entry{ rev.created_at_, rev.id_, rev.contents_hash_, std::nullopt } );
+    }
+    std::stable_sort( timeline.begin(), timeline.end(),
+                      []( const Entry & lhs,
+                          const Entry & rhs )
+                        {
+                            return lhs.time_ < rhs.time_;
+                        } );
+
+    for ( const Backup & backup : find_backups( path ) )
+    {
+        if ( sources.count( backup.name_ ) )
+        {
+            // imported before
+            result.skipped_ << backup.name_;
+            continue;
+        }
+
+        QByteArray bytes;
+        QString error;
+        if ( ! read_bytes( backup.path_, &bytes, &error ) )
+        {
+            result.problems_ << backup.name_ + QStringLiteral( ": " ) + error;
+            continue;
+        }
+
+        const std::optional< FormationContents > contents = read_contents( backup.path_ );
+        if ( ! contents )
+        {
+            result.problems_ << backup.name_ + QStringLiteral( ": could not be read as a formation" );
+            continue;
+        }
+        const QString hash = FormationRevisionStore::make_contents_hash( *contents );
+
+        // the previous revision in the time. A backup of the same contents
+        // adds nothing to the history
+        const std::vector< Entry >::iterator next
+            = std::upper_bound( timeline.begin(), timeline.end(), backup.time_,
+                                []( const QDateTime & time,
+                                    const Entry & entry )
+                                  {
+                                      return time < entry.time_;
+                                  } );
+        const Entry * previous = ( next == timeline.begin() ? nullptr : &*( next - 1 ) );
+        if ( previous
+             && previous->hash_ == hash )
+        {
+            result.skipped_ << backup.name_;
+            continue;
+        }
+
+        Entry entry{ backup.time_, QString(), hash, contents };
+
+        if ( write )
+        {
+            FormationRevision rev;
+            rev.kind_ = QStringLiteral( "imported" );
+            rev.created_at_ = backup.time_;
+            rev.author_ = get_current_author();
+            rev.file_ = QFileInfo( path ).fileName();
+            rev.conf_version_ = read_version( bytes );
+            rev.method_ = QString::fromStdString( contents->method_ );
+            rev.contents_hash_ = hash;
+            rev.source_ = backup.name_;
+            if ( previous )
+            {
+                rev.parent_ = previous->id_;
+                rev.summary_ = FormationRevisionStore::make_summary_text( previous->contents_
+                                                                          ? previous->contents_
+                                                                          : store.readContents( previous->id_ ),
+                                                                          true,
+                                                                          *contents );
+            }
+            else
+            {
+                rev.summary_ = FormationRevisionStore::make_summary_text( std::nullopt, false, *contents );
+            }
+            rev.summary_against_ = rev.parent_;
+
+            if ( ! store.add( &rev, bytes, &error ) )
+            {
+                result.problems_ << backup.name_ + QStringLiteral( ": " ) + error;
+                continue;
+            }
+            entry.id_ = rev.id_;
+        }
+
+        timeline.insert( next, entry );
+        result.imported_ << backup.name_;
+    }
+
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
 FormationRevisionTracker::FormationRevisionTracker()
 {
 
@@ -319,6 +505,9 @@ FormationRevisionTracker::makePendingSave( const QString & save_path,
     const bool same_file = ( ! M_conf_path.isEmpty()
                              && pending.save_path_ == M_conf_path );
 
+    // the revision restored by "Restore Revision", kept in the contents (S35)
+    pending.restored_from_ = QString::fromStdString( contents.state_.restored_from_ );
+
     //
     // the parent: the contents on the disk to be overwritten (S8)
     //
@@ -441,10 +630,12 @@ FormationRevisionTracker::makePendingSave( const QString & save_path,
                 change_base = chain.front()->parent_;
             }
 
-            // continued by default after the last save of this editor (D10)
+            // continued by default after the last save of this editor (D10),
+            // unless a revision was restored after it (S27, S35)
             preview.continue_by_default_ = ( same_file
                                              && ! M_last_saved_id.isEmpty()
-                                             && pending.parent_ == M_last_saved_id );
+                                             && pending.parent_ == M_last_saved_id
+                                             && pending.restored_from_.isEmpty() );
         }
 
         preview.change_summary_
@@ -642,6 +833,9 @@ FormationRevisionTracker::recordSave( const PendingSave & pending,
     // written only for Save As to another file (S10)
     rev.origin_file_ = pending.origin_file_;
     rev.origin_revision_ = pending.origin_revision_;
+
+    // written only after Restore Revision (S15, S35)
+    rev.restored_from_ = pending.restored_from_;
 
     // the editor edits the file saved from now on, also after Save As
     M_conf_path = pending.save_path_;

@@ -36,10 +36,12 @@
 #include "formation_contents.h"
 
 #include <QByteArray>
+#include <QDateTime>
 #include <QString>
 #include <QStringList>
 
 #include <optional>
+#include <vector>
 
 /*!
   \class FormationRevisionTracker
@@ -112,7 +114,65 @@ public:
     */
     static QString read_version( const QByteArray & bytes );
 
+    /*!
+      \struct FormationRevisionTracker::Backup
+      \brief an old backup file of a formation file, made by the automatic
+      backup before the revision history: FILE_YYYYmmdd-HHMMSS next to the
+      file, named by the local time (S19)
+    */
+    struct Backup {
+        QString path_; //!< the absolute path of the backup file
+        QString name_; //!< the file name, written as "source" of the revision imported
+        QDateTime time_; //!< the time of the name, in UTC
+    };
+
+    /*!
+      \struct FormationRevisionTracker::BackupImport
+      \brief the result of importing the backups, or of examining them (S19)
+    */
+    struct BackupImport {
+        QStringList imported_; //!< the backups imported (or to be imported), in the order of the time
+        QStringList skipped_; //!< the backups imported before, or of the same contents as the previous revision
+        QStringList problems_; //!< "NAME: reason" of the backups that could not be imported
+    };
+
+    /*!
+      \brief find the old backup files of a formation file (S19)
+      \param conf_path the path of the formation file
+      \return the backups, in the order of the time
+    */
+    static std::vector< Backup > find_backups( const QString & conf_path );
+
+    /*!
+      \brief examine which backups import_backups() would import, without
+      writing anything. The backup files are read.
+      \param conf_path the path of the formation file
+      \return the backups to be imported, to be skipped, and those that
+      could not be read
+    */
+    static BackupImport examine_backups( const QString & conf_path );
+
+    /*!
+      \brief import the old backup files into the history as "imported"
+      revisions (S19): in the order of the time, with the time of the name
+      as created_at, the file name as "source", and the previous revision in
+      the time as the parent. The backups imported before (the same
+      "source"), and those of the same contents as the previous revision,
+      are skipped. The backup files and the other revisions are not changed.
+      \param conf_path the path of the formation file
+      \return the backups imported, skipped, and those that could not be
+      imported
+    */
+    static BackupImport import_backups( const QString & conf_path );
+
 private:
+
+    /*!
+      the common steps of examine_backups() and import_backups(): the
+      revisions are added only if write is true
+    */
+    static BackupImport process_backups( const QString & conf_path,
+                                         const bool write );
 
     /*!
       \struct FormationRevisionTracker::PendingSave
@@ -159,6 +219,7 @@ private:
 
         QString origin_file_; //!< for Save As, the file saved as the file to save, relative to the history directory (S10)
         QString origin_revision_; //!< for Save As, the revision of the origin file (S10)
+        QString restored_from_; //!< the revision restored before the save, or empty (S15, S35)
     };
 
     QString M_conf_path; //!< the absolute path of the formation file, or empty for a new formation
