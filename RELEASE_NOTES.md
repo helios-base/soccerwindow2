@@ -262,6 +262,10 @@ This file summarizes new features and major changes as they are merged.
       in the order of their times. The backup files are not removed.
   - File > Close background formation removes the background formation (2026-12-01).
     A background formation file that cannot be read no longer removes the current background formation.
+  - The manual of the formation editor (`docs/formation-editor.en.md`, Japanese: `docs/formation-editor.md`) has a new chapter
+    "Revision History and Memos" (2026-12-01): saving and memos, grouping the saves into changes, the list of the revisions,
+    comparing, restoring, importing the old backups, putting the history in Git, and the files of the history, with screenshots.
+    `capture_formation_editor` takes the screenshots of the revision history with an example history made in a temporary directory.
   - New tests: `formation_contents`, `formation_revision_store`, `formation_revision_tracker`, and `formation_revision_window`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:

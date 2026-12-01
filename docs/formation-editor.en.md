@@ -17,13 +17,22 @@ by moving the players on the field.
 - [Undo and Redo](#undo-and-redo)
 - [View](#view)
 - [Files](#files)
+- [Revision History and Memos](#revision-history-and-memos)
+  - [Saving and Memos](#saving-and-memos)
+  - [Grouping the Saves into Changes](#grouping-the-saves-into-changes)
+  - [The List of the Revisions](#the-list-of-the-revisions)
+  - [Operations in the List](#operations-in-the-list)
+  - [Comparing](#comparing)
+  - [Restoring a Revision](#restoring-a-revision)
+  - [Importing the Old Backups](#importing-the-old-backups)
+  - [Putting the History in Git](#putting-the-history-in-git)
   - [Files of the Revision History](#files-of-the-revision-history)
 - [An Example of the Work](#an-example-of-the-work)
 - [Keys and Mouse](#keys-and-mouse)
 - [Troubleshooting](#troubleshooting)
 - [Taking the Screenshots Again](#taking-the-screenshots-again)
 
-The screens and the examples of this document show HELIOS-Base's `src/formations-dt/normal-formation.conf`.
+The screens and the examples of this document show HELIOS-Base's `src/formations-dt/normal-formation.conf` (with `setplay-opp-formation.conf` as the background in the screen of comparing).
 
 ## Overview
 
@@ -303,12 +312,12 @@ The items show the name of the operation to undo next (e.g. "Undo Add Data").
 ## View
 
 The "View" menu switches what is drawn on the field, and what is shown in the window.
-These are not saved, and are reset at every start, except Revision History.
+Except Revision History, these settings are not saved, and are reset at every start.
 
 | Item | Default | Contents |
 |---|---|---|
 | Tool Bar | On | The tool bar |
-| Revision History | Off | The dock of the revision history on the right of the window. Whether it is shown is saved |
+| Revision History | Off | The dock of the revision history on the right of the window (see [The List of the Revisions](#the-list-of-the-revisions)). Whether it is on or off is saved in `~/.soccerwindow2`, and the next start keeps it |
 | Show Index | On | The numbers of the data at the vertices of the triangulation |
 | Background Data | On | The background formation |
 | Show Triangulation | On | The triangulation and the triangle containing the ball. When it is off, small marks are drawn at the positions of the balls of the data |
@@ -319,7 +328,7 @@ These are not saved, and are reset at every start, except Revision History.
 
 The background formation is drawn with blue lines of the triangulation and small circles of the players with gray edges.
 A revision compared by Compare of the revision history is drawn apart from the background, over it and under the formation edited,
-with orange lines of the triangulation and circles of the players with orange edges only.
+with orange lines of the triangulation and circles of the players with orange edges only (see [Comparing](#comparing)).
 `--fedit-opacity` changes the opacity of the drawing of the editor.
 
 ## Files
@@ -338,22 +347,180 @@ with orange lines of the triangulation and circles of the players with orange ed
 | Close | Ctrl+W | Closes the window of the editor |
 
 - **Format**: the formation is always saved in the JSON format. `version` has the date and time of saving (`YYYYmmdd-HHMMSS`).
-- **Revision history**: saving a formation with changed contents records a copy of the file saved and a memo as a revision
-  in the hidden directory `.formation-history/<file name>/` next to the `.conf` (independently of Git).
-  Saving shows a dialog to write the memo with the summary of the changes (it can be empty; Cancel cancels the save).
-  A save without a change of the contents (only `version` changes) shows no dialog and records no revision.
-  The contents changed outside the editor are kept as a revision before they are overwritten.
-  The old automatic backup (copies named `<file>_<date and time>`) is no longer made. Training data files are not recorded.
-  The list of the revisions, changing the memos, adding notes, grouping the changes again, comparing and restoring revisions,
-  deleting and exporting revisions, and importing the old automatic backups are done in the dock of View > Revision History.
-  The background formation and the revision compared are shown in the status bar and the title of the window.
-  See [Files of the Revision History](#files-of-the-revision-history) to read the files.
+- **Revision history**: saving a formation with changed contents records a copy of the file saved and a memo as a revision.
+  Saving shows the memo dialog (Cancel cancels the save). The old automatic backup (copies named `<file>_<date and time>`) is no longer made.
+  See [Revision History and Memos](#revision-history-and-memos).
 - **Asking to save**: if the training data or the roles differ from those opened or saved,
   New formation, Clear All, Open formation, Close, and quitting soccerwindow2 ask "Data is changed. Save?".
   - Yes: saves, then continues. If the file dialog of saving or the memo dialog is cancelled, it is the same as Cancel.
   - No: continues without saving.
   - Cancel: stops the operation.
   - A difference only in the state of the field is not regarded as a change.
+
+## Revision History and Memos
+
+Each save of a formation file records its contents and a memo as a "revision".
+Even if the formations are in the same repository as the source code of the team, the intent of the modifications
+and the effect found by games are kept independently of Git, and a revision can be compared or restored.
+
+- The revisions are kept as text files in the hidden directory `.formation-history/<file name>/` next to the `.conf`
+  (see [Files of the Revision History](#files-of-the-revision-history)).
+- Training data files (`.dat`) and the background formation are not recorded.
+- Opening a file without a history writes nothing. The history starts at the first save.
+
+### Saving and Memos
+
+![The memo dialog](images/formation-editor-memo.png)
+
+Saving a formation with changed contents (the training data or the roles) shows the memo dialog before the file is written.
+
+| Item | Contents |
+|---|---|
+| File | The file to save |
+| Note line | If the file was changed outside the editor (by Git, by hand, etc.), it tells that the contents are kept as a revision before they are overwritten. When the history starts, it shows the directory of the history |
+| Changes of this save | The summary of the changes of the save: the number of the data, the data added (`+`), removed (`-`), with players moved (`changed`), reordered (`moved`), with only the ball moved (`ball moved`), and the changes of the roles |
+| Continue the change of the previous revision | Groups the saves for the same intent into one change (see [Grouping the Saves into Changes](#grouping-the-saves-into-changes)) |
+| Memo | The intent of the change. It can be empty |
+
+Save saves the formation, and Cancel cancels the save (the file is not changed).
+The dialog is also shown when Yes is chosen for "Data is changed. Save?" at Close etc., and Cancel then cancels the Close too.
+
+- A save without a change of the contents (only `version` changes) shows no dialog and records no revision.
+- Save As to another file starts a new history of that file, and its first revision records the original file and its revision (`origin`).
+  The original history is not copied.
+- If the revision cannot be recorded (e.g. the directory of the history cannot be written), the formation is still saved and a warning is shown.
+
+### Grouping the Saves into Changes
+
+Repeated saves while trying things for the same intent are grouped into one "change", keeping the revision of each save.
+
+- Continue the change of the previous revision is checked at first when the same window saves the same file again without opening it again.
+  It is unchecked after opening the file again, after recording the contents changed outside, after restoring a revision, and after Save As.
+- When it is checked, the dialog shows the summary of the whole change (from the revision before the change) and the memos so far (read only),
+  and the memo field takes the memo of this save.
+- The memo of a change is the memos of its revisions joined in order.
+- The grouping can be changed later in the list (Merge with Previous and Split Here of [Operations in the List](#operations-in-the-list)).
+
+### The List of the Revisions
+
+![The list of the revisions](images/formation-editor-history.png)
+
+View > Revision History shows the dock of the revision history on the right of the window.
+The dock can be detached as another window. Whether the dock is shown is saved in `~/.soccerwindow2`, and the next start keeps it.
+
+- **Top line**: the name of the file, and the numbers of the revisions and the changes.
+  Refresh reads the history and the old backups again (e.g. after the history was changed by Git).
+- **List**: the changes, newest first. Opening a change shows its revisions, newest first. A change of one revision is shown as the row of the revision.
+  - Time: the time of the revision (local time). For a change, the times of its first and last revisions.
+  - Memo: the first line of the memo. For a change, the first line of the memo of the change.
+    A revision without a memo, such as an external revision, shows its kind, e.g. `(external)`.
+  - Summary: the summary of the changes. For a change, the number of its revisions. The whole text is in the tool tip.
+  - The revision of the contents of the file opened (the base revision) and its change are in bold.
+    The revision compared by Compare and its change are marked in orange.
+  - If some files cannot be read, their number is shown under the list (the files and the reasons in the tool tip). The other revisions can be used.
+- **Details**: for a revision, the time, the kind, the author, Version, the method, the ID, the parent, the original file of Save As,
+  the revision restored, the backup imported, the time the memo was changed, and the summary of the changes.
+  For a change, the number of the revisions, the times, the authors, and the summary of the whole change
+  (from the revision before the change; made from the two formation files when the change is selected).
+- **Memo**: for a revision, the memo can be changed and saved by Save Memo. For a change, the memos of the change are shown read only
+  (change them on each revision). Selecting another row without saving discards the changes of the memo.
+- **Notes**: notes added to a revision later, such as the effect found by games, with the time and the author.
+  Add Note... adds one, Edit... (or a double click) changes one, and Remove removes one after asking.
+  For a change, the notes of all its revisions are shown, and Add Note... adds one to the last revision of the change.
+
+### Operations in the List
+
+Compare, Restore, and Export... work on the revision of the row, or on the last revision of the change of the row.
+
+| Button | Contents |
+|---|---|
+| Compare | Shows the revision on the field to compare (see [Comparing](#comparing)). A second click removes it |
+| Restore | Restores the contents of the revision (see [Restoring a Revision](#restoring-a-revision)) |
+| Export... | Writes the formation file of the revision as it is to another file. The default name is `<name>-<revision ID>.conf` |
+| Merge with Previous | On the row of a change, groups the change with the change of its parent revision. Not available if there is no parent |
+| Split Here | On the row of a revision in a change, starts a new change at the revision. Not available on the first revision of a change |
+| Delete | Deletes the revision after asking. On the row of a change, deletes all the revisions of the change |
+| Import Backups... | Shown only if there are old backups (see [Importing the Old Backups](#importing-the-old-backups)) |
+
+- Merge with Previous and Split Here rewrite only `continues` of the revision. The reverse operation puts it back.
+- Delete removes only the files of the revision (its `.conf`, its information, and its notes). A deleted revision cannot be restored.
+  The parents of its children are not rewritten, and the details show "(removed)".
+  If the revision of the contents of the file opened is deleted, the contents of the file are recorded again as an external revision
+  when the file is opened next time or saved with changed contents.
+
+### Comparing
+
+![Comparing a revision](images/formation-editor-compare.png)
+
+Compare shows the formation of a revision on the field. The field has the following three layers, from the bottom.
+
+| Layer | Drawing | Showing and removing |
+|---|---|---|
+| Background formation | Blue lines of the triangulation, and small filled circles of the players with gray edges | Opened by File > Open background formation or `--fedit-back`, removed by File > Close background formation. Hidden by View > Background Data |
+| Revision compared | Orange lines of the triangulation, and circles of the players with orange edges only | Shown by Compare, removed by a second Compare. Also removed when the revision is deleted, another file is opened, New, or Clear All |
+| Formation edited | Red lines of the triangulation, and large circles of the players | |
+
+A formation of the other side in the same play mode (a pair of attack and defense), for example, can be opened as the background,
+and kept while a previous revision is compared.
+The right of the status bar and the title of the window show the background (e.g. `Background: setplay-opp-formation.conf`)
+and the revision compared (e.g. `Compared: revision 2026-11-28 09:00`).
+The screen above shows the first revision before lowering the defense line (orange), the current formation (red),
+and `setplay-opp-formation.conf` as the background (blue).
+
+### Restoring a Revision
+
+Restore restores the training data and the roles of a revision.
+
+- It is recorded as one step "Restore Revision", so Undo cancels it.
+- The ball on the field stays, and no data is selected.
+- If the contents are the same, nothing is done (the status bar tells it). A revision of another method cannot be restored.
+- It is not done while a value of the data list is edited or during an operation on the field.
+- The file is not changed until it is saved. The save after the restore records the ID of the revision restored (`restored_from`;
+  not recorded if the restore was undone), and starts a new change by default.
+
+### Importing the Old Backups
+
+The old formation editor made copies `<file name>_YYYYmmdd-HHMMSS` in the directory of the `.conf` at each save.
+They can be imported into the history as revisions.
+
+- If there are backups to import, their number and Import Backups... are shown under the list.
+  The number is counted again when the file is opened, by Refresh, and after the import.
+- Import Backups... imports the backups, after asking, as `imported` revisions in the order of their times.
+  The time of a revision is the date and time of the name (local time), and the parent is the previous revision in the time.
+- The backups imported before and those of the same contents as the previous revision are skipped.
+  The backups that cannot be read are reported with the reasons.
+- The backup files are not removed. Remove them by hand after the import if they are not needed.
+- If the file opened has no base revision and a backup of the same contents is imported, its revision becomes the base revision.
+
+### Putting the History in Git
+
+The history may be committed to Git together with the formations when the work comes to a stage.
+
+- The revisions, their information, and the notes are separate files whose names have random digits,
+  so the histories of several people can be put together without conflicts of the files.
+  A conflict occurs only when the memo of the same revision is changed by two people at once.
+- After taking the history of other people (e.g. `git pull`), Refresh reads the list again.
+- When a formation put back to old contents by Git (e.g. `git checkout`) is opened, the revision of the same contents becomes the base revision if there is one.
+  Otherwise the contents are recorded as an external revision.
+- To keep the history out of Git, add the following line to `.gitignore`.
+
+  ```
+  .formation-history/
+  ```
+
+- A team whose build copies the whole directory of the formations also copies the history. It does no harm, but it can be excluded when copied.
+  In `src/CMakeLists.txt` of HELIOS-Base, add `PATTERN .formation-history EXCLUDE` to `file(COPY ...)`.
+
+  ```cmake
+  file(COPY
+    formations-dt formations-keeper formations-taker player.conf coach.conf start-debug.sh start-offline.sh
+    DESTINATION ${PROJECT_BINARY_DIR}/bin
+    PATTERN .formation-history EXCLUDE
+    )
+  ```
+
+- If the clocks of several people differ, the order of the times in the list can differ from the real order.
+  The summaries of the changes are made against the parent revisions, not by the times.
 
 ### Files of the Revision History
 
@@ -488,6 +655,9 @@ An example of modifying HELIOS-Base's `normal-formation.conf`.
 5. To add a new data, place the ball 0.5 m or more away from the other data, arrange the players, then press Add Data.
    If the ball is off the center line, Pair Mode also adds the reversed data.
 6. Save formation (Ctrl+S) saves it, and the memo dialog takes the intent of the change. The previous contents are kept in the revision history.
+   Modifying and saving it again groups the save into the same change.
+7. After trying it in games, select the change in View > Revision History, and write the effect by Add Note....
+8. To compare with a previous revision, select it and press Compare. To restore a previous revision, press Restore, then save.
 
 ## Keys and Mouse
 
@@ -527,6 +697,11 @@ The keys of Undo and Redo are the standard keys of the platform (Ctrl+Z and Ctrl
 | Tried to open a background formation. But no foreground data yet. | A background formation opened before opening a formation |
 | Failed to open the file. / Failed to create a formation. | The file cannot be read as a formation. The reason is printed on the terminal where soccerwindow2 was started |
 | Data is changed. Save? | There are changes not saved (see [Files](#files)) |
+| Could not keep the contents of the file in the history before overwriting it: ... Save anyway? | The contents of the file before it is overwritten (changed outside the editor) could not be kept as a revision (e.g. the directory of the history cannot be written). Yes saves it without keeping them |
+| Saved the formation, but could not record the revision in the history: ... | The formation was saved, but the revision could not be recorded. Check the permission and the free space of the directory of the history |
+| ... files in the history could not be read. | The directory of the history has files that cannot be used as revisions (broken JSON, a file without its pair, etc.). The files and the reasons are in the tool tip. The other revisions can be used (see [Files of the Revision History](#files-of-the-revision-history)) |
+| Could not read the formation file of the revision ... | Compare or Restore could not read the `.conf` of the revision |
+| Could not restore the revision ...: The method of the revision ... | A revision of another method cannot be restored |
 
 ### Paired Numbers in Files
 
@@ -546,6 +721,10 @@ The paired numbers of a formation file are read as referring to each other.
   a drag is in progress, or the window of the editor is hidden.
 - **The numbers differ by one**: Index of the data list and the numbers on the field are counted from 0,
   and the number of the tool bar and "Change Index" are counted from 1.
+- **Saving shows no memo dialog**: the contents are not changed (only `version` changes). No revision is recorded either.
+- **Opening a file added a revision (external)**: the file with a history was changed outside the editor
+  (e.g. another branch checked out by Git, or edited by hand). Its contents were recorded as an external revision.
+- **The list is old**: after taking the history of other people etc., Refresh reads it again.
 
 ## Taking the Screenshots Again
 
@@ -553,8 +732,13 @@ The images of this document (`docs/images/formation-editor-*.png`) are taken by 
 They can be taken again in a CMake build directory (e.g. `build`):
 
 ```
-build/test/capture_formation_editor helios-base/src/formations-dt/normal-formation.conf docs/images
+build/test/capture_formation_editor helios-base/src/formations-dt/normal-formation.conf docs/images \
+    helios-base/src/formations-dt/setplay-opp-formation.conf
 ```
+
+The third argument is the background formation of the screen of comparing.
+The images of the revision history are taken after copying the formation to a temporary directory and making an example history
+(the times are shown in UTC). No history is made next to the original file.
 
 It runs on the offscreen platform with a temporary home directory, as the tests do,
 so it uses neither the display nor `~/.soccerwindow2`.

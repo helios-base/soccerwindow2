@@ -167,8 +167,11 @@ A formation file can also be opened from the command line:
 soccerwindow2 --fedit-conf formation.conf
 ```
 
+Each save of a formation records a revision with a memo of the intent in `.formation-history/` next to the file, independently of Git.
+"View > Revision History" of the formation editor lists the revisions, and compares, restores, and annotates them.
+
 See [docs/formation-editor.en.md](docs/formation-editor.en.md) ([Japanese](docs/formation-editor.md)) for the details:
-the operations on the field, the modes, editing the data and the roles, undo, the files, and troubleshooting.
+the operations on the field, the modes, editing the data and the roles, undo, the files, the revision history and memos, and troubleshooting.
 
 ## Reference
 
