@@ -1638,29 +1638,31 @@ FormationEditorWindow::saveConfTo( const QString & filepath,
         return SaveResult::Failed;
     }
 
-    // (1) what the save records. nothing is written
+    // (1) what the save records: kept in the tracker. nothing is written
     // (docs/plan/2026-11-30-00_formation-revision-history.md S8-S11)
-    FormationRevisionTracker::SaveDecision decision
+    const FormationRevisionTracker::SavePreview preview
         = M_revision_tracker.decideRevisions( filepath, *contents, ptr->savedContents() );
 
     // (2) the memo, if a revision is recorded
-    if ( decision.record_ )
+    QString memo = memo_prefill;
+    bool continues = false;
+    if ( preview.needs_recording_ )
     {
         FormationMemoDialog dialog( this );
-        dialog.setFileName( QFileInfo( decision.save_path_ ).fileName() );
-        if ( decision.changed_outside_ )
+        dialog.setFileName( preview.file_name_ );
+        if ( preview.changed_outside_ )
         {
             dialog.setNote( tr( "The file was changed outside the formation editor."
                                 " Its contents are kept in the history before they are overwritten." ) );
         }
-        else if ( decision.history_is_new_ )
+        else if ( preview.history_is_new_ )
         {
             dialog.setNote( tr( "The history of this file starts in %1" )
-                            .arg( QDir::toNativeSeparators( decision.history_dir_ ) ) );
+                            .arg( QDir::toNativeSeparators( preview.history_dir_ ) ) );
         }
-        dialog.setSummary( decision.summary_ );
-        dialog.setChange( decision.can_continue_, decision.continue_by_default_,
-                          decision.change_summary_, decision.change_memos_ );
+        dialog.setSummary( preview.summary_ );
+        dialog.setChange( preview.can_continue_, preview.continue_by_default_,
+                          preview.change_summary_, preview.change_memos_ );
         dialog.setMemo( memo_prefill );
 
         if ( dialog.exec() != QDialog::Accepted )
@@ -1668,18 +1670,18 @@ FormationEditorWindow::saveConfTo( const QString & filepath,
             return SaveResult::Cancelled;
         }
 
-        decision.memo_ = dialog.memo();
-        decision.continues_ = dialog.isContinuingChange();
+        memo = dialog.memo();
+        continues = dialog.isContinuingChange();
         if ( memo_out )
         {
-            *memo_out = decision.memo_;
+            *memo_out = memo;
         }
     }
 
     // (3) before the file is written: the contents on the disk are kept if
     // they are not in the history
     QString error;
-    if ( ! M_revision_tracker.recordBeforeSave( &decision, &error ) )
+    if ( ! M_revision_tracker.recordBeforeSave( &error ) )
     {
         const QMessageBox::StandardButton answer
             = QMessageBox::warning( this,
@@ -1703,14 +1705,14 @@ FormationEditorWindow::saveConfTo( const QString & filepath,
     // is saved even if the revision is not recorded
     QString status = tr( "Saved %1" ).arg( filepath );
     error.clear();
-    if ( ! M_revision_tracker.recordAfterSave( decision, &error ) )
+    if ( ! M_revision_tracker.recordAfterSave( memo, continues, &error ) )
     {
         QMessageBox::warning( this,
                               tr( "Revision History" ),
                               tr( "Saved the formation, but could not record the revision in the history:\n%1" )
                               .arg( error ) );
     }
-    else if ( decision.record_ )
+    else if ( preview.needs_recording_ )
     {
         status += tr( ". Recorded the revision %1" ).arg( M_revision_tracker.baseId() );
     }

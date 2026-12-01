@@ -105,8 +105,8 @@ public:
           return M_edit.addData().empty();
       }
 
-    //! the revisions to record at a save
-    FormationRevisionTracker::SaveDecision decide( const QString & save_path ) const
+    //! decide what a save records (kept in the tracker)
+    FormationRevisionTracker::SavePreview decide( const QString & save_path )
       {
           return M_tracker.decideRevisions( save_path, *M_edit.contents(), M_edit.savedContents() );
       }
@@ -114,33 +114,31 @@ public:
     /*!
       save as the window does, with the memo dialog answered by the memo
       \param id the revision of the save, or empty if it is not recorded
-      \return the decision
+      \return what the save recorded
     */
-    FormationRevisionTracker::SaveDecision save( const QString & save_path,
-                                                 const QString & memo,
-                                                 const bool continues,
-                                                 QString * id = nullptr,
-                                                 QString * error = nullptr )
+    FormationRevisionTracker::SavePreview save( const QString & save_path,
+                                                const QString & memo,
+                                                const bool continues,
+                                                QString * id = nullptr,
+                                                QString * error = nullptr )
       {
-          FormationRevisionTracker::SaveDecision decision = decide( save_path );
-          decision.memo_ = memo;
-          decision.continues_ = continues;
+          const FormationRevisionTracker::SavePreview preview = decide( save_path );
 
-          M_tracker.recordBeforeSave( &decision, error );
+          M_tracker.recordBeforeSave( error );
 
           if ( ! M_edit.saveConfAs( save_path.toStdString() ) )
           {
               qWarning( "could not save %s", qPrintable( save_path ) );
-              return decision;
+              return preview;
           }
 
-          if ( M_tracker.recordAfterSave( decision, error )
-               && decision.record_
+          if ( M_tracker.recordAfterSave( memo, continues, error )
+               && preview.needs_recording_
                && id )
           {
               *id = M_tracker.baseId();
           }
-          return decision;
+          return preview;
       }
 };
 
@@ -222,6 +220,8 @@ private slots:
     void saveAsAnotherFile();
     void newFormation();
     void recordFailure();
+    void externalNotRecorded();
+    void recordWithoutDecision();
 };
 
 /*-------------------------------------------------------------------*/
@@ -267,22 +267,16 @@ TestFormationRevisionTracker::firstSave()
     QVERIFY( editor.addData( 10.0, 10.0 ) );
 
     // the contents on the disk are recorded before the first save (S8)
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QCOMPARE( decision.save_path_, QFileInfo( path ).absoluteFilePath() );
-    QCOMPARE( decision.history_dir_, FormationRevisionStore::make_default_root( path ) );
-    QVERIFY( decision.history_is_new_ );
-    QVERIFY( decision.record_ );
-    QVERIFY( decision.disk_exists_ );
-    QVERIFY( decision.disk_unknown_ );
-    QVERIFY( ! decision.changed_outside_ ); // the history is new
-    QVERIFY( decision.disk_contents_ );
-    QCOMPARE( decision.method_, QStringLiteral( "DelaunayTriangulation" ) );
-    QVERIFY( decision.external_parent_.isEmpty() );
-    QVERIFY( decision.parent_.isEmpty() );
-    QCOMPARE( decision.summary_, QStringLiteral( "Data 5 -> 6: +1" ) );
-    QVERIFY( decision.can_continue_ );
-    QVERIFY( ! decision.continue_by_default_ );
-    QVERIFY( decision.origin_file_.isEmpty() );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QCOMPARE( preview.file_name_, QStringLiteral( "normal.conf" ) );
+    QCOMPARE( preview.history_dir_, FormationRevisionStore::make_default_root( path ) );
+    QVERIFY( preview.history_is_new_ );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( ! preview.changed_outside_ ); // the history is new
+    QCOMPARE( preview.summary_, QStringLiteral( "Data 5 -> 6: +1" ) );
+    QVERIFY( preview.can_continue_ );
+    QVERIFY( ! preview.continue_by_default_ );
+    QVERIFY( ! QFileInfo::exists( preview.history_dir_ ) ); // nothing is written yet
 
     QString id;
     QString error;
@@ -301,7 +295,7 @@ TestFormationRevisionTracker::firstSave()
     QCOMPARE( external.method_, QStringLiteral( "DelaunayTriangulation" ) );
     QCOMPARE( external.summary_, QStringLiteral( "First revision: 5 data" ) );
     QCOMPARE( external.author_, FormationRevisionTracker::get_current_author() );
-    QCOMPARE( readFile( FormationRevisionStore( decision.history_dir_ ).confPath( external.id_ ) ), original );
+    QCOMPARE( readFile( FormationRevisionStore( preview.history_dir_ ).confPath( external.id_ ) ), original );
 
     const FormationRevision & save = revisions[1];
     QCOMPARE( save.id_, id );
@@ -313,7 +307,9 @@ TestFormationRevisionTracker::firstSave()
     QVERIFY( ! save.continues_ );
     QCOMPARE( save.contents_hash_, FormationRevisionStore::make_contents_hash( *editor.M_edit.contents() ) );
     QCOMPARE( save.conf_version_, QString::fromStdString( editor.M_edit.formation()->version() ) );
-    QCOMPARE( readFile( FormationRevisionStore( decision.history_dir_ ).confPath( save.id_ ) ), readFile( path ) );
+    QCOMPARE( readFile( FormationRevisionStore( preview.history_dir_ ).confPath( save.id_ ) ), readFile( path ) );
+    QCOMPARE( save.method_, QStringLiteral( "DelaunayTriangulation" ) );
+    QVERIFY( save.origin_file_.isEmpty() );
 
     // the hash of the file written is the hash of the contents saved
     QCOMPARE( FormationRevisionStore::make_contents_hash( *FormationContents::create_from_file( path.toStdString() ) ),
@@ -339,26 +335,21 @@ TestFormationRevisionTracker::saveWithoutChange()
 
     // only the version changes: no revision (S9)
     QTest::qWait( 1100 ); // the version is the time to the second
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( ! decision.record_ );
-    QVERIFY( ! decision.disk_unknown_ );
-    QCOMPARE( decision.parent_, id );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( ! preview.needs_recording_ );
+    QVERIFY( ! preview.changed_outside_ );
 
     // nothing is recorded before and after the save
-    FormationRevisionTracker::SaveDecision before = decision;
-    QVERIFY( editor.M_tracker.recordBeforeSave( &before ) );
-    QCOMPARE( before.parent_, id );
+    QVERIFY( editor.M_tracker.recordBeforeSave() );
     QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
-
-    QString none;
-    editor.save( path, QString(), false, &none );
-    QVERIFY( none.isEmpty() );
+    QVERIFY( editor.M_edit.saveConfAs( path.toStdString() ) );
+    QVERIFY( editor.M_tracker.recordAfterSave( QString(), false ) );
     QVERIFY( readFile( path ) != saved ); // the version changed
     QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
     QCOMPARE( editor.M_tracker.baseId(), id );
-    QVERIFY( editor.M_tracker.recordAfterSave( decision ) );
-    QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
-    QCOMPARE( editor.M_tracker.baseId(), id );
+
+    // the save decided ended
+    QVERIFY( ! editor.M_tracker.recordAfterSave( QString(), false ) );
 
     // the file with the new version is the same revision
     Editor reopened;
@@ -382,25 +373,24 @@ TestFormationRevisionTracker::continueChange()
 
     // the next save of this editor continues the change by default (D10)
     QVERIFY( editor.addData( 10.0, -10.0 ) );
-    FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( decision.record_ );
-    QCOMPARE( decision.parent_, first );
-    QVERIFY( decision.can_continue_ );
-    QVERIFY( decision.continue_by_default_ );
-    QCOMPARE( decision.change_memos_, QStringList() << QStringLiteral( "intent" ) );
-    QCOMPARE( decision.summary_, QStringLiteral( "Data 6 -> 7: +1" ) );
+    FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.can_continue_ );
+    QVERIFY( preview.continue_by_default_ );
+    QCOMPARE( preview.change_memos_, QStringList() << QStringLiteral( "intent" ) );
+    QCOMPARE( preview.summary_, QStringLiteral( "Data 6 -> 7: +1" ) );
     // the whole change from the parent of its first revision (the external revision)
-    QCOMPARE( decision.change_summary_, QStringLiteral( "Data 5 -> 7: +2" ) );
+    QCOMPARE( preview.change_summary_, QStringLiteral( "Data 5 -> 7: +2" ) );
 
     QString second;
     editor.save( path, QStringLiteral( "tweak" ), true, &second );
     QVERIFY( ! second.isEmpty() );
 
     QVERIFY( editor.addData( -10.0, 10.0 ) );
-    decision = editor.decide( path );
-    QVERIFY( decision.continue_by_default_ );
-    QCOMPARE( decision.change_memos_, QStringList() << QStringLiteral( "intent" ) << QStringLiteral( "tweak" ) );
-    QCOMPARE( decision.change_summary_, QStringLiteral( "Data 5 -> 8: +3" ) );
+    preview = editor.decide( path );
+    QVERIFY( preview.continue_by_default_ );
+    QCOMPARE( preview.change_memos_, QStringList() << QStringLiteral( "intent" ) << QStringLiteral( "tweak" ) );
+    QCOMPARE( preview.change_summary_, QStringLiteral( "Data 5 -> 8: +3" ) );
 
     // a new change
     QString third;
@@ -410,24 +400,25 @@ TestFormationRevisionTracker::continueChange()
     QCOMPARE( revisions.size(), std::size_t( 4 ) );
     QVERIFY( ! revisions[1].continues_ );
     QCOMPARE( revisions[2].id_, second );
+    QCOMPARE( revisions[2].parent_, first );
     QVERIFY( revisions[2].continues_ );
     QCOMPARE( revisions[2].memo_, QStringLiteral( "tweak" ) );
     QCOMPARE( revisions[3].id_, third );
     QVERIFY( ! revisions[3].continues_ );
 
     QVERIFY( editor.addData( -10.0, -10.0 ) );
-    decision = editor.decide( path );
-    QCOMPARE( decision.change_memos_, QStringList() << QStringLiteral( "another" ) );
-    QCOMPARE( decision.change_summary_, QStringLiteral( "Data 7 -> 9: +2" ) );
+    preview = editor.decide( path );
+    QCOMPARE( preview.change_memos_, QStringList() << QStringLiteral( "another" ) );
+    QCOMPARE( preview.change_summary_, QStringLiteral( "Data 7 -> 9: +2" ) );
 
     // not by default after opening the file again
     Editor reopened;
     reopened.open( path );
     QCOMPARE( reopened.M_tracker.baseId(), third );
     QVERIFY( reopened.addData( -10.0, -10.0 ) );
-    decision = reopened.decide( path );
-    QVERIFY( decision.can_continue_ );
-    QVERIFY( ! decision.continue_by_default_ );
+    preview = reopened.decide( path );
+    QVERIFY( preview.can_continue_ );
+    QVERIFY( ! preview.continue_by_default_ );
 }
 
 /*-------------------------------------------------------------------*/
@@ -454,7 +445,7 @@ TestFormationRevisionTracker::openOlderRevision()
     QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
 
     // and a save without a change records nothing
-    QVERIFY( ! reopened.decide( path ).record_ );
+    QVERIFY( ! reopened.decide( path ).needs_recording_ );
 }
 
 /*-------------------------------------------------------------------*/
@@ -512,17 +503,15 @@ TestFormationRevisionTracker::changedOutsideBeforeSave()
     QVERIFY( writeFile( path, changedOutside() ) );
     QVERIFY( editor.addData( 10.0, -10.0 ) );
 
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( decision.record_ );
-    QVERIFY( decision.disk_unknown_ );
-    QVERIFY( decision.changed_outside_ );
-    QVERIFY( ! decision.history_is_new_ );
-    QCOMPARE( decision.external_parent_, saved );
-    QVERIFY( decision.can_continue_ );
-    QVERIFY( ! decision.continue_by_default_ );
-    QVERIFY( decision.change_memos_.isEmpty() );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.changed_outside_ );
+    QVERIFY( ! preview.history_is_new_ );
+    QVERIFY( preview.can_continue_ );
+    QVERIFY( ! preview.continue_by_default_ );
+    QVERIFY( preview.change_memos_.isEmpty() );
     // against the contents on the disk
-    QCOMPARE( decision.summary_,
+    QCOMPARE( preview.summary_,
               QStringLiteral( "Data 5 -> 7: +2. Roles: #7 name SideHalf -> OffensiveHalf; #8 name SideHalf -> OffensiveHalf" ) );
 
     QString id;
@@ -554,12 +543,10 @@ TestFormationRevisionTracker::unreadableFile()
     const QByteArray broken = "{ \"version\" : \"broken\", ";
     QVERIFY( writeFile( path, broken ) );
 
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( decision.record_ );
-    QVERIFY( decision.disk_unknown_ );
-    QVERIFY( ! decision.disk_contents_ );
-    QCOMPARE( decision.disk_hash_, FormationRevisionStore::make_raw_hash( broken ) );
-    QCOMPARE( decision.summary_, QStringLiteral( "The previous contents could not be read: 6 data" ) );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.changed_outside_ );
+    QCOMPARE( preview.summary_, QStringLiteral( "The previous contents could not be read: 6 data" ) );
 
     QString id;
     editor.save( path, QString(), false, &id );
@@ -569,9 +556,9 @@ TestFormationRevisionTracker::unreadableFile()
     QCOMPARE( revisions.size(), std::size_t( 4 ) );
     const FormationRevision & external = revisions[2];
     QCOMPARE( external.kind_, QStringLiteral( "external" ) );
-    QVERIFY( external.contents_hash_.startsWith( QStringLiteral( "raw:" ) ) );
+    QCOMPARE( external.contents_hash_, FormationRevisionStore::make_raw_hash( broken ) );
     QCOMPARE( external.summary_, QStringLiteral( "Could not be read as a formation" ) );
-    QCOMPARE( readFile( FormationRevisionStore( decision.history_dir_ ).confPath( external.id_ ) ), broken );
+    QCOMPARE( readFile( FormationRevisionStore( preview.history_dir_ ).confPath( external.id_ ) ), broken );
 }
 
 /*-------------------------------------------------------------------*/
@@ -589,16 +576,13 @@ TestFormationRevisionTracker::saveAsAnotherFile()
     // Save As to a new file: a new history with the origin (S10)
     QVERIFY( editor.addData( 10.0, -10.0 ) );
     const QString other = QFileInfo( path ).absolutePath() + QStringLiteral( "/other.conf" );
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( other );
-    QVERIFY( decision.record_ );
-    QVERIFY( ! decision.disk_exists_ );
-    QVERIFY( decision.history_is_new_ );
-    QVERIFY( decision.parent_.isEmpty() );
-    QVERIFY( ! decision.can_continue_ );
-    QCOMPARE( decision.origin_file_, QStringLiteral( "../../normal.conf" ) );
-    QCOMPARE( decision.origin_revision_, base );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( other );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.history_is_new_ );
+    QVERIFY( ! preview.changed_outside_ );
+    QVERIFY( ! preview.can_continue_ );
     // against the contents saved in the origin file
-    QCOMPARE( decision.summary_, QStringLiteral( "Data 6 -> 7: +1" ) );
+    QCOMPARE( preview.summary_, QStringLiteral( "Data 6 -> 7: +1" ) );
 
     QString id;
     editor.save( other, QStringLiteral( "copied" ), true, &id );
@@ -627,16 +611,18 @@ TestFormationRevisionTracker::newFormation()
     editor.M_tracker.reset();
 
     const QString path = M_tmp_dir.filePath( QStringLiteral( "new.conf" ) );
-    const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( decision.record_ );
-    QVERIFY( ! decision.disk_exists_ );
-    QVERIFY( decision.origin_file_.isEmpty() );
-    QVERIFY( decision.summary_.startsWith( QStringLiteral( "First revision: " ) ) );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( ! preview.can_continue_ );
+    QVERIFY( preview.summary_.startsWith( QStringLiteral( "First revision: " ) ) );
 
     QString id;
     editor.save( path, QString(), false, &id );
     QVERIFY( ! id.isEmpty() );
-    QCOMPARE( revisionsOf( path ).size(), std::size_t( 1 ) );
+    const std::vector< FormationRevision > revisions = revisionsOf( path );
+    QCOMPARE( revisions.size(), std::size_t( 1 ) );
+    QVERIFY( revisions[0].parent_.isEmpty() );
+    QVERIFY( revisions[0].origin_file_.isEmpty() );
 }
 
 /*-------------------------------------------------------------------*/
@@ -654,21 +640,88 @@ TestFormationRevisionTracker::recordFailure()
     QVERIFY( ! result.recorded_ );
     QVERIFY( editor.addData( 10.0, 10.0 ) );
 
-    FormationRevisionTracker::SaveDecision decision = editor.decide( path );
-    QVERIFY( decision.record_ );
-    QVERIFY( decision.disk_unknown_ );
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.history_is_new_ );
 
     QString error;
-    QVERIFY( ! editor.M_tracker.recordBeforeSave( &decision, &error ) );
+    QVERIFY( ! editor.M_tracker.recordBeforeSave( &error ) );
     QVERIFY( ! error.isEmpty() );
-    QVERIFY( decision.parent_.isEmpty() );
 
     QVERIFY( editor.M_edit.saveConfAs( path.toStdString() ) );
     error.clear();
-    QVERIFY( ! editor.M_tracker.recordAfterSave( decision, &error ) );
+    QVERIFY( ! editor.M_tracker.recordAfterSave( QString(), false, &error ) );
     QVERIFY( ! error.isEmpty() );
     QVERIFY( editor.M_tracker.baseId().isEmpty() );
     QCOMPARE( editor.M_tracker.confPath(), QFileInfo( path ).absoluteFilePath() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::externalNotRecorded()
+{
+    const QString path = copyConf();
+
+    Editor editor;
+    editor.open( path );
+    QVERIFY( editor.addData( 10.0, 10.0 ) );
+
+    // the summary of the preview is made against the contents on the disk
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QCOMPARE( preview.summary_, QStringLiteral( "Data 5 -> 6: +1" ) );
+
+    // the contents on the disk cannot be recorded: a file of the name of the
+    // history directory
+    const QString history = QFileInfo( path ).absolutePath() + QStringLiteral( "/.formation-history" );
+    QVERIFY( writeFile( history, "not a directory" ) );
+    QString error;
+    QVERIFY( ! editor.M_tracker.recordBeforeSave( &error ) );
+    QVERIFY( ! error.isEmpty() );
+
+    // saved anyway, and the history can be written again
+    QVERIFY( QFile::remove( history ) );
+    QVERIFY( editor.M_edit.saveConfAs( path.toStdString() ) );
+    error.clear();
+    QVERIFY2( editor.M_tracker.recordAfterSave( QStringLiteral( "saved anyway" ), true, &error ),
+              qPrintable( error ) );
+
+    // the save has no parent, and its summary is made as the first revision
+    const std::vector< FormationRevision > revisions = revisionsOf( path );
+    QCOMPARE( revisions.size(), std::size_t( 1 ) );
+    const FormationRevision & save = revisions[0];
+    QCOMPARE( save.kind_, QStringLiteral( "save" ) );
+    QCOMPARE( save.id_, editor.M_tracker.baseId() );
+    QVERIFY( save.parent_.isEmpty() );
+    QVERIFY( save.summary_against_.isEmpty() );
+    QCOMPARE( save.summary_, QStringLiteral( "First revision: 6 data" ) );
+    QVERIFY( ! save.continues_ ); // no parent to continue
+    QCOMPARE( save.memo_, QStringLiteral( "saved anyway" ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::recordWithoutDecision()
+{
+    const QString path = copyConf();
+
+    Editor editor;
+    editor.open( path );
+
+    // the record functions need a save decided by decideRevisions()
+    QString error;
+    QVERIFY( ! editor.M_tracker.recordBeforeSave( &error ) );
+    QVERIFY( ! error.isEmpty() );
+    error.clear();
+    QVERIFY( ! editor.M_tracker.recordAfterSave( QString(), false, &error ) );
+    QVERIFY( ! error.isEmpty() );
+
+    // reset() forgets the save decided
+    QVERIFY( editor.addData( 10.0, 10.0 ) );
+    editor.decide( path );
+    editor.M_tracker.reset();
+    QVERIFY( ! editor.M_tracker.recordBeforeSave() );
+    QVERIFY( ! QFileInfo::exists( FormationRevisionStore::make_default_root( path ) ) );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionTracker )

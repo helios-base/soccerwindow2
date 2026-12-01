@@ -44,9 +44,18 @@
 /*!
   \class FormationRevisionTracker
   \brief the revision of the formation file opened in the formation editor
-  (the base revision), and decides the revisions to record at a save
-  (S7-S11, S27). The formation editor window has it, because the edit data
-  is made again when a file is opened.
+  (the base revision), and the revisions recorded at a save
+  (docs/plan/2026-11-30-00_formation-revision-history.md S7-S11, S27). The
+  formation editor window has it, because the edit data is made again when
+  a file is opened.
+
+  A save is recorded in this order:
+  -# decideRevisions(): what the save records is decided and kept in the
+     tracker. The preview for the memo dialog is returned.
+  -# the memo dialog, if SavePreview::needs_recording_ is true
+  -# recordBeforeSave(): before the file is written
+  -# the file is written
+  -# recordAfterSave(): after the file is written, with the memo
 */
 class FormationRevisionTracker {
 public:
@@ -62,27 +71,21 @@ public:
     };
 
     /*!
-      \struct FormationRevisionTracker::SaveDecision
-      \brief the revisions to record at a save, decided by decideRevisions()
-      (docs/plan/2026-11-30-00_formation-revision-history.md S8-S10, S27).
-      The caller reads the first group to show the memo dialog, writes the
-      answer of the dialog in the second group, and passes the decision to
-      recordBeforeSave() and recordAfterSave(). The last group is used only
-      by the tracker.
+      \struct FormationRevisionTracker::SavePreview
+      \brief what a save records, returned by decideRevisions() to show the
+      memo dialog (S12, S27)
     */
-    struct SaveDecision {
-        //
-        // read by the caller: what the save records, for the memo dialog
-        //
-        QString save_path_; //!< the absolute path of the file to save
-        QString history_dir_; //!< the history directory of the file
-        bool history_is_new_ = false; //!< true if the history has no revision yet
-
+    struct SavePreview {
         /*!
-          true if a revision of the save is recorded: the memo is asked.
+          true if the save needs recording: the revision of the save (and the
+          external revision, if needed) is recorded, and the memo is asked.
           false if the contents are the same as the file on the disk (S9)
         */
-        bool record_ = false;
+        bool needs_recording_ = false;
+
+        QString file_name_; //!< the name of the file to save
+        QString history_dir_; //!< the history directory of the file
+        bool history_is_new_ = false; //!< true if the history has no revision yet
 
         /*!
           true if the file on the disk was changed outside the editor: its
@@ -95,19 +98,38 @@ public:
         bool continue_by_default_ = false; //!< true if the save continues the change by default (D10)
         QString change_summary_; //!< the summary of the whole change if the save continues it
         QStringList change_memos_; //!< the memos of the change so far, in the order of the revisions
+    };
 
-        //
-        // written by the caller: the answer of the memo dialog
-        //
-        QString memo_; //!< the memo of the save (D4)
-        bool continues_ = false; //!< true if the save continues the change of the parent. Ignored if it cannot (S27)
+    /*!
+      \brief get the name of the user written in the revisions: the login
+      name (USER or USERNAME), or "unknown" (S23)
+    */
+    static QString get_current_author();
 
-        //
-        // used by the tracker only
-        //
+    /*!
+      \brief get the "version" of a formation file in the JSON format
+      \return the version, or empty if it is not found
+    */
+    static QString read_version( const QByteArray & bytes );
+
+private:
+
+    /*!
+      \struct FormationRevisionTracker::PendingSave
+      \brief what a save records, decided by decideRevisions() and used by
+      recordBeforeSave() and recordAfterSave() (S8-S10, S27)
+    */
+    struct PendingSave {
+        SavePreview preview_; //!< what the memo dialog shows
+
+        QString save_path_; //!< the absolute path of the file to save
         QString method_; //!< the method of the contents to save
         QString new_hash_; //!< the hash of the contents to save
-        bool disk_exists_ = false; //!< true if the file exists before the save
+
+        //
+        // the file on the disk before the save (S8)
+        //
+        bool disk_exists_ = false; //!< true if the file exists
 
         /*!
           true if the contents on the disk are not in the history: changed
@@ -126,28 +148,26 @@ public:
         */
         QString parent_;
         QString summary_against_; //!< the revision the summary was made against, or empty
-        QString origin_file_; //!< for Save As, the file saved as the file of save_path_, relative to the history directory (S10)
+
+        /*!
+          the summary of the save as the first revision, if the contents on
+          the disk are not in the history: used instead of the summary of the
+          preview if they could not be recorded as the external revision,
+          because the save has no parent then
+        */
+        QString summary_without_parent_;
+
+        QString origin_file_; //!< for Save As, the file saved as the file to save, relative to the history directory (S10)
         QString origin_revision_; //!< for Save As, the revision of the origin file (S10)
     };
-
-    /*!
-      \brief get the name of the user written in the revisions: the login
-      name (USER or USERNAME), or "unknown" (S23)
-    */
-    static QString get_current_author();
-
-    /*!
-      \brief get the "version" of a formation file in the JSON format
-      \return the version, or empty if it is not found
-    */
-    static QString read_version( const QByteArray & bytes );
-
-private:
 
     QString M_conf_path; //!< the absolute path of the formation file, or empty for a new formation
     QString M_base_id; //!< the revision of the contents opened or last saved, or empty
     QString M_base_hash; //!< the hash of the base revision
     QString M_last_saved_id; //!< the revision recorded by the last save of this editor, or empty (S27)
+
+    //! the save decided by decideRevisions(), until recordAfterSave()
+    std::optional< PendingSave > M_pending_save;
 
 public:
 
@@ -187,56 +207,64 @@ public:
       file (S8-S10, S27): the file to be overwritten and the history are
       examined, and whether the save is recorded, its parent, the external
       revision of the contents on the disk, the summaries of the changes, and
-      the change to continue are decided. Nothing is written.
+      the change to continue are decided. The decision is kept in the tracker
+      for recordBeforeSave() and recordAfterSave(). Nothing is written.
       \param save_path the path of the file to save
       \param contents the contents to save
       \param saved_contents the contents last opened or saved, for the
       summary of Save As to a new file
-      \return the decision
+      \return what the save records, for the memo dialog
     */
-    SaveDecision decideRevisions( const QString & save_path,
-                                  const FormationContents & contents,
-                                  const std::optional< FormationContents > & saved_contents ) const;
+    SavePreview decideRevisions( const QString & save_path,
+                                 const FormationContents & contents,
+                                 const std::optional< FormationContents > & saved_contents );
 
     /*!
       \brief record what is needed before the file is written: if the save is
       recorded and the contents on the disk are not in the history (changed
       outside the editor, or the history is new), they are kept as an
       external revision, which becomes the parent of the save (S8).
-      Otherwise nothing is done. Call it after decideRevisions() and the memo
-      dialog, and before the file is written.
-      \param decision the decision. Its parent is set.
+      Otherwise nothing is done.
       \param error the reason of a failure, if not null
       \return true if nothing had to be recorded, or the external revision
-      was recorded
+      was recorded. false also if decideRevisions() was not called.
     */
-    bool recordBeforeSave( SaveDecision * decision,
-                           QString * error = nullptr );
+    bool recordBeforeSave( QString * error = nullptr );
 
     /*!
-      \brief record what is needed after the file is written: if the save is
-      recorded, the file written is read and recorded as the revision of the
-      save, with the memo of the decision, and it becomes the base revision
-      (baseId() is its ID). Otherwise the revision on the disk becomes the
-      base revision (S9). If the revision could not be recorded, there is no
-      base revision.
-      \param decision the decision, with the answer of the memo dialog
+      \brief record what is needed after the file is written, and end the
+      save decided: if the save is recorded, the file written is read and
+      recorded as the revision of the save, with the memo, and it becomes
+      the base revision (baseId() is its ID). Otherwise the revision on the
+      disk becomes the base revision (S9). If the revision could not be
+      recorded, there is no base revision.
+      \param memo the memo of the save (D4)
+      \param continues true if the save continues the change of the parent.
+      Ignored if it cannot (S27)
       \param error the reason of a failure, if not null
       \return true if nothing had to be recorded, or the revision was
-      recorded
+      recorded. false also if decideRevisions() was not called.
     */
-    bool recordAfterSave( const SaveDecision & decision,
+    bool recordAfterSave( const QString & memo,
+                          const bool continues,
                           QString * error = nullptr );
 
 private:
 
+    //! decide what a save records (decideRevisions()). Nothing is changed
+    PendingSave makePendingSave( const QString & save_path,
+                                 const FormationContents & contents,
+                                 const std::optional< FormationContents > & saved_contents ) const;
+
     //! record the contents on the disk as an external revision (S8)
-    bool recordExternal( SaveDecision * decision,
+    bool recordExternal( PendingSave * pending,
                          QString * error );
 
     //! record the bytes of the file written as the revision of the save
-    bool recordSave( const SaveDecision & decision,
+    bool recordSave( const PendingSave & pending,
                      const QByteArray & bytes,
+                     const QString & memo,
+                     const bool continues,
                      QString * error );
 
     /*!
@@ -244,7 +272,7 @@ private:
       becomes the base revision if the save was not to be recorded (S9),
       and there is no base revision if it could not be recorded
     */
-    void setSavedWithoutRevision( const SaveDecision & decision );
+    void setSavedWithoutRevision( const PendingSave & pending );
 };
 
 #endif

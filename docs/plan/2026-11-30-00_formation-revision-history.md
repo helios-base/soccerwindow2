@@ -236,12 +236,13 @@
 - `src/qt/formation_revision_tracker.{h,cpp}` (新規。QtCore だけ):
   - `FormationRevisionTracker` は、開いたファイルの絶対パス、基の版とそのハッシュ、この窓が直前の保存で記録した版 (S27 の既定に使う) を持つ。
   - `open()` (S7): 履歴のディレクトリがなければ何も書かない。あれば、同じハッシュの最も新しい版を基の版にし、なければ開いた内容を `external` の版として記録する (親は最も新しい版)。結果は `FormationRevisionTracker::OpenResult` (記録したか、基の版、誤り) で返す。
-  - `decideRevisions()` (S8〜S10、S27) は、上書きされるファイルと履歴を調べて記録する版を決め、何も書かずに `FormationRevisionTracker::SaveDecision` を返す。ディスクの内容を、同じファイルなら基の版と、そうでなければ同じハッシュの最も新しい版と照らし合わせる。どちらでもなければ外部の版にする (親は、同じファイルなら基の版、ほかは最も新しい版)。新しい内容がディスクと同じなら記録しない (S9)。
+  - `decideRevisions()` (S8〜S10、S27) は、上書きされるファイルと履歴を調べて記録する版を決め、決めたことをトラッカーの中 (private の `PendingSave`) に持ち、何も書かずに、メモのダイアログに出すものだけの `FormationRevisionTracker::SavePreview` を返す。ディスクの内容を、同じファイルなら基の版と、そうでなければ同じハッシュの最も新しい版と照らし合わせる。どちらでもなければ外部の版にする (親は、同じファイルなら基の版、ほかは最も新しい版)。新しい内容がディスクと同じなら記録しない (S9)。
   - 変更 (S25、S27): 親から `continues` をたどって変更の版を集め、メモ (空でないもの) と、変更の始まりの親からの変更の要約を作る。親が外部の版になるときは、その外部の版だけの変更として要約を作る。まとめの既定は、同じファイルで、親がこの窓の直前の保存の版のときだけ真にする。開き直し、外部の版の記録、Save As では偽になる。
   - Save As (S10): 元のファイルへの相対パスと元の基の版を `origin` にする。変更の要約は、元のファイルを開いたとき (か保存したとき) の内容と比べ、`summary` の `against` は空にする (比べた相手はほかの履歴にあるため)。
-  - 呼ぶ側は、`decideRevisions()` の後、メモのダイアログの答えを `SaveDecision` の `memo_` と `continues_` に書き、ファイルを書く前に `recordBeforeSave()`、書いた後に `recordAfterSave()` を、条件を見ずに呼ぶ (2026-12-01、ユーザの指摘を受けて、この形にした。下の「トラッカーの使い方」)。
+  - 呼ぶ側は、`decideRevisions()` の後、`SavePreview::needs_recording_` が真ならメモを尋ね、ファイルを書く前に `recordBeforeSave()`、書いた後に `recordAfterSave( メモ、まとめるか )` を、条件を見ずに呼ぶ。`decideRevisions()` を呼ばずに記録の関数を呼ぶと、誤りを返す (2026-12-01、ユーザの指摘を受けて、この形にした。下の「トラッカーの使い方」)。
     - `recordBeforeSave()`: 保存を記録し、ディスクの内容が履歴にないとき、それを外部の版として記録し (private の `recordExternal()`)、保存の版の親にする。それ以外は何もしない。
-    - `recordAfterSave()`: 保存を記録するとき、書いたファイルを読み、保存の版として記録して (private の `recordSave()`)、基の版と直前の保存の版にする。記録した版の ID は `baseId()`。失敗したら基の版をなしにする。記録しない保存 (S9) では、基の版をディスクの版にする (private の `setSavedWithoutRevision()`)。
+      - 外部の版を記録できず、"Save anyway?" で保存を続けたときは、保存の版に親がない。このとき、保存の版の要約を最初の版の形 ("First revision: N data") で作り直す。メモのダイアログの要約は、履歴にないディスクの内容と比べたものなので、そのままでは比べた版 (`summary_against`) が空なのに比べた要約が残るため (2026-12-01、コメントを書く中で気づき、ユーザが選んだ)。
+    - `recordAfterSave()`: 決めた保存を終える。保存を記録するとき、書いたファイルを読み、メモとともに保存の版として記録して (private の `recordSave()`)、基の版と直前の保存の版にする。記録した版の ID は `baseId()`。失敗したら基の版をなしにする。記録しない保存 (S9) では、基の版をディスクの版にする (private の `setSavedWithoutRevision()`)。
   - 読めないファイル: ディスクの内容がフォーメーションとして読めなければ、バイト列のハッシュ (`raw:`) で外部の版にし、要約は "Could not be read as a formation" にする。保存の版の要約は "The previous contents could not be read: N data" にする。
   - 書き手 (S23) は `get_current_author()` (`USER`、`USERNAME`、`unknown` の順)。`read_version()` は、JSON の `version` を読む (保存の版と外部の版の `conf_version`)。
 - `src/qt/formation_memo_dialog.{h,cpp}` (新規。S12、S27): ファイル名、注意の行、この保存の変更の要約、まとめのチェック ("Continue the change of the previous revision")、まとめるときの変更の全体の要約とそれまでのメモ (空行でつなぐ。読むだけ)、メモの入力欄、Save と Cancel を置いた。メモの見出しは、まとめるかどうかで変える。注意の行は、外で変わったときに出し、計画から足して、履歴が始まるときには履歴のディレクトリの場所を出す (どこに記録されるかが分かるように)。
@@ -259,11 +260,11 @@
   - `formation_revision_store` に 1 つの試験を足した (計 14): 同じ時刻の版の並び。
   - `formation_revision_tracker` (新規、12 の試験): 開くだけでは書かない、最初の保存 (外部の版と保存の版、バイト列、ハッシュ、`<file>_<日時>` を作らない)、変更のない保存、続けた保存のまとめ (既定、それまでのメモ、変更の全体の要約、開き直した後)、古い版に戻したファイルを開く、外で変わったファイルを開く、開いている間に外で変わったファイルの保存、読めないファイル、Save As、新規のフォーメーション、記録できないとき。窓と同じ順で保存する小さな仕組みをテストの中に置いた。
   - 2 つのテストは、`test/data/formation_undo.conf` を一時ディレクトリに写して保存する。distcheck では、展開したソースのファイルが読むだけになり、`QFile::copy()` は権限も写すので、写したファイルに保存できない。中身を読んで新しいファイルに書く形で写す (2026-12-01 に直した)。
-  - `formation_revision_tracker` に、`changed_outside_` と `method_`、記録しなくてよいときに `recordBeforeSave()` と `recordAfterSave()` が何もしないことの確かめを足した (2026-12-01)。
+  - `formation_revision_tracker` (2026-12-01): トラッカーの中の状態を見るのをやめ、`SavePreview` の項目と、記録された版 (種類、親、方式、`origin`、ハッシュ) で確かめる形にした。`changed_outside_`、記録しなくてよいときに `recordBeforeSave()` と `recordAfterSave()` が何もしないこと、`decideRevisions()` を呼ばずに記録の関数を呼ぶと誤りになること (`recordWithoutDecision`)、外部の版を記録できずに保存を続けたときの要約 (`externalNotRecorded`。計 14 の試験) の確かめを足した。
   - `formation_revision_window` (新規、9 の試験): Save で版が記録される (メモのダイアログの内容を含む)、メモの Cancel、変更のない保存ではダイアログが出ない、続けた保存のまとめとチェックを外したとき、閉じるときの Yes とメモ、閉じるときのメモの Cancel、外で変わったときの注意、履歴に書けないときの "Save anyway?" と警告、Save As (ファイルのダイアログ) とその後の Save。保存するテストは、一時ディレクトリに写した `.conf` を開く。ファイルのダイアログは、今のファイルを選んだ状態で開き、`selectFile()` がディレクトリの読み込みで上書きされることがあるので、ファイル名の入力欄 (`fileNameEdit`) にパスを入れてから受け入れる。
 - トラッカーの使い方 (2026-12-01、ユーザの指摘): 保存の使い方が複雑 (呼ぶ側が手順と条件を組み立て、`recordSave()` の引数が 7 つ) との指摘を受け、次のようにした。保存の版のクラスを作る案 (`beginSave()` が 1 回の保存を表すクラスを返す) と比べ、ユーザが選んだ。
-  - `SaveDecision` の項目を、呼ぶ側が読むもの (メモのダイアログに出すもの。外で変わったかを表す `changed_outside_` を足した)、呼ぶ側が書くもの (メモの答えの `memo_` と `continues_`)、トラッカーだけが使うもの (方式の名前の `method_` を足した) に分け、コメントで示した。
-  - 公開する記録の関数を、保存の前と後の `recordBeforeSave()` と `recordAfterSave()` だけにした。書いたファイルの読み戻しと方式の名前は、トラッカーが用意する。`recordExternal()`、`recordSave()`、`setSavedWithoutRevision()` は private にした。
+  - 1 回目: `SaveDecision` の項目を、呼ぶ側が読むもの、呼ぶ側が書くもの (メモの答え)、トラッカーだけが使うものに分け、公開する記録の関数を、保存の前と後の `recordBeforeSave()` と `recordAfterSave()` だけにした。書いたファイルの読み戻しと方式の名前は、トラッカーが用意する。`recordExternal()`、`recordSave()`、`setSavedWithoutRevision()` は private にした。
+  - 2 回目 (ユーザの指摘): 項目が多い `SaveDecision` を、トラッカーが作り、窓が書き足し、トラッカーに返す流れが分かりにくいので、記録に使う状態をトラッカーの中 (private の `PendingSave`。`decideRevisions()` から `recordAfterSave()` まで持つ) に持たせた。窓に返すのは、メモのダイアログに出すものだけの `SavePreview` (記録するか、ファイル名、履歴のディレクトリ、履歴が始まるか、外で変わったか、変更の要約、まとめに関わるもの) で、窓はそれを読むだけ。メモの答えは `recordAfterSave()` の引数で渡す。保存の全体をトラッカーの 1 つの関数にし、窓がメモを尋ねる関数などを渡す案と比べ、ユーザが選んだ。外で変わったかを表す `changed_outside_` は、窓が組み立てていたものを移した。
   - メモのダイアログは、トラッカーに依存させず、今までどおり値を個別に受け取る (ユーザが選んだ)。
   - 窓の `saveConfTo()` は、(1) 決める、(2) メモを尋ねる、(3) 書く前の記録、書く、(4) 書いた後の記録、の順になった。
 - 構造体の置き場所 (2026-12-01、ユーザの指摘): 1 つのクラスだけが返したり受け取ったりする構造体は、そのクラスの中に置く (どこで宣言されているかが分かるように)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。`FormationRevision` と `FormationRevisionNote` は、トラッカーや Phase 3 の一覧でも中心に使う型なので、独立した型のままにした (ユーザが選んだ)。
@@ -456,4 +457,8 @@
 - ユーザの指摘を受けて、1 つのクラスだけが使う構造体を、そのクラスの中に置いた (4.2.2)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。名前の長さが変わってずれた、引数の続きの行の字下げを直した。
 - テストのデータを写す形を直した。CMake の distcheck では展開したソースのファイルが読むだけになり、`QFile::copy()` で写したファイルに保存できなかったため (4.2.2)。手元で、テストのデータを読むだけにして再現し、直した後に通ることを確かめた。この場合は、Autotools の distcheck (Qt のテストをビルドしない) では見つからない。
 - ユーザの指摘を受けて、トラッカーの保存の使い方を、保存の前と後の 2 つの関数にした (4.2.2)。
+- ユーザの指摘を受けて、保存の記録に使う状態をトラッカーの中に持たせ、窓にはメモのダイアログに出すもの (`SavePreview`) だけを返すようにした (4.2.2)。記録するかどうかを表すメンバは、ユーザの指摘で `needs_recording_` と名付けた。トラッカーのテストは、内部の状態ではなく、記録された版で確かめる形にした。
+- ユーザの指摘を受けて、`recordBeforeSave()`、`recordAfterSave()`、`recordExternal()`、`recordSave()`、`setSavedWithoutRevision()` の重要な分岐に、何が起きるかをコメントで書いた。`recordBeforeSave()` の何もしない 2 つの条件は、別々の分岐にした。
+- コメントを書く中で、外部の版を記録できずに保存を続けたとき、保存の版の要約が記録されていない内容と比べたものになることに気づいた。ユーザが、最初の版の形で作り直すことを選んだ (4.2.2)。直す前の実装ではテストが失敗することを確かめた。
+- 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_revision_tracker` は 14 の試験)。Autotools でビルドできた。
 - この後: ユーザが画面で確かめる (§5 の完了条件)。コミットしてプッシュし、CI を見る。
