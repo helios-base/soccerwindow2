@@ -123,11 +123,10 @@ public:
                                                  QString * error = nullptr )
       {
           FormationRevisionTracker::SaveDecision decision = decide( save_path );
-          if ( decision.record_
-               && decision.disk_unknown_ )
-          {
-              M_tracker.recordExternal( &decision, error );
-          }
+          decision.memo_ = memo;
+          decision.continues_ = continues;
+
+          M_tracker.recordBeforeSave( &decision, error );
 
           if ( ! M_edit.saveConfAs( save_path.toStdString() ) )
           {
@@ -135,15 +134,11 @@ public:
               return decision;
           }
 
-          if ( decision.record_ )
+          if ( M_tracker.recordAfterSave( decision, error )
+               && decision.record_
+               && id )
           {
-              M_tracker.recordSave( decision, memo, continues, readFile( save_path ),
-                                    QString::fromStdString( M_edit.formation()->methodName() ),
-                                    id, error );
-          }
-          else
-          {
-              M_tracker.setSavedWithoutRevision( decision );
+              *id = M_tracker.baseId();
           }
           return decision;
       }
@@ -279,7 +274,9 @@ TestFormationRevisionTracker::firstSave()
     QVERIFY( decision.record_ );
     QVERIFY( decision.disk_exists_ );
     QVERIFY( decision.disk_unknown_ );
+    QVERIFY( ! decision.changed_outside_ ); // the history is new
     QVERIFY( decision.disk_contents_ );
+    QCOMPARE( decision.method_, QStringLiteral( "DelaunayTriangulation" ) );
     QVERIFY( decision.external_parent_.isEmpty() );
     QVERIFY( decision.parent_.isEmpty() );
     QCOMPARE( decision.summary_, QStringLiteral( "Data 5 -> 6: +1" ) );
@@ -347,10 +344,19 @@ TestFormationRevisionTracker::saveWithoutChange()
     QVERIFY( ! decision.disk_unknown_ );
     QCOMPARE( decision.parent_, id );
 
+    // nothing is recorded before and after the save
+    FormationRevisionTracker::SaveDecision before = decision;
+    QVERIFY( editor.M_tracker.recordBeforeSave( &before ) );
+    QCOMPARE( before.parent_, id );
+    QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
+
     QString none;
     editor.save( path, QString(), false, &none );
     QVERIFY( none.isEmpty() );
     QVERIFY( readFile( path ) != saved ); // the version changed
+    QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
+    QCOMPARE( editor.M_tracker.baseId(), id );
+    QVERIFY( editor.M_tracker.recordAfterSave( decision ) );
     QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
     QCOMPARE( editor.M_tracker.baseId(), id );
 
@@ -509,6 +515,7 @@ TestFormationRevisionTracker::changedOutsideBeforeSave()
     const FormationRevisionTracker::SaveDecision decision = editor.decide( path );
     QVERIFY( decision.record_ );
     QVERIFY( decision.disk_unknown_ );
+    QVERIFY( decision.changed_outside_ );
     QVERIFY( ! decision.history_is_new_ );
     QCOMPARE( decision.external_parent_, saved );
     QVERIFY( decision.can_continue_ );
@@ -652,14 +659,13 @@ TestFormationRevisionTracker::recordFailure()
     QVERIFY( decision.disk_unknown_ );
 
     QString error;
-    QVERIFY( ! editor.M_tracker.recordExternal( &decision, &error ) );
+    QVERIFY( ! editor.M_tracker.recordBeforeSave( &decision, &error ) );
     QVERIFY( ! error.isEmpty() );
     QVERIFY( decision.parent_.isEmpty() );
 
     QVERIFY( editor.M_edit.saveConfAs( path.toStdString() ) );
     error.clear();
-    QVERIFY( ! editor.M_tracker.recordSave( decision, QString(), false, readFile( path ),
-                                            QStringLiteral( "DelaunayTriangulation" ), nullptr, &error ) );
+    QVERIFY( ! editor.M_tracker.recordAfterSave( decision, &error ) );
     QVERIFY( ! error.isEmpty() );
     QVERIFY( editor.M_tracker.baseId().isEmpty() );
     QCOMPARE( editor.M_tracker.confPath(), QFileInfo( path ).absoluteFilePath() );

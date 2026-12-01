@@ -308,6 +308,7 @@ FormationRevisionTracker::decideRevisions( const QString & save_path,
     SaveDecision decision;
     decision.save_path_ = absolute_path( save_path );
     decision.history_dir_ = FormationRevisionStore::make_default_root( decision.save_path_ );
+    decision.method_ = QString::fromStdString( contents.method_ );
     decision.new_hash_ = FormationRevisionStore::make_contents_hash( contents );
 
     const FormationRevisionStore store( decision.history_dir_ );
@@ -364,6 +365,10 @@ FormationRevisionTracker::decideRevisions( const QString & save_path,
             }
         }
     }
+
+    // changed outside the editor, unless the history has no revision yet
+    decision.changed_outside_ = ( decision.disk_unknown_
+                                  && ! decision.history_is_new_ );
 
     // no revision if only the version changes (S9)
     decision.record_ = ( ! has_parent
@@ -492,11 +497,7 @@ FormationRevisionTracker::recordExternal( SaveDecision * decision,
 /*-------------------------------------------------------------------*/
 bool
 FormationRevisionTracker::recordSave( const SaveDecision & decision,
-                                      const QString & memo,
-                                      const bool continues,
                                       const QByteArray & bytes,
-                                      const QString & method,
-                                      QString * id,
                                       QString * error )
 {
     FormationRevisionStore store( decision.history_dir_ );
@@ -507,15 +508,15 @@ FormationRevisionTracker::recordSave( const SaveDecision & decision,
     rev.author_ = get_current_author();
     rev.file_ = QFileInfo( decision.save_path_ ).fileName();
     rev.conf_version_ = read_version( bytes );
-    rev.method_ = method;
+    rev.method_ = decision.method_;
     rev.contents_hash_ = decision.new_hash_;
     rev.parent_ = decision.parent_;
-    rev.memo_ = memo;
+    rev.memo_ = decision.memo_;
     rev.summary_ = decision.summary_;
     rev.summary_against_ = decision.summary_against_;
-    rev.continues_ = ( continues
-                      && decision.can_continue_
-                      && ! decision.parent_.isEmpty() );
+    rev.continues_ = ( decision.continues_
+                       && decision.can_continue_
+                       && ! decision.parent_.isEmpty() );
     rev.origin_file_ = decision.origin_file_;
     rev.origin_revision_ = decision.origin_revision_;
 
@@ -532,11 +533,43 @@ FormationRevisionTracker::recordSave( const SaveDecision & decision,
     M_base_id = rev.id_;
     M_base_hash = decision.new_hash_;
     M_last_saved_id = rev.id_;
-    if ( id )
-    {
-        *id = rev.id_;
-    }
     return true;
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationRevisionTracker::recordBeforeSave( SaveDecision * decision,
+                                            QString * error )
+{
+    if ( ! decision->record_
+         || ! decision->disk_unknown_ )
+    {
+        return true;
+    }
+
+    return recordExternal( decision, error );
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationRevisionTracker::recordAfterSave( const SaveDecision & decision,
+                                           QString * error )
+{
+    if ( ! decision.record_ )
+    {
+        setSavedWithoutRevision( decision );
+        return true;
+    }
+
+    // the revision of the bytes written (S11)
+    QByteArray bytes;
+    if ( ! read_bytes( decision.save_path_, &bytes, error ) )
+    {
+        setSavedWithoutRevision( decision );
+        return false;
+    }
+
+    return recordSave( decision, bytes, error );
 }
 
 /*-------------------------------------------------------------------*/
