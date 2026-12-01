@@ -243,6 +243,13 @@ This file summarizes new features and major changes as they are merged.
     (`.formation-history/`). A build that copies the whole directory of the formations (e.g. `file(COPY formations-dt ...)` of HELIOS-Base)
     copies the history too.
   - The automatic backup (the copies `<file>_<date and time>` next to the formation file) is no longer made: the history replaces it.
+  - The revision history dock (2026-12-01): "View > Revision History" shows the revisions grouped by the changes, newest first,
+    with the time, the first line of the memo, and the summary of the changes.
+    Selecting a revision shows its details and its memo, which can be edited.
+    Selecting a change shows the summary of the whole change and the memos of its revisions.
+    Notes, e.g. the effect found by games, can be added to a revision (`<ID>.note-<note ID>.json`), edited, and removed.
+    "Merge with Previous" and "Split Here" group the changes again, "Export..." saves the formation file of a revision,
+    and "Delete" deletes a revision or all the revisions of a change. Whether the dock is shown is saved in `~/.soccerwindow2`.
   - New tests: `formation_contents`, `formation_revision_store`, `formation_revision_tracker`, and `formation_revision_window`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:

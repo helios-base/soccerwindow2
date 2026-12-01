@@ -302,12 +302,13 @@ The items show the name of the operation to undo next (e.g. "Undo Add Data").
 
 ## View
 
-The "View" menu switches what is drawn on the field.
-These are not saved, and are reset at every start.
+The "View" menu switches what is drawn on the field, and what is shown in the window.
+These are not saved, and are reset at every start, except Revision History.
 
 | Item | Default | Contents |
 |---|---|---|
 | Tool Bar | On | The tool bar |
+| Revision History | Off | The dock of the revision history on the right of the window. Whether it is shown is saved |
 | Show Index | On | The numbers of the data at the vertices of the triangulation |
 | Background Data | On | The background formation |
 | Show Triangulation | On | The triangulation and the triangle containing the ball. When it is off, small marks are drawn at the positions of the balls of the data |
@@ -340,6 +341,8 @@ The background formation is drawn with blue lines of the triangulation and small
   A save without a change of the contents (only `version` changes) shows no dialog and records no revision.
   The contents changed outside the editor are kept as a revision before they are overwritten.
   The old automatic backup (copies named `<file>_<date and time>`) is no longer made. Training data files are not recorded.
+  The list of the revisions, changing the memos, adding notes, grouping the changes again, and deleting and exporting revisions
+  are done in the dock of View > Revision History.
   See [Files of the Revision History](#files-of-the-revision-history) to read the files.
 - **Asking to save**: if the training data or the roles differ from those opened or saved,
   New formation, Clear All, Open formation, Close, and quitting soccerwindow2 ask "Data is changed. Save?".
@@ -364,6 +367,7 @@ formations-dt/
       20261130T020000Z-91ab22cd.json
       20261130T033456Z-3f9a2c7e.conf
       20261130T033456Z-3f9a2c7e.json
+      20261130T033456Z-3f9a2c7e.note-20261201T090000Z-0a1b2c3d.json
 ```
 
 - **Revision ID** (`20261130T033456Z-3f9a2c7e`): the time recorded (in UTC, to the second) and 8 random hexadecimal digits.
@@ -408,9 +412,34 @@ formations-dt/
 | `summary` | The summary of the changes (`text`) from the parent revision (`against`). The numbers are the data added (`+`), removed (`-`), with players moved (`changed`), reordered (`moved`), and with only the ball moved (`ball moved`). The changes of the roles show the name (`name`), the type (`type`), the side (`side`), and the pair (`pair`) before and after, for each number |
 | `memo` | The memo written at the save |
 | `memo_updated_at` | The time the memo was changed later (only if it was changed) |
-| `continues` | `true` if it belongs to the same "change" as the parent revision (Continue the change of the previous revision at the save) |
+| `continues` | `true` if it belongs to the same "change" as the parent revision (Continue the change of the previous revision at the save). Merge with Previous and Split Here of Revision History rewrite only this key |
 | `origin` | For Save As, the file saved as this file (`file`, relative to this directory) and its revision (`revision`). Only for Save As |
 | `schema_version` | The version of the schema of this JSON file itself (its keys and their meanings), `1` now. It is not the format of the formation file, nor `version` of the `.conf`. A future soccerwindow2 raises it when it changes the schema, so that a reader can tell which schema a file follows |
+
+- **`<revision ID>.note-<note ID>.json`**: a note added to a revision later (Add Note... of Revision History), e.g. the effect found by games.
+  Each note is a separate file, so notes added to the same revision by several people do not conflict in Git. For example:
+
+```json
+{
+    "author": "user",
+    "created_at": "2026-12-01T09:00:00.000Z",
+    "id": "20261201T090000Z-0a1b2c3d",
+    "revision": "20261130T033456Z-3f9a2c7e",
+    "schema_version": 1,
+    "text": "Fewer goals from the right side in 3 games against YuShan2026",
+    "updated_at": "2026-12-01T10:15:00.000Z"
+}
+```
+
+| Key | Contents |
+|---|---|
+| `id` | The note ID, of the same form as the revision ID |
+| `revision` | The ID of the revision the note was added to |
+| `author` | Who added it (the login name) |
+| `created_at` | The time added (in UTC, to the millisecond) |
+| `updated_at` | The time it was changed later (only if it was changed) |
+| `text` | The text of the note |
+| `schema_version` | The same as that of the information of a revision |
 
 Following the revisions:
 
@@ -427,7 +456,14 @@ Following the revisions:
   jq -r '[.id, .kind, .parent, .summary.text, .memo] | @tsv' ????????T??????Z-????????.json
   ```
 
-Broken JSON, a file without its pair (`.conf` or `.json` missing), and a file whose `id` differs from its name are not used as revisions.
+- **Notes**: the notes can be listed with the IDs of their revisions as follows.
+
+  ```
+  jq -r '[.revision, .created_at, .text] | @tsv' *.note-*.json
+  ```
+
+Broken JSON, a file without its pair (`.conf` or `.json` missing), a file whose `id` differs from its name, and a note without its revision
+are not used as revisions or notes.
 Unknown files are ignored. The memo can be changed by hand, but a revision whose JSON is broken is no longer used.
 
 ## An Example of the Work
