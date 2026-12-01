@@ -249,6 +249,9 @@ FormationEditData::saveConfAs( const std::string & filepath )
 
     std::cerr << "Saved as  [" << filepath << "]" << std::endl;
 
+    // the restore is recorded by this save (docs/plan/2026-11-30-00_formation-revision-history.md S35)
+    M_restored_from.clear();
+
     M_saved_state = makeState();
     M_has_saved_state = true;
     M_filepath = filepath;
@@ -321,18 +324,21 @@ FormationEditData::saveDataAs( const std::string & filepath )
 bool
 FormationEditData::openBackgroundConf( const std::string & filepath )
 {
-    M_background_formation = FormationParser::parse( filepath );
-    if ( ! M_background_formation )
+    // read into a new formation, so that the current background is kept if
+    // it fails (docs/plan/2026-11-30-00_formation-revision-history.md S16)
+    Formation::Ptr background = FormationParser::parse( filepath );
+    if ( ! background )
     {
         std::cerr << "(FormationEditData::openBackgroundConf) Failed to create a background formation. [" << filepath << "]" << std::endl;
         return false;
     }
 
+    M_background_formation = background;
+    M_background_triangulation.clear();
+
     FormationData::Ptr background_data = M_background_formation->toData();
     if ( background_data )
     {
-        M_background_triangulation.clear();
-
         std::vector< Vector2D > vertices;
         vertices.reserve( background_data->dataCont().size() );
         for ( const FormationData::Data & d : background_data->dataCont() )
@@ -345,6 +351,14 @@ FormationEditData::openBackgroundConf( const std::string & filepath )
     }
 
     return true;
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditData::clearBackgroundConf()
+{
+    M_background_formation.reset();
+    M_background_triangulation.clear();
 }
 
 /*-------------------------------------------------------------------*/
@@ -514,6 +528,7 @@ FormationEditData::makeState() const
 
     state.field_data_ = M_current_state;
     state.current_index_ = M_current_index;
+    state.restored_from_ = M_restored_from;
 
     return state;
 }
@@ -558,6 +573,7 @@ FormationEditData::restoreState( const FormationEditState & state )
     // the data on the field as it was. updatePlayerPosition() is not called.
     M_current_state = state.field_data_;
     M_current_index = state.current_index_;
+    M_restored_from = state.restored_from_;
 
     return true;
 }
@@ -676,6 +692,48 @@ FormationEditData::applyRolesAndPositions( const std::array< std::string, 11 > &
     {
         M_current_state.players_[i] = round_coordinates( players[i].x, players[i].y );
     }
+
+    record.commit();
+    return std::string();
+}
+
+/*-------------------------------------------------------------------*/
+std::string
+FormationEditData::restoreContents( const FormationContents & contents,
+                                    const std::string & revision_id )
+{
+    if ( ! M_formation )
+    {
+        return std::string( "No formation" );
+    }
+
+    // a formation of another method cannot be trained by this one (S15)
+    if ( contents.method_ != M_formation->methodName() )
+    {
+        return std::string( "The method of the revision (" ) + contents.method_
+            + ") is not that of the formation (" + M_formation->methodName() + ")";
+    }
+
+    // no step if nothing changes (S15)
+    if ( contents.state_.hasSameContents( makeState() ) )
+    {
+        return std::string();
+    }
+
+    RecordScope record( *this, "Restore Revision" );
+
+    // the ball on the field stays, and no data is selected
+    FormationEditState state = contents.state_;
+    state.field_data_ = M_current_state;
+    state.current_index_ = -1;
+    state.restored_from_ = revision_id;
+    if ( ! restoreState( state ) )
+    {
+        return std::string( "Illegal paired numbers in the revision" );
+    }
+
+    // the players for the ball by the formation restored
+    updatePlayerPosition();
 
     record.commit();
     return std::string();

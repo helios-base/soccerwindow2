@@ -143,6 +143,7 @@ bool
 FormationEditState::isSameAs( const FormationEditState & other ) const
 {
     return current_index_ == other.current_index_
+        && restored_from_ == other.restored_from_
         && FormationEditState::is_same_data( field_data_, other.field_data_ )
         && hasSameContents( other );
 }

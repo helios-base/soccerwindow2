@@ -75,6 +75,10 @@ private:
     SelectType M_select_type;
     int M_select_index;
 
+    //! the revision restored, until the next save
+    //! (docs/plan/2026-11-30-00_formation-revision-history.md S15, S35)
+    std::string M_restored_from;
+
     //
     // undo and redo (docs/plan/2026-11-28-01_formation-editor-undo.md 4.1)
     //
@@ -177,7 +181,16 @@ public:
     bool openData( const std::string & filepath );
     bool saveDataAs( const std::string & filepath );
 
+    /*!
+      \brief open a formation file as the background formation. If it could
+      not be read, the background formation is not changed
+      (docs/plan/2026-11-30-00_formation-revision-history.md S16).
+      \return true if opened
+    */
     bool openBackgroundConf( const std::string & filepath );
+
+    //! remove the background formation (S16)
+    void clearBackgroundConf();
 
 private:
     void updateTriangulation();
@@ -279,6 +292,22 @@ public:
                                         const std::array< int, 11 > & position_pairs,
                                         const rcsc::Vector2D & ball,
                                         const std::vector< rcsc::Vector2D > & players );
+
+    /*!
+      \brief restore the contents of a revision (the training data and the
+      roles), as one step "Restore Revision"
+      (docs/plan/2026-11-30-00_formation-revision-history.md S15). The ball on
+      the field stays, the players are moved by the model, and no data is
+      selected. The file is not changed until it is saved; the next save
+      writes the revision as "restored_from" (S35).
+      \param contents the contents of the revision
+      \param revision_id the ID of the revision
+      \return an error message (nothing is changed), or an empty string. Also
+      empty if the contents are the same as the current ones: then nothing
+      is recorded.
+    */
+    std::string restoreContents( const FormationContents & contents,
+                                 const std::string & revision_id );
 
     /*!
       \brief move the ball on the field, with the snap, Data Auto Select and

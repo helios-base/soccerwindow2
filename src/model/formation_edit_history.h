@@ -60,6 +60,14 @@ struct FormationEditState {
     rcsc::FormationData::Data field_data_; //!< the ball and the players on the field
     int current_index_; //!< the index of the current data. -1 if no data is selected
 
+    /*!
+      the ID of the revision restored by "Restore Revision", written as
+      "restored_from" in the revision of the next save. Empty if none. It is
+      in the snapshot, so that Undo of the restore forgets it
+      (docs/plan/2026-11-30-00_formation-revision-history.md S15, S35)
+    */
+    std::string restored_from_;
+
     FormationEditState();
 
     /*!
@@ -85,14 +93,14 @@ struct FormationEditState {
       \brief check if the contents saved in a file (the training data and the
       roles) are the same. The serial numbers of the data (index_) are not
       compared. The positions are compared at the precision saved in a file
-      (FormationData::PRECISION). (S9, S22)
+      (FormationData::PRECISION). (S9, S22) restored_from_ is not compared.
     */
     bool hasSameContents( const FormationEditState & other ) const;
 
     /*!
       \brief check if all the values are the same: the contents, the data on
-      the field and the current index. The positions are compared as in
-      hasSameContents().
+      the field, the current index, and the revision restored. The positions
+      are compared as in hasSameContents().
     */
     bool isSameAs( const FormationEditState & other ) const;
 };
