@@ -42,6 +42,7 @@ class QComboBox;
 class QDockWidget;
 class QDoubleSpinBox;
 class QFrame;
+class QLabel;
 class QLineEdit;
 class QSpinBox;
 class QSplitter;
@@ -95,6 +96,7 @@ private:
     QAction * M_clear_act;
     QAction * M_open_conf_act;
     QAction * M_open_background_conf_act;
+    QAction * M_close_background_conf_act; //!< remove the background formation (D19)
     QAction * M_open_data_act;
     QAction * M_save_act;
     QAction * M_save_as_act;
@@ -140,6 +142,18 @@ private:
     //! the dock of the revision history, hidden at first (S14, D15)
     QDockWidget * M_revision_dock;
     FormationRevisionView * M_revision_view;
+
+    //
+    // the background formation: a revision shown by Compare (S16), or a file
+    // opened by Open background formation. It is shown in the status bar,
+    // the title, and the revision history (D18)
+    //
+    QString M_compared_revision; //!< the revision shown as the background formation, or empty
+    QString M_background_file; //!< the file opened as the background formation, or empty
+    QLabel * M_background_label; //!< the background formation, in the status bar
+
+    //! the file name in the title, "New Formation", or empty
+    QString M_title_file;
 
     //! the result of saveConfTo()
     enum class SaveResult {
@@ -213,6 +227,21 @@ private:
 
     //! show the history of the file and the base revision of the tracker
     void updateRevisionView();
+
+    /*!
+      \brief set where the background formation comes from, and show it (D18)
+      \param revision_id the revision shown by Compare, or empty
+      \param file_path the file opened as the background formation, or empty.
+      Both empty if there is no background formation.
+    */
+    void setBackgroundSource( const QString & revision_id,
+                              const QString & file_path );
+
+    //! the text of the background formation, e.g. "Background: revision 2026-11-28 10:45", or empty
+    QString makeBackgroundText() const;
+
+    //! the title with the file and the background formation
+    void updateWindowTitle();
     bool openDataFile( const QString & filepath );
 
 public:
@@ -234,6 +263,8 @@ private slots:
     void clearAll();
     void openConf();
     void openBackgroundConf();
+    //! remove the background formation (D19)
+    void closeBackgroundConf();
     //! \return true if the formation is saved (S16)
     bool saveConf();
     //! \return true if the formation is saved, false if failed or cancelled (S16)
@@ -243,6 +274,15 @@ private slots:
 
     //! forget the revisions deleted in the revision history (S17)
     void handleRevisionsRemoved( const QStringList & ids );
+
+    //! show a revision as the background formation, or remove it if it is shown (S16)
+    void compareRevision( const QString & id );
+
+    //! restore the contents of a revision as one step (S15)
+    void restoreRevision( const QString & id );
+
+    //! find the base revision among the old backups imported (S19)
+    void handleBackupsImported();
 
     // edit
     void undo();

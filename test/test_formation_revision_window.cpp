@@ -327,6 +327,12 @@ private slots:
     void notes();
     void deleteRevisions();
     void exportRevision();
+
+    // Phase 4
+    void compareRevision();
+    void backgroundFromFile();
+    void restoreRevision();
+    void importBackups();
 };
 
 /*-------------------------------------------------------------------*/
@@ -935,6 +941,257 @@ TestFormationRevisionWindow::exportRevision()
         button( "formation_revision_export" )->click();
     }
     QCOMPARE( readFile( target ), readFile( M_path ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::compareRevision()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    QPushButton * compare = button( "formation_revision_compare" );
+    QVERIFY( ! editData()->backgroundFormation() );
+
+    // View > Background Data turned off
+    QAction * show_background = nullptr;
+    for ( QAction * action : M_window->findChildren< QAction * >() )
+    {
+        if ( action->text() == QStringLiteral( "Background Data" ) )
+        {
+            show_background = action;
+        }
+    }
+    QVERIFY( show_background );
+    show_background->trigger();
+    QVERIFY( ! Options::instance().feditShowBackgroundData() );
+
+    // the external revision as the background, shown (S16)
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    QVERIFY( ! compare->isChecked() );
+    compare->click();
+    QVERIFY( editData()->backgroundFormation() );
+    QCOMPARE( editData()->backgroundFormation()->toData()->dataCont().size(), std::size_t( 5 ) );
+    QVERIFY( Options::instance().feditShowBackgroundData() );
+    QVERIFY( show_background->isChecked() );
+    QVERIFY( compare->isChecked() );
+
+    // shown in the status bar, the title, and the list (D18)
+    QLabel * label = find< QLabel >( "formation_editor_background" );
+    const QString text = QStringLiteral( "Background: revision " )
+        + revisionsOf( M_path )[0].created_at_.toLocalTime().toString( QStringLiteral( "yyyy-MM-dd HH:mm" ) );
+    QVERIFY( ! label->isHidden() );
+    QCOMPARE( label->text(), text );
+    QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[" ) + text + QStringLiteral( "]" ) ) );
+    QVERIFY( ! tree->topLevelItem( 1 )->icon( 0 ).isNull() );
+    QVERIFY( tree->topLevelItem( 0 )->icon( 0 ).isNull() );
+    QVERIFY( find< QAction >( "formation_editor_close_background" )->isEnabled() );
+
+    // another revision (the last one of the change) replaces it
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( ! compare->isChecked() );
+    compare->click();
+    QCOMPARE( editData()->backgroundFormation()->toData()->dataCont().size(), std::size_t( 8 ) );
+    QVERIFY( compare->isChecked() );
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 0 ) ); // the same revision
+    QVERIFY( compare->isChecked() );
+    QVERIFY( ! tree->topLevelItem( 0 )->icon( 0 ).isNull() ); // the change
+    QVERIFY( ! tree->topLevelItem( 0 )->child( 0 )->icon( 0 ).isNull() );
+    QVERIFY( tree->topLevelItem( 0 )->child( 1 )->icon( 0 ).isNull() );
+    QVERIFY( tree->topLevelItem( 1 )->icon( 0 ).isNull() );
+
+    // the second click removes it
+    compare->click();
+    QVERIFY( ! editData()->backgroundFormation() );
+    QVERIFY( ! compare->isChecked() );
+    QVERIFY( label->isHidden() );
+    QVERIFY( ! M_window->windowTitle().contains( QStringLiteral( "[" ) ) );
+    QVERIFY( tree->topLevelItem( 0 )->icon( 0 ).isNull() );
+    QVERIFY( ! find< QAction >( "formation_editor_close_background" )->isEnabled() );
+
+    // removed with the revision deleted
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    compare->click();
+    QVERIFY( editData()->backgroundFormation() );
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        button( "formation_revision_delete" )->click();
+    }
+    QVERIFY( ! editData()->backgroundFormation() );
+
+    // forgotten when a file is opened
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    compare->click();
+    QVERIFY( compare->isChecked() );
+    QVERIFY( openByOption( M_path ) );
+    QVERIFY( ! editData()->backgroundFormation() );
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( ! compare->isChecked() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::backgroundFromFile()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    QLabel * label = find< QLabel >( "formation_editor_background" );
+    QAction * close = find< QAction >( "formation_editor_close_background" );
+    QVERIFY( label->isHidden() );
+    QVERIFY( ! close->isEnabled() );
+
+    // a revision compared
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    button( "formation_revision_compare" )->click();
+    QVERIFY( label->text().startsWith( QStringLiteral( "Background: revision " ) ) );
+
+    // File > Open background formation replaces it: told apart from a revision (D18)
+    {
+        ModalCloser closer;
+        closer.setHandler( QStringLiteral( "QFileDialog" ),
+                           []( QWidget * w )
+                             {
+                                 QFileDialog * dialog = qobject_cast< QFileDialog * >( w );
+                                 QLineEdit * name = ( dialog
+                                                      ? dialog->findChild< QLineEdit * >( QStringLiteral( "fileNameEdit" ) )
+                                                      : nullptr );
+                                 if ( ! name )
+                                 {
+                                     w->close();
+                                     return;
+                                 }
+                                 name->setText( CONF );
+                                 QMetaObject::invokeMethod( dialog, "accept", Qt::DirectConnection );
+                             } );
+        QAction * open_background = nullptr;
+        for ( QAction * action : M_window->findChildren< QAction * >() )
+        {
+            if ( action->text() == QStringLiteral( "Open background formation" ) )
+            {
+                open_background = action;
+            }
+        }
+        QVERIFY( open_background );
+        open_background->trigger();
+    }
+    QVERIFY( editData()->backgroundFormation() );
+    QCOMPARE( label->text(), QStringLiteral( "Background: formation_undo.conf" ) );
+    QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[Background: formation_undo.conf]" ) ) );
+    QVERIFY( ! button( "formation_revision_compare" )->isChecked() );
+    QVERIFY( tree->topLevelItem( 1 )->icon( 0 ).isNull() );
+
+    // File > Close background formation (D19)
+    QVERIFY( close->isEnabled() );
+    close->trigger();
+    QVERIFY( ! editData()->backgroundFormation() );
+    QVERIFY( label->isHidden() );
+    QVERIFY( ! M_window->windowTitle().contains( QStringLiteral( "[" ) ) );
+    QVERIFY( ! close->isEnabled() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::restoreRevision()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    QPushButton * restore = button( "formation_revision_restore" );
+    const QString external = revisionsOf( M_path )[0].id_;
+    QCOMPARE( editData()->formationData()->dataCont().size(), std::size_t( 8 ) );
+    const std::size_t steps = editData()->history().undoCount();
+
+    // the same contents: nothing is done
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    restore->click();
+    QCOMPARE( editData()->history().undoCount(), steps );
+    QVERIFY( M_window->statusBar()->currentMessage().contains( QStringLiteral( "same" ) ) );
+
+    // not while an operation on the field is recorded (S11 of the undo plan)
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    editData()->beginEdit( "Drag", false );
+    restore->click();
+    editData()->cancelEdit();
+    QCOMPARE( editData()->formationData()->dataCont().size(), std::size_t( 8 ) );
+    QVERIFY( M_window->statusBar()->currentMessage().contains( QStringLiteral( "Finish the operation" ) ) );
+
+    // one step of Undo (S15)
+    restore->click();
+    QCOMPARE( editData()->formationData()->dataCont().size(), std::size_t( 5 ) );
+    QCOMPARE( editData()->history().undoCount(), steps + 1 );
+    QCOMPARE( editData()->undoName(), std::string( "Restore Revision" ) );
+    QVERIFY( editData()->isModified() );
+    find< QAction >( "formation_editor_undo" )->trigger();
+    QCOMPARE( editData()->formationData()->dataCont().size(), std::size_t( 8 ) );
+    find< QAction >( "formation_editor_redo" )->trigger();
+    QCOMPARE( editData()->formationData()->dataCont().size(), std::size_t( 5 ) );
+
+    // the save records the revision restored, as a new change (S27, S35)
+    MemoAnswer answer;
+    answer.memo_ = QStringLiteral( "back to the start" );
+    save( &answer );
+    QCOMPARE( answer.shown_, 1 );
+    QVERIFY( answer.continue_enabled_ );
+    QVERIFY( ! answer.continue_checked_ );
+    const std::vector< FormationRevision > revisions = revisionsOf( M_path );
+    QCOMPARE( revisions.size(), std::size_t( 5 ) );
+    QCOMPARE( revisions[4].restored_from_, external );
+    QVERIFY( ! revisions[4].continues_ );
+    QCOMPARE( revisions[4].summary_, QStringLiteral( "Data 8 -> 5: -3" ) );
+
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Restored from: " ) + external ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::importBackups()
+{
+    // another file with old backups
+    const QString dir = QFileInfo( M_path ).absolutePath();
+    const QString path = dir + QStringLiteral( "/other.conf" );
+    QByteArray changed = readFile( CONF );
+    changed.replace( "\"OffensiveHalf\"", "\"SideHalf\"" );
+    QVERIFY( writeFile( path, changed ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/other.conf_20261120-100000" ), readFile( CONF ) ) );
+    QVERIFY( writeFile( dir + QStringLiteral( "/other.conf_20261120-110000" ), changed ) );
+
+    // found when the file is opened (S19)
+    QWidget * backups = find< QLabel >( "formation_revision_backups" )->parentWidget();
+    QVERIFY( backups->isHidden() );
+    QVERIFY( openByOption( path ) );
+    QVERIFY( ! backups->isHidden() );
+    QCOMPARE( find< QLabel >( "formation_revision_backups" )->text(),
+              QStringLiteral( "2 old backup files can be imported into the history." ) );
+
+    // No: nothing is imported
+    {
+        ModalCloser closer( QMessageBox::No );
+        button( "formation_revision_import" )->click();
+        QCOMPARE( closer.closed(), QStringList() << QStringLiteral( "QMessageBox" ) );
+    }
+    QVERIFY( revisionsOf( path ).empty() );
+
+    // Yes: imported, and the result is shown
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        button( "formation_revision_import" )->click();
+        QCOMPARE( closer.messages().size(), 2 );
+        QVERIFY( closer.messages().at( 1 ).contains( QStringLiteral( "Imported 2 old backup files." ) ) );
+    }
+    const std::vector< FormationRevision > revisions = revisionsOf( path );
+    QCOMPARE( revisions.size(), std::size_t( 2 ) );
+    QCOMPARE( revisions[1].kind_, QStringLiteral( "imported" ) );
+    QCOMPARE( revisions[1].parent_, revisions[0].id_ );
+    QVERIFY( backups->isHidden() );
+
+    QTreeWidget * tree = revisionTree();
+    QCOMPARE( tree->topLevelItemCount(), 2 );
+    QCOMPARE( tree->topLevelItem( 0 )->text( 1 ), QStringLiteral( "(imported)" ) );
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Source: other.conf_20261120-110000" ) ) );
+
+    // the file has the contents of the last backup: its revision becomes the base
+    QVERIFY( tree->topLevelItem( 0 )->font( 0 ).bold() );
+    QVERIFY( ! tree->topLevelItem( 1 )->font( 0 ).bold() );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationRevisionWindow )

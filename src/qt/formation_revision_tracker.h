@@ -261,6 +261,16 @@ public:
     void forgetRevisions( const QStringList & ids );
 
     /*!
+      \brief find the base revision again after revisions were added to the
+      history (the old backups imported. S19): if there is no base revision,
+      the newest revision of the same contents as the file becomes the base
+      revision. Nothing is written, unlike open().
+      \param contents the contents of the file, last opened or saved
+      \return true if there is a base revision
+    */
+    bool findBaseRevision( const FormationContents & contents );
+
+    /*!
       \brief set the file opened. If the file has a history, the revision of
       the same contents becomes the base revision; if no revision has the
       same contents, they are recorded as an external revision. Nothing is

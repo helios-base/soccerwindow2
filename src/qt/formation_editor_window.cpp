@@ -191,6 +191,12 @@ FormationEditorWindow::createActionsFile()
 
     connect( M_open_background_conf_act, SIGNAL( triggered() ), this, SLOT( openBackgroundConf() ) );
     //
+    M_close_background_conf_act = new QAction( tr( "Close background formation" ), this );
+    M_close_background_conf_act->setObjectName( QStringLiteral( "formation_editor_close_background" ) );
+    M_close_background_conf_act->setStatusTip( tr( "Remove the background formation." ) );
+    M_close_background_conf_act->setEnabled( false );
+    connect( M_close_background_conf_act, SIGNAL( triggered() ), this, SLOT( closeBackgroundConf() ) );
+    //
     M_open_data_act = new QAction( UIIcon::fromName( "open" ),
                                    tr( "Open training data" ),
                                    this );
@@ -502,6 +508,7 @@ FormationEditorWindow::createMenuFile()
     menu->addAction( M_open_conf_act );
     menu->addAction( M_open_data_act );
     menu->addAction( M_open_background_conf_act );
+    menu->addAction( M_close_background_conf_act );
 
     menu->addSeparator();
 
@@ -605,12 +612,25 @@ FormationEditorWindow::createWidgets()
     M_revision_view = new FormationRevisionView();
     connect( M_revision_view, SIGNAL( revisionsRemoved( const QStringList & ) ),
              this, SLOT( handleRevisionsRemoved( const QStringList & ) ) );
+    connect( M_revision_view, SIGNAL( compareRequested( const QString & ) ),
+             this, SLOT( compareRevision( const QString & ) ) );
+    connect( M_revision_view, SIGNAL( restoreRequested( const QString & ) ),
+             this, SLOT( restoreRevision( const QString & ) ) );
+    connect( M_revision_view, SIGNAL( backupsImported() ),
+             this, SLOT( handleBackupsImported() ) );
 
     M_revision_dock = new QDockWidget( tr( "Revision History" ), this );
     M_revision_dock->setObjectName( QStringLiteral( "formation_revision_dock" ) );
     M_revision_dock->setWidget( M_revision_view );
     this->addDockWidget( Qt::RightDockWidgetArea, M_revision_dock );
     M_revision_dock->hide();
+
+    // the background formation, at the right of the status bar (D18)
+    M_background_label = new QLabel();
+    M_background_label->setObjectName( QStringLiteral( "formation_editor_background" ) );
+    M_background_label->setTextFormat( Qt::PlainText );
+    M_background_label->hide();
+    this->statusBar()->addPermanentWidget( M_background_label );
 }
 
 /*-------------------------------------------------------------------*/
@@ -1152,12 +1172,12 @@ FormationEditorWindow::openConfFile( const QString & filepath )
     {
         M_revision_tracker.reset();
     }
+    setBackgroundSource( QString(), QString() );
     updateRevisionView();
 
     this->statusBar()->showMessage( status, 5000 );
-    this->setWindowTitle( tr( "Formation Editor - " )
-                          + fileinfo.fileName()
-                          + tr( " -") );
+    M_title_file = fileinfo.fileName();
+    updateWindowTitle();
 
     M_tree_view->clear();
 
@@ -1231,6 +1251,9 @@ FormationEditorWindow::openBackgroundConfFile( const QString & filepath )
                               QMessageBox::NoButton );
         return false;
     }
+
+    // the background is not the revision compared any more (S16, D18)
+    setBackgroundSource( QString(), QFileInfo( filepath ).absoluteFilePath() );
 
     emit editorUpdated();
 
@@ -1456,7 +1479,8 @@ FormationEditorWindow::newFile()
         M_main_data.clearFormationEditData();
     }
 
-    this->setWindowTitle( tr( "Formation Editor - New Formation -" ) );
+    M_title_file = tr( "New Formation" );
+    updateWindowTitle();
 
     // create new data
 
@@ -1478,10 +1502,12 @@ FormationEditorWindow::newFile()
 
     M_main_data.setFormationEditData( new_data );
     M_revision_tracker.reset();
+    setBackgroundSource( QString(), QString() );
     updateRevisionView();
 
     this->statusBar()->showMessage( tr( "New Formation" ), 2000 );
-    this->setWindowTitle( tr( "Formation Editor - New Formation -" ) );
+    M_title_file = tr( "New Formation" );
+    updateWindowTitle();
 
     M_tree_view->clear();
 
@@ -1504,6 +1530,7 @@ FormationEditorWindow::clearAll()
 
     M_main_data.clearFormationEditData();
     M_revision_tracker.reset();
+    setBackgroundSource( QString(), QString() );
     updateRevisionView();
 
     M_index_spin_box->setRange( 0, 0 );
@@ -1516,7 +1543,8 @@ FormationEditorWindow::clearAll()
     M_tree_view->setEnabled( false );
 
     // no file (S16)
-    this->setWindowTitle( tr( "Formation Editor" ) );
+    M_title_file.clear();
+    updateWindowTitle();
 
     updateUndoActions();
 
@@ -1633,9 +1661,8 @@ FormationEditorWindow::saveConfAsWithMemo( const QString & memo_prefill )
 
     switch ( saveConfTo( filepath, memo_prefill, nullptr ) ) {
     case SaveResult::Saved:
-        this->setWindowTitle( tr( "Formation Editor - " )
-                              + QFileInfo( filepath ).fileName()
-                              + tr( " -") );
+        M_title_file = QFileInfo( filepath ).fileName();
+        updateWindowTitle();
         return true;
     case SaveResult::Cancelled:
         return false;
@@ -1769,7 +1796,216 @@ FormationEditorWindow::handleRevisionsRemoved( const QStringList & ids )
 {
     // the base revision may have been removed (S17)
     M_revision_tracker.forgetRevisions( ids );
+
+    // the background of a revision removed is removed (S16)
+    if ( ids.contains( M_compared_revision ) )
+    {
+        if ( std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData() )
+        {
+            ptr->clearBackgroundConf();
+        }
+        setBackgroundSource( QString(), QString() );
+        emit editorUpdated();
+    }
+
     updateRevisionView();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::handleBackupsImported()
+{
+    // the file may have the contents of a backup imported: its revision
+    // becomes the base revision, without recording anything
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    const std::optional< FormationContents > saved = ( ptr ? ptr->savedContents() : std::nullopt );
+    if ( saved
+         && M_revision_tracker.findBaseRevision( *saved ) )
+    {
+        updateRevisionView();
+    }
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::setBackgroundSource( const QString & revision_id,
+                                            const QString & file_path )
+{
+    M_compared_revision = revision_id;
+    M_background_file = file_path;
+
+    M_revision_view->setComparedRevision( M_compared_revision );
+    M_close_background_conf_act->setEnabled( ! M_compared_revision.isEmpty()
+                                             || ! M_background_file.isEmpty() );
+
+    // the status bar, and the title (D18)
+    const QString text = makeBackgroundText();
+    M_background_label->setText( text );
+    M_background_label->setVisible( ! text.isEmpty() );
+    if ( ! M_compared_revision.isEmpty() )
+    {
+        M_background_label->setToolTip( tr( "The revision %1 in the revision history, shown by Compare" )
+                                        .arg( M_compared_revision ) );
+    }
+    else
+    {
+        M_background_label->setToolTip( QDir::toNativeSeparators( M_background_file ) );
+    }
+    updateWindowTitle();
+}
+
+/*-------------------------------------------------------------------*/
+QString
+FormationEditorWindow::makeBackgroundText() const
+{
+    if ( ! M_compared_revision.isEmpty() )
+    {
+        // the local time of the revision, as in the revision history
+        const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
+        const std::optional< FormationRevision > rev = store.find( M_compared_revision );
+        return tr( "Background: revision %1" )
+            .arg( rev
+                  ? rev->created_at_.toLocalTime().toString( QStringLiteral( "yyyy-MM-dd HH:mm" ) )
+                  : M_compared_revision );
+    }
+
+    if ( ! M_background_file.isEmpty() )
+    {
+        return tr( "Background: %1" ).arg( QFileInfo( M_background_file ).fileName() );
+    }
+
+    return QString();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::updateWindowTitle()
+{
+    QString title = tr( "Formation Editor" );
+    if ( ! M_title_file.isEmpty() )
+    {
+        title += tr( " - " ) + M_title_file + tr( " -" );
+    }
+
+    const QString background = makeBackgroundText();
+    if ( ! background.isEmpty() )
+    {
+        title += QStringLiteral( " [" ) + background + QStringLiteral( "]" );
+    }
+
+    this->setWindowTitle( title );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::closeBackgroundConf()
+{
+    if ( std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData() )
+    {
+        ptr->clearBackgroundConf();
+    }
+
+    setBackgroundSource( QString(), QString() );
+    this->statusBar()->showMessage( tr( "Removed the background formation" ), 5000 );
+    emit editorUpdated();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::compareRevision( const QString & id )
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    if ( ! ptr
+         || ! ptr->formation()
+         || M_revision_tracker.confPath().isEmpty() )
+    {
+        M_revision_view->setComparedRevision( M_compared_revision );
+        return;
+    }
+
+    if ( id == M_compared_revision )
+    {
+        // the second click removes it
+        ptr->clearBackgroundConf();
+        setBackgroundSource( QString(), QString() );
+        this->statusBar()->showMessage( tr( "Removed the background formation of the revision %1" ).arg( id ), 5000 );
+    }
+    else
+    {
+        // the formation file of the revision as the background, shown (S16)
+        const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
+        if ( ! ptr->openBackgroundConf( QFile::encodeName( store.confPath( id ) ).toStdString() ) )
+        {
+            QMessageBox::warning( this,
+                                  tr( "Revision History" ),
+                                  tr( "Could not read the formation file of the revision %1." ).arg( id ) );
+            M_revision_view->setComparedRevision( M_compared_revision );
+            return;
+        }
+
+        setBackgroundSource( id, QString() );
+        M_show_background_data_act->setChecked( true );
+        this->statusBar()->showMessage( tr( "Showing the revision %1 as the background formation" ).arg( id ), 5000 );
+    }
+
+    emit editorUpdated();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::restoreRevision( const QString & id )
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    if ( ! ptr
+         || ! ptr->formation()
+         || M_revision_tracker.confPath().isEmpty() )
+    {
+        return;
+    }
+
+    // not while a value of the data list is edited, nor while dragging on the
+    // field (docs/plan/2026-11-28-01_formation-editor-undo.md S11)
+    if ( M_tree_view->isEditing() )
+    {
+        this->statusBar()->showMessage( tr( "Finish editing the data list to restore a revision." ), 5000 );
+        return;
+    }
+    if ( ptr->isRecording() )
+    {
+        this->statusBar()->showMessage( tr( "Finish the operation on the field to restore a revision." ), 5000 );
+        return;
+    }
+
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
+    const std::optional< FormationContents > contents = store.readContents( id );
+    if ( ! contents )
+    {
+        QMessageBox::warning( this,
+                              tr( "Revision History" ),
+                              tr( "Could not read the formation file of the revision %1." ).arg( id ) );
+        return;
+    }
+
+    const std::optional< FormationContents > current = ptr->contents();
+    if ( current
+         && current->hasSameContents( *contents ) )
+    {
+        this->statusBar()->showMessage( tr( "The contents are the same as the revision %1" ).arg( id ), 5000 );
+        return;
+    }
+
+    // one step of Undo (S15). The file is changed when it is saved
+    const std::string error = ptr->restoreContents( *contents, id.toStdString() );
+    if ( ! error.empty() )
+    {
+        QMessageBox::warning( this,
+                              tr( "Revision History" ),
+                              tr( "Could not restore the revision %1:\n%2" ).arg( id, QString::fromStdString( error ) ) );
+        return;
+    }
+
+    updateViewsAfterEdit();
+    this->statusBar()->showMessage( tr( "Restored the revision %1. Save the formation to change the file" ).arg( id ), 5000 );
 }
 
 /*-------------------------------------------------------------------*/

@@ -850,6 +850,13 @@ TestFormationRevisionTracker::importBackups()
     QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-120000" ), changed ) );
     QVERIFY( writeFile( dir + QStringLiteral( "/normal.conf_20261120-130000" ), "broken" ) );
 
+    // the file opened without a history: no base revision
+    const std::optional< FormationContents > opened = FormationContents::create_from_file( path.toStdString() );
+    QVERIFY( opened );
+    FormationRevisionTracker tracker;
+    QVERIFY( tracker.open( path, *opened ).base_id_.isEmpty() );
+    QVERIFY( ! tracker.findBaseRevision( *opened ) );
+
     // examined without writing
     const FormationRevisionTracker::BackupImport examined = FormationRevisionTracker::examine_backups( path );
     QCOMPARE( examined.imported_, QStringList() << QStringLiteral( "normal.conf_20261120-100000" )
@@ -887,6 +894,12 @@ TestFormationRevisionTracker::importBackups()
 
     // the backup files are kept
     QCOMPARE( readFile( dir + QStringLiteral( "/normal.conf_20261120-110000" ) ), changed );
+
+    // the tracker of the file opened before the import finds its base
+    // revision among the backups imported, without recording anything
+    QVERIFY( tracker.findBaseRevision( *opened ) );
+    QCOMPARE( tracker.baseId(), revisions[0].id_ );
+    QCOMPARE( revisionsOf( path ).size(), std::size_t( 2 ) );
 
     // imported again: nothing is added
     const FormationRevisionTracker::BackupImport again = FormationRevisionTracker::import_backups( path );

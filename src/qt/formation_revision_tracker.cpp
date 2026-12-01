@@ -410,6 +410,29 @@ FormationRevisionTracker::forgetRevisions( const QStringList & ids )
 }
 
 /*-------------------------------------------------------------------*/
+bool
+FormationRevisionTracker::findBaseRevision( const FormationContents & contents )
+{
+    if ( ! M_base_id.isEmpty()
+         || M_conf_path.isEmpty() )
+    {
+        return ! M_base_id.isEmpty();
+    }
+
+    const QString hash = FormationRevisionStore::make_contents_hash( contents );
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_conf_path ) );
+    const std::vector< FormationRevision > revisions = store.list();
+    if ( const FormationRevision * same = newest_with_hash( revisions, hash ) )
+    {
+        M_base_id = same->id_;
+        M_base_hash = hash;
+        return true;
+    }
+
+    return false;
+}
+
+/*-------------------------------------------------------------------*/
 FormationRevisionTracker::OpenResult
 FormationRevisionTracker::open( const QString & conf_path,
                                 const FormationContents & contents )

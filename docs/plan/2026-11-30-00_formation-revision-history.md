@@ -17,7 +17,7 @@
 | 1 | 内容の正規形、変更の要約、版の置き場 (§4.1。D1、D2、S1〜S6、S13、S21) | 4.1.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/115 |
 | 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27、D11〜D13) | 4.2.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/116 |
 | 3 | 履歴の一覧: 変更ごとの一覧、詳細、メモの修正、追記、まとめ直し、削除、書き出し (§4.3。D7、D9、D14〜D16、S14、S17、S18、S28〜S34) | 4.3.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/117 |
-| 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、S15、S16、S19、S35) | 4.4.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/118 |
+| 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、D17〜D19、S15、S16、S19、S35、S36) | 4.4.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/118 |
 | 5 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.5。S24) | — | https://github.com/helios-base/soccerwindow2/issues/119 |
 
 ## 1. 目的と方針
@@ -111,6 +111,8 @@
 | D15 | 履歴のドックは窓の右に置き、上に一覧、中に操作のボタン、下に詳細 (メモの編集とノート) を縦に並べる (S14 のとおり)。詳細をタブにする案、窓の下に横に並べる案と比べて選んだ (Claude の案のとおり) | 2026-12-01 (Phase 3 の初め) |
 | D16 | 一覧の列は Time、Memo、Summary の 3 つにする。書き手、種類、Version は詳細に出す。S14 の 6 列の並びの案、メモを先にした 6 列の案と比べて選んだ (S14 の列を変えた) | 2026-12-01 (Phase 3 の初め) |
 | D17 | 版の親を手で付け替える操作は入れない。消した版の内容を開くと外部の版として記録され、その親は残っている最も新しい版になり (S7)、Merge with Previous で前の変更にまとめられるため。§8 の「版を消した後に、子の版の親を付け替えること」は、後でも対応しない | 2026-12-01 (Phase 3 の確認のとき) |
+| D18 | 背景のフォーメーションが何か (Compare で出した版か、File > Open background formation で開いたファイルか) を、エディタの窓のステータスバーの右端、タイトルバー、履歴の一覧に出す。ステータスバーとタイトルは "Background: revision 2026-11-28 10:45" か "Background: other.conf"、一覧は、見比べている版の行とその変更の行に、背景の三角形分割と同じ色の印を付ける。ステータスバーと一覧に出す案 (Claude の案) に、ユーザがタイトルバーを足した。ドックの中だけに出す案、フィールドの上に描く案と比べて選んだ | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
+| D19 | 背景のフォーメーションを消すメニュー項目 File > Close background formation を足す。Compare で出した版も、ファイルから開いた背景も消せる (Claude の案のとおり) | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
 
 ### 3.2 設計上の判断 (Claude)
 
@@ -153,6 +155,7 @@
 | S33 | 一覧で版を消したら、窓がトラッカーに知らせる (`FormationRevisionTracker::forgetRevisions()`)。基の版を消したら基の版をなしにし、窓の直前の保存の版を消したら、次の保存でまとめる既定を偽にする | S17。次の保存では、ディスクの内容を履歴から探し直し、なければ外部の版として記録する (S8) |
 | S34 | ドックの最初の幅は、3 つの列が見える幅 (460 px) にする。表示するかは、設定 `show_revision_history` に保存する (窓が閉じた後に保存するので、`isVisible()` ではなく `isHidden()` で見る)。ドックの位置と大きさは保存しない。メモを編集している間に別の行を選ぶと、保存していない編集は捨てる (確かめない) | 窓の大きさは今も保存していないので、それに合わせる。メモの保存は明示のボタンで行う |
 | S35 | 版に戻したとき (S15)、戻した版の ID を、Undo の写し (`FormationEditState::restored_from_`) と `FormationEditData` に持たせる。保存する内容の写しからトラッカーが読み、保存の版の `restored_from` に書き、まとめの既定を偽にする (S27)。保存に成功したら、`FormationEditData` から消す | 版に戻したことを Undo で取り消せば、写しとともに戻した版の ID も消え、Redo で戻る。窓やトラッカーが別に持つと、Undo と食い違う |
+| S36 | 一覧の操作のボタンは、上の段に Compare (押したままの形)、Restore、Export... を、下の段に Merge with Previous、Split Here、Delete を置き、Refresh はファイル名の行に置く。Compare、Restore、Export... は、変更の行では変更の最後の版に対して行う (S28)。取り込める写しがあるときだけ、その数と Import Backups... の行を出す。数は `examine_backups()` で写しを読んで数えるので、ファイルが変わったとき、Refresh、取り込みの後にだけ数え直す (保存の後には数えない)。取り込みの後は、ファイルと同じ内容の版を、何も書かずに基の版として探し直す。見比べている版を消したら、背景も消す | 狭いドックに収め、よく使う操作を上に置く。写しは古いもので、保存では増えない。取り込んだ直後に、ファイルの内容の版が太字にならないと分かりにくい |
 
 ### 3.3 Phase の初めに決めること
 
@@ -359,6 +362,20 @@
     - `import_backups()`: 時刻の順に、`imported` の版として記録する。`created_at` は名前の時刻、`source` は写しの名前、書き手は取り込んだ人、親は時刻の順で前の版 (今までの版と、この取り込みで足した版のうち、その時刻までの最後の版)、要約は親との比較にする。今までに取り込んだ写し (`source` が同じ) と、前の版と同じ内容の写しは飛ばし、読めない写しは理由とともに返す。写しのファイルと、今までの版のファイルは変えない。
     - `examine_backups()`: 何も書かずに、`import_backups()` が取り込む写しを決める。計画から決めたこととして足した。一覧に取り込める写しの数を出すとき、名前だけで数えると、前の版と同じ内容で飛ばす写しが、取り込んだ後も数えられ続けるため。
 - テスト: `formation_revision_tracker` に 4 つの試験を足した (計 19)。版に戻した後の保存 (`restored_from`、まとめの既定、次の保存では書かない)、写しを探す (名前の形、時刻の順、地方時)、取り込み (調べた結果と取り込んだ結果が同じ、飛ばす写し、読めない写し、版の項目、親と要約、写しが残る、2 回目は何も足さない)、今までの履歴への取り込み (写しが履歴の前に入り、今までの版のファイルが変わらない、今までの版の後の同じ内容の写しを飛ばす)。
+- `FormationRevisionTracker::findBaseRevision()`: 基の版がないとき、ファイルと同じ内容の最も新しい版を、何も書かずに基の版にする。計画から決めて、取り込みの後に使う (S36)。
+- 一覧 (`FormationRevisionView`。S36):
+  - Compare (押したままの形)、Restore、Import Backups... を足し、ボタンの並びを直した。Refresh はファイル名の行に移した。
+  - Compare と Restore は、選んだ版 (変更の行では最後の版) の ID を、シグナル (`compareRequested()`、`restoreRequested()`) で窓に知らせる。Compare のボタンは、窓が知らせる見比べている版 (`setComparedRevision()`) が、選んだ版のときに押した形になる。
+  - 取り込める写しの数を、ファイルが変わったとき、Refresh、取り込みの後に `examine_backups()` で数え、あるときだけ数と Import Backups... を出す。Import Backups... は、数を出して確かめてから取り込み、取り込んだ数、飛ばした数、取り込めなかった写しと理由を出す。取り込んだら `backupsImported()` で窓に知らせる。
+- `FormationEditorWindow`:
+  - Compare (S16): 版の `.conf` を背景として開き、View > Background Data をオンにする。見比べている版をもう一度押すと、背景を消す。開く、New、Clear All、File > Open background formation で背景が変わったら、見比べている版を忘れる。見比べている版を一覧で消したら、背景を消す。
+  - Restore (S15): 一覧の値の編集中とフィールドの操作の途中は、ステータスバーに知らせて行わない (`docs/plan/2026-11-28-01_formation-editor-undo.md` の S11)。版の `.conf` を読み、今と同じ内容なら知らせるだけにし、違えば `restoreContents()` で 1 手として戻す。
+  - 取り込みの後に、トラッカーの `findBaseRevision()` で基の版を探し直す。
+  - 背景の出どころ (D18、D19): 見比べている版 (`M_compared_revision`) と、メニューから開いた背景のファイル (`M_background_file`) を窓が持ち、`setBackgroundSource()` でまとめて変える。ステータスバーの右端のラベル (ツールチップに版の ID かファイルのパス) とタイトル (`updateWindowTitle()` に、ファイル名と背景をまとめた) に出し、一覧の `setComparedRevision()` で印を付ける。File > Close background formation (`formation_editor_close_background`) で背景を消す。背景がないときは使えない。
+  - 一覧 (D18): 見比べている版の行と、その版を含む変更の行の Time の列に、背景の三角形分割の色 (0, 127, 255) の丸の印と、ツールチップを付ける。
+- テスト:
+  - `formation_revision_window` に 4 つの試験を足した (計 21)。Compare (背景、Background Data がオンになる、ステータスバーとタイトルと一覧の印、別の版で置き換わる、2 回目で消える、版を消すと消える、開くと忘れる)、ファイルから開いた背景 (版と区別した表示、見比べている版を忘れる、Close background formation)、Restore (同じ内容、操作の途中、1 手、Undo と Redo、保存の版の `restored_from` とまとめの既定、詳細)、取り込み (開いたときに数を出す、No、Yes と結果、版の種類と親、基の版が太字になる)。
+  - `formation_revision_tracker` の取り込みの試験に、`findBaseRevision()` の確かめを足した。
 
 ### 4.5 Phase 5: 操作マニュアル
 
@@ -530,4 +547,8 @@
 - 確かめたこと: CMake の Qt6 で警告なしにビルドでき、`formation_edit_history` の 31 の試験が通った。
 - トラッカーに、保存の版の `restored_from` と、既存のバックアップの取り込みを足した (4.4.2)。取り込む写しを何も書かずに決める `examine_backups()` を、計画から決めて足した。
 - 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_edit_history` は 31、`formation_revision_tracker` は 19 の試験)。
-- この後: 一覧に Compare、Restore、Import Backups... を足し、窓につなぐ。
+- 一覧に Compare、Restore、Import Backups... を足し、窓につないだ (4.4.2)。窓のテストを書く中で、取り込んだ直後には、ファイルと同じ内容の版が基の版 (太字) にならないことに気づき、何も書かずに基の版を探し直す `findBaseRevision()` を足した (S36)。画面は、使い捨ての撮るプログラムで、取り込める写しの行と、Compare を押した状態を撮って確かめた。
+- ユーザが画面を確かめ、背景のフォーメーションが何かを表示したいとの指摘を受けた (メニューから開いた背景と区別も付かない)。表示する場所の案と、背景を消すメニュー項目の案を示し、ユーザが D18 と D19 を決めた。タイトルが長すぎないかを尋ねられ、80 文字ほどで、切れても後ろの背景の部分であることを伝えた。
+- 背景の出どころを、ステータスバー、タイトル、一覧の印に出し、File > Close background formation を足した (4.4.2)。画面を撮り直し、印とステータスバーの表示、タイトル (`Formation Editor - normal-formation.conf - [Background: revision 2026-11-28 10:45]`) を確かめた。
+- 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_revision_tracker` は 19、`formation_revision_window` は 21 の試験)。
+- この後: マニュアルの「版の履歴のファイル」に `imported`、`source`、`restored_from` を書き足し (D11)、`RELEASE_NOTES.md` に書く。

@@ -54,7 +54,9 @@ class QTreeWidgetItem;
   the formation editor (docs/plan/2026-11-30-00_formation-revision-history.md
   S14, D15, D16): the changes (S25) in a tree, the details of the revision or
   the change selected, its memo and its notes, and the buttons to regroup
-  the changes (S29), to export (S18) and to delete (S17) the revisions.
+  the changes (S29), to export (S18) and to delete (S17) the revisions. The
+  revisions are compared (S16) and restored (S15) by the formation editor
+  window, through the signals, and the old backups are imported (S19).
 */
 class FormationRevisionView
     : public QWidget {
@@ -66,19 +68,27 @@ private:
     QString M_conf_path; //!< the absolute path of the formation file, or empty
     QString M_history_dir; //!< the history directory of the formation file, or empty
     QString M_base_id; //!< the base revision of the editor, shown in bold, or empty
+    QString M_compared_id; //!< the revision shown as the background formation (Compare), or empty
 
     std::vector< FormationRevision > M_revisions; //!< the revisions listed, in the order of the time
     std::vector< FormationRevisionStore::Change > M_changes; //!< the changes of the revisions (S25)
 
     QLabel * M_file_label; //!< the file and the number of the revisions
+    QPushButton * M_refresh_button;
     QTreeWidget * M_tree; //!< the changes and their revisions, newest first
     QLabel * M_problems_label; //!< the number of the files that could not be read
 
+    QPushButton * M_compare_button;
+    QPushButton * M_restore_button;
+    QPushButton * M_export_button;
     QPushButton * M_merge_button;
     QPushButton * M_split_button;
-    QPushButton * M_export_button;
     QPushButton * M_delete_button;
-    QPushButton * M_refresh_button;
+
+    //! the old backups to import (S19): examined when the file is set, by Refresh, and after the import
+    QWidget * M_backups_panel;
+    QLabel * M_backups_label;
+    QPushButton * M_import_button;
 
     QLabel * M_details; //!< the details of the revision or the change selected
     QLabel * M_memo_label;
@@ -108,6 +118,12 @@ public:
     void setFile( const QString & conf_path,
                   const QString & base_id );
 
+    /*!
+      \brief set the revision shown as the background formation (Compare. S16)
+      \param id the revision, or empty if none is compared
+    */
+    void setComparedRevision( const QString & id );
+
 signals:
 
     /*!
@@ -115,6 +131,23 @@ signals:
       \param ids the IDs of the revisions removed
     */
     void revisionsRemoved( const QStringList & ids );
+
+    /*!
+      \brief Compare was clicked (S16): the revision is to be shown as the
+      background formation, or not shown if it is already shown
+      \param id the revision
+    */
+    void compareRequested( const QString & id );
+
+    /*!
+      \brief Restore was clicked (S15): the contents of the revision are to
+      be restored in the editor
+      \param id the revision
+    */
+    void restoreRequested( const QString & id );
+
+    //! old backups were imported into the history (S19)
+    void backupsImported();
 
 public slots:
 
@@ -124,6 +157,13 @@ public slots:
 private slots:
 
     void showSelected();
+
+    //! read the history and examine the old backups again (the Refresh button)
+    void refresh();
+
+    void compareSelected();
+    void restoreSelected();
+    void importBackups();
 
     void mergeWithPrevious();
     void splitHere();
@@ -146,6 +186,12 @@ private:
 
     //! read the history and make the rows of the tree
     void readHistory();
+
+    /*!
+      examine the old backups of the file to show the number of those to
+      import (FormationRevisionTracker::examine_backups(). The files are read)
+    */
+    void examineBackups();
 
     /*!
       read the history again, keep the changes expanded, and select the row
@@ -188,6 +234,12 @@ private:
 
     //! the revision the operations on the row selected apply to, or -1
     int targetRevision() const;
+
+    /*!
+      mark the row of the revision compared, and the row of its change, by
+      the icon of the color of the background formation (D18)
+    */
+    void markComparedRevision();
 
     void showNothing( const QString & text );
     void showRevision( const std::size_t revision_index );

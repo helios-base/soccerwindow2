@@ -38,6 +38,7 @@
 
 #include "formation_revision_tracker.h"
 
+#include <QColor>
 #include <QDateTime>
 #include <QDir>
 #include <QFileDialog>
@@ -45,9 +46,12 @@
 #include <QFont>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSplitter>
@@ -80,6 +84,23 @@ enum ListColumn {
     MEMO_COLUMN = 1,
     SUMMARY_COLUMN = 2,
 };
+
+//! the color of the triangulation of the background formation (FormationEditorPainter)
+const QColor BACKGROUND_COLOR( 0, 127, 255 );
+
+//! the icon of the revision shown as the background formation (D18)
+QIcon
+make_background_icon()
+{
+    QPixmap pixmap( 12, 12 );
+    pixmap.fill( Qt::transparent );
+    QPainter painter( &pixmap );
+    painter.setRenderHint( QPainter::Antialiasing );
+    painter.setPen( Qt::NoPen );
+    painter.setBrush( BACKGROUND_COLOR );
+    painter.drawEllipse( QRectF( 1.0, 1.0, 10.0, 10.0 ) );
+    return QIcon( pixmap );
+}
 
 //! the local time to the second, for the details
 QString
@@ -170,11 +191,23 @@ FormationRevisionView::FormationRevisionView( QWidget * parent )
     layout->setContentsMargins( 2, 2, 2, 2 );
     layout->setSpacing( 2 );
 
-    M_file_label = new QLabel();
-    M_file_label->setObjectName( QStringLiteral( "formation_revision_file" ) );
-    M_file_label->setWordWrap( true );
-    M_file_label->setTextFormat( Qt::PlainText );
-    layout->addWidget( M_file_label );
+    // the file, and Refresh
+    {
+        QHBoxLayout * row = new_button_layout();
+        M_file_label = new QLabel();
+        M_file_label->setObjectName( QStringLiteral( "formation_revision_file" ) );
+        M_file_label->setWordWrap( true );
+        M_file_label->setTextFormat( Qt::PlainText );
+        row->addWidget( M_file_label, 1 );
+
+        M_refresh_button = new_button( tr( "Refresh" ),
+                                       "formation_revision_refresh",
+                                       tr( "Read the history and the old backup files again,"
+                                           " e.g. after the history was changed by Git." ) );
+        connect( M_refresh_button, SIGNAL( clicked() ), this, SLOT( refresh() ) );
+        row->addWidget( M_refresh_button, 0, Qt::AlignTop );
+        layout->addLayout( row );
+    }
 
     // the list above, the details below (D15)
     QSplitter * splitter = new QSplitter( Qt::Vertical );
@@ -211,6 +244,23 @@ FormationRevisionView::FormationRevisionView( QWidget * parent )
         panel_layout->addWidget( M_problems_label );
 
         panel_layout->addWidget( createListButtons() );
+
+        // the old backups to import (S19), shown only if there are
+        M_backups_panel = new QWidget();
+        QHBoxLayout * row = new_button_layout();
+        M_backups_panel->setLayout( row );
+        M_backups_label = new QLabel();
+        M_backups_label->setObjectName( QStringLiteral( "formation_revision_backups" ) );
+        M_backups_label->setWordWrap( true );
+        row->addWidget( M_backups_label, 1 );
+        M_import_button = new_button( tr( "Import Backups..." ),
+                                      "formation_revision_import",
+                                      tr( "Import the old backup files (FILE_YYYYmmdd-HHMMSS) into the history." ) );
+        connect( M_import_button, SIGNAL( clicked() ), this, SLOT( importBackups() ) );
+        row->addWidget( M_import_button );
+        M_backups_panel->setVisible( false );
+        panel_layout->addWidget( M_backups_panel );
+
         splitter->addWidget( panel );
     }
 
@@ -285,7 +335,35 @@ FormationRevisionView::createListButtons()
     layout->setContentsMargins( 0, 0, 0, 0 );
     layout->setSpacing( 2 );
 
-    // regrouping the changes (S29)
+    // on the revision selected, or the last revision of the change selected (S28)
+    {
+        QHBoxLayout * row = new_button_layout();
+        M_compare_button = new_button( tr( "Compare" ),
+                                       "formation_revision_compare",
+                                       tr( "Show the revision selected as the background formation on the field."
+                                           " Click again to remove it." ) );
+        M_compare_button->setCheckable( true );
+        connect( M_compare_button, SIGNAL( clicked() ), this, SLOT( compareSelected() ) );
+        row->addWidget( M_compare_button );
+
+        M_restore_button = new_button( tr( "Restore" ),
+                                       "formation_revision_restore",
+                                       tr( "Restore the training data and the roles of the revision selected"
+                                           " in the editor. Undo cancels it. The file is changed when it is saved." ) );
+        connect( M_restore_button, SIGNAL( clicked() ), this, SLOT( restoreSelected() ) );
+        row->addWidget( M_restore_button );
+        row->addStretch( 1 );
+
+        M_export_button = new_button( tr( "Export..." ),
+                                      "formation_revision_export",
+                                      tr( "Save the formation file of the revision selected"
+                                          " (the last revision of a change) to another file." ) );
+        connect( M_export_button, SIGNAL( clicked() ), this, SLOT( exportSelected() ) );
+        row->addWidget( M_export_button );
+        layout->addLayout( row );
+    }
+
+    // regrouping the changes (S29), and deleting
     {
         QHBoxLayout * row = new_button_layout();
         M_merge_button = new_button( tr( "Merge with Previous" ),
@@ -300,30 +378,12 @@ FormationRevisionView::createListButtons()
         connect( M_split_button, SIGNAL( clicked() ), this, SLOT( splitHere() ) );
         row->addWidget( M_split_button );
         row->addStretch( 1 );
-        layout->addLayout( row );
-    }
-
-    {
-        QHBoxLayout * row = new_button_layout();
-        M_export_button = new_button( tr( "Export..." ),
-                                      "formation_revision_export",
-                                      tr( "Save the formation file of the revision selected"
-                                          " (the last revision of a change) to another file." ) );
-        connect( M_export_button, SIGNAL( clicked() ), this, SLOT( exportSelected() ) );
-        row->addWidget( M_export_button );
 
         M_delete_button = new_button( tr( "Delete" ),
                                       "formation_revision_delete",
                                       tr( "Delete the revision selected, or all the revisions of the change selected." ) );
         connect( M_delete_button, SIGNAL( clicked() ), this, SLOT( deleteSelected() ) );
         row->addWidget( M_delete_button );
-        row->addStretch( 1 );
-
-        M_refresh_button = new_button( tr( "Refresh" ),
-                                       "formation_revision_refresh",
-                                       tr( "Read the history again, e.g. after it was changed by Git." ) );
-        connect( M_refresh_button, SIGNAL( clicked() ), this, SLOT( reload() ) );
-        row->addWidget( M_refresh_button );
         layout->addLayout( row );
     }
 
@@ -402,9 +462,78 @@ FormationRevisionView::setFile( const QString & conf_path,
     }
     else
     {
+        M_compared_id.clear();
+        examineBackups();
         readHistory();
         showSelected();
     }
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::setComparedRevision( const QString & id )
+{
+    M_compared_id = id;
+    markComparedRevision();
+
+    const int revision_index = targetRevision();
+    M_compare_button->setChecked( revision_index >= 0
+                                  && ! M_compared_id.isEmpty()
+                                  && M_revisions[revision_index].id_ == M_compared_id );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::markComparedRevision()
+{
+    const int compared = findRevision( M_compared_id );
+    const QIcon icon = ( compared >= 0 ? make_background_icon() : QIcon() );
+    const QString tip = tr( "Shown as the background formation (Compare)" );
+
+    for ( int i = 0; i < M_tree->topLevelItemCount(); ++i )
+    {
+        QTreeWidgetItem * item = M_tree->topLevelItem( i );
+        const FormationRevisionStore::Change & change = M_changes[item->data( TIME_COLUMN, CHANGE_ROLE ).toInt()];
+        const bool has_compared = ( compared >= 0
+                                    && std::find( change.revisions_.begin(), change.revisions_.end(),
+                                                  static_cast< std::size_t >( compared ) ) != change.revisions_.end() );
+        item->setIcon( TIME_COLUMN, has_compared ? icon : QIcon() );
+        item->setToolTip( TIME_COLUMN, has_compared ? tip : QString() );
+
+        for ( int j = 0; j < item->childCount(); ++j )
+        {
+            QTreeWidgetItem * child = item->child( j );
+            const bool is_compared = ( child->data( TIME_COLUMN, REVISION_ROLE ).toInt() == compared );
+            child->setIcon( TIME_COLUMN, is_compared ? icon : QIcon() );
+            child->setToolTip( TIME_COLUMN, is_compared ? tip : QString() );
+        }
+    }
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::refresh()
+{
+    examineBackups();
+    reload();
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::examineBackups()
+{
+    // the backup files are read only if there are (S19)
+    int count = 0;
+    if ( ! M_conf_path.isEmpty()
+         && ! FormationRevisionTracker::find_backups( M_conf_path ).empty() )
+    {
+        count = FormationRevisionTracker::examine_backups( M_conf_path ).imported_.size();
+    }
+
+    M_backups_label->setText( count == 1
+                              ? tr( "1 old backup file can be imported into the history." )
+                              : tr( "%1 old backup files can be imported into the history." ).arg( count ) );
+    M_backups_panel->setVisible( count > 0 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -530,6 +659,7 @@ FormationRevisionView::readHistory()
     {
         M_tree->addTopLevelItem( createChangeItem( i - 1 ) );
     }
+    markComparedRevision();
 
     M_tree->blockSignals( blocked );
 }
@@ -778,9 +908,12 @@ FormationRevisionView::showSelected()
                                 && revision_index >= 0
                                 && change_index >= 0
                                 && static_cast< std::size_t >( revision_index ) != M_changes[change_index].start_ );
+    M_compare_button->setEnabled( targetRevision() >= 0 );
+    M_restore_button->setEnabled( targetRevision() >= 0 );
     M_export_button->setEnabled( targetRevision() >= 0 );
     M_delete_button->setEnabled( change_index >= 0 );
     M_refresh_button->setEnabled( ! M_conf_path.isEmpty() );
+    setComparedRevision( M_compared_id );
 }
 
 /*-------------------------------------------------------------------*/
@@ -1007,6 +1140,93 @@ FormationRevisionView::splitHere()
     }
 
     reloadAndSelect( id, true );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::compareSelected()
+{
+    const int revision_index = targetRevision();
+    if ( revision_index < 0 )
+    {
+        return;
+    }
+
+    // the window shows it, or removes it if it is shown, and sets the
+    // revision compared (setComparedRevision())
+    emit compareRequested( M_revisions[revision_index].id_ );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::restoreSelected()
+{
+    const int revision_index = targetRevision();
+    if ( revision_index < 0 )
+    {
+        return;
+    }
+
+    emit restoreRequested( M_revisions[revision_index].id_ );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationRevisionView::importBackups()
+{
+    if ( M_conf_path.isEmpty() )
+    {
+        return;
+    }
+
+    const FormationRevisionTracker::BackupImport examined = FormationRevisionTracker::examine_backups( M_conf_path );
+    if ( examined.imported_.isEmpty() )
+    {
+        QMessageBox::information( this,
+                                  tr( "Import Backups" ),
+                                  tr( "No old backup file to import." ) );
+        refresh();
+        return;
+    }
+
+    // (S19)
+    if ( QMessageBox::question( this,
+                                tr( "Import Backups" ),
+                                tr( "Import %1 old backup files (%2_YYYYmmdd-HHMMSS) into the history?\n"
+                                    "They are recorded as \"imported\" revisions in the order of their times."
+                                    " The backup files are not removed." )
+                                .arg( examined.imported_.size() )
+                                .arg( QFileInfo( M_conf_path ).fileName() ),
+                                QMessageBox::Yes | QMessageBox::No,
+                                QMessageBox::No ) != QMessageBox::Yes )
+    {
+        return;
+    }
+
+    const FormationRevisionTracker::BackupImport result = FormationRevisionTracker::import_backups( M_conf_path );
+
+    QString text = tr( "Imported %1 old backup files." ).arg( result.imported_.size() );
+    if ( ! result.skipped_.isEmpty() )
+    {
+        text += QLatin1Char( '\n' )
+            + tr( "Skipped %1 files: imported before, or the same contents as the previous revision." )
+            .arg( result.skipped_.size() );
+    }
+    if ( ! result.problems_.isEmpty() )
+    {
+        text += QLatin1Char( '\n' )
+            + tr( "Could not import:\n%1" ).arg( result.problems_.join( QLatin1Char( '\n' ) ) );
+    }
+    QMessageBox::information( this,
+                              tr( "Import Backups" ),
+                              text );
+
+    refresh();
+
+    if ( ! result.imported_.isEmpty() )
+    {
+        emit backupsImported();
+    }
 }
 
 /*-------------------------------------------------------------------*/
