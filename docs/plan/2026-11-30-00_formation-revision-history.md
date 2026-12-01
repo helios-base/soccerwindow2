@@ -17,7 +17,7 @@
 | 1 | 内容の正規形、変更の要約、版の置き場 (§4.1。D1、D2、S1〜S6、S13、S21) | 4.1.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/115 |
 | 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27、D11〜D13) | 4.2.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/116 |
 | 3 | 履歴の一覧: 変更ごとの一覧、詳細、メモの修正、追記、まとめ直し、削除、書き出し (§4.3。D7、D9、D14〜D16、S14、S17、S18、S28〜S34) | 4.3.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/117 |
-| 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、D17〜D19、S15、S16、S19、S35、S36) | 4.4.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/118 |
+| 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、D17〜D21、S15、S16、S19、S35〜S37) | 4.4.2 (2026-12-01) | https://github.com/helios-base/soccerwindow2/issues/118 |
 | 5 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.5。S24) | — | https://github.com/helios-base/soccerwindow2/issues/119 |
 
 ## 1. 目的と方針
@@ -113,6 +113,8 @@
 | D17 | 版の親を手で付け替える操作は入れない。消した版の内容を開くと外部の版として記録され、その親は残っている最も新しい版になり (S7)、Merge with Previous で前の変更にまとめられるため。§8 の「版を消した後に、子の版の親を付け替えること」は、後でも対応しない | 2026-12-01 (Phase 3 の確認のとき) |
 | D18 | 背景のフォーメーションが何か (Compare で出した版か、File > Open background formation で開いたファイルか) を、エディタの窓のステータスバーの右端、タイトルバー、履歴の一覧に出す。ステータスバーとタイトルは "Background: revision 2026-11-28 10:45" か "Background: other.conf"、一覧は、見比べている版の行とその変更の行に、背景の三角形分割と同じ色の印を付ける。ステータスバーと一覧に出す案 (Claude の案) に、ユーザがタイトルバーを足した。ドックの中だけに出す案、フィールドの上に描く案と比べて選んだ | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
 | D19 | 背景のフォーメーションを消すメニュー項目 File > Close background formation を足す。Compare で出した版も、ファイルから開いた背景も消せる (Claude の案のとおり) | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
+| D20 | フィールドには、編集中のフォーメーション、背景のフォーメーション、比べる版の 3 層を描く。File > Open background formation と `--fedit-back` で開く背景は、同じプレイモードの攻守の組を確かめるために開くことが多いので、Compare で置き換えずに出し続ける。Compare は、背景とは別の層に版を出す (S16 を変えた)。D18 の表示も、背景と比べる版を分けて出す。手間を見積もり (300〜400 行)、別の計画にせず Phase 4 で対応することにした | 2026-12-01 (Phase 4 の一覧と窓の確認のとき) |
+| D21 | 比べる版の選手は、色のほかに形でも背景の選手と区別できるよう、塗らずにオレンジの太い縁だけの丸で描く (背景の選手は塗った丸のまま)。重なっても下の背景の選手が見える。四角、ひし形、× 印の案と比べて選んだ (Claude の案のとおり) | 2026-12-01 (Phase 4 の 3 層の表示の確認のとき) |
 
 ### 3.2 設計上の判断 (Claude)
 
@@ -135,7 +137,7 @@
 | S13 | 変更の要約は、model の純粋な関数で作る。<br>データ: ボールの位置 (ファイルの精度) で、前後のデータを対応づける。数えるもの: 追加、削除、選手の位置の変更、並べ替え (最長増加部分列で、動かした最小の数を求める)、ボールだけの移動 (選手が同じで、ボールの位置だけが違う、追加と削除の組)。<br>ロール: 番号ごとに、名前、種類、左右、対の変化を出す。メソッドの変化も出す。<br>要約は短い英語のテキストにし (例: `Data 32 -> 34: +3, -1, 5 changed, 2 moved. Roles: #7 name OffensiveHalf -> SideHalf`)、版のメタデータに写しを持つ | 窓なしでテストできる。一覧を作るときに、版の `.conf` を読まずに出せる。librcsc は、既存のデータから 0.5 m 未満のボールの位置を拒むので、ボールの位置で対応づけられる |
 | S14 | 履歴の一覧は、エディタの窓の右に置く `QDockWidget` (切り離せる) にし、最初は隠す。View > Revision History で切り替え、表示の状態を `~/.soccerwindow2` に保存する。<br>一覧は、変更 (S25) ごとの行を新しい順に並べ、開くと変更の中の版の行が見える木の形にする (S28)。版の行の列: 時刻 (地方時)、種類、Version (`conf_version`)、書き手、変更の要約、メモの 1 行目 (2026-12-01 に、D16 で Time、Memo、Summary の 3 つにした)。基の版と、それを含む変更の行は太字にする。<br>一覧の下に、詳細 (ID、親、`origin` など、変更の要約の全体、メモの編集と保存、ノートの一覧と追加・編集・削除) と、操作のボタン (Compare、Restore、Export...、Delete、Merge with Previous、Split Here、Import Backups...、Refresh) を置く | エディタはすでに `QMainWindow` なので、ドックをそのまま置ける。隠しておけば、今の窓の大きさと配置が変わらない (一覧の列の幅のテストとスクリーンショットがそのまま使える) |
 | S15 | 版に戻す (Restore) は、`FormationEditData::restoreContents()` (新規) で、記録する 1 手 "Restore Revision" にする (`RecordScope` と `restoreState()` を使う)。<br>フィールドのボールは今の位置のままにし、番号は選んでいない状態にする。メソッドが違う版には戻さない。今と同じ内容なら、手を積まない。<br>ファイルは保存するまで変えない。戻した後の保存では、版に `restored_from` を書く | Undo で取り消せる (D7)。ファイルは、Save で保存したときに版になる |
-| S16 | 見比べ (Compare) では、版の `.conf` を背景のフォーメーションとして読み、Background Data の表示をオンにする。もう一度押すと、背景を消す (`clearBackgroundConf()`、新規)。<br>`openBackgroundConf()` は、読むのに失敗したら、今の背景を残すように直す | 既存の背景の表示 (2.3) で、今の配置と重ねて見比べられる |
+| S16 | 見比べ (Compare) では、版の `.conf` を背景のフォーメーションとして読み、Background Data の表示をオンにする (2026-12-01 に D20 で変えた: 背景とは別の層に出し、Background Data は変えない)。もう一度押すと、背景を消す (`clearBackgroundConf()`、新規)。<br>`openBackgroundConf()` は、読むのに失敗したら、今の背景を残すように直す | 既存の背景の表示 (2.3) で、今の配置と重ねて見比べられる |
 | S17 | 削除では、確かめてから、その版のファイル (`.json`、ノート、`.conf`) だけを消す。変更の行で消すと、その変更のすべての版を消す (確かめるときに版の数を出す)。<br>子の版の `parent` は書き換えない (詳細では、親を「消した版」と出す)。基の版を消したら、基の版をなしにする | ほかの版のファイルを書き換えると、Git での差分と衝突が増える |
 | S18 | 書き出し (Export...) では、版の `.conf` を、バイトのまま選んだ場所に写す | 記録したとおりのファイルが得られる |
 | S19 | 既存のバックアップの取り込み (Import Backups...):<br>`.conf` と同じディレクトリにある `<ファイル名>_YYYYmmdd-HHMMSS` を、日時の順に読み、`imported` の版にする。`created_at` はその日時、`source` は写しのファイル名、親は時刻の順で前の版にする。<br>読めないファイルは、知らせて飛ばす。すでに取り込んだもの (`source` が同じ) と、時刻の順で前の版と同じ内容のものも飛ばす。元のファイルは消さない。<br>取り込める写しがあれば、一覧にそのことを出す (開くときには尋ねない) | 今までのバックアップを、日時とともに履歴に残せる (D7)。何度取り込んでも増えない |
@@ -156,6 +158,7 @@
 | S34 | ドックの最初の幅は、3 つの列が見える幅 (460 px) にする。表示するかは、設定 `show_revision_history` に保存する (窓が閉じた後に保存するので、`isVisible()` ではなく `isHidden()` で見る)。ドックの位置と大きさは保存しない。メモを編集している間に別の行を選ぶと、保存していない編集は捨てる (確かめない) | 窓の大きさは今も保存していないので、それに合わせる。メモの保存は明示のボタンで行う |
 | S35 | 版に戻したとき (S15)、戻した版の ID を、Undo の写し (`FormationEditState::restored_from_`) と `FormationEditData` に持たせる。保存する内容の写しからトラッカーが読み、保存の版の `restored_from` に書き、まとめの既定を偽にする (S27)。保存に成功したら、`FormationEditData` から消す | 版に戻したことを Undo で取り消せば、写しとともに戻した版の ID も消え、Redo で戻る。窓やトラッカーが別に持つと、Undo と食い違う |
 | S36 | 一覧の操作のボタンは、上の段に Compare (押したままの形)、Restore、Export... を、下の段に Merge with Previous、Split Here、Delete を置き、Refresh はファイル名の行に置く。Compare、Restore、Export... は、変更の行では変更の最後の版に対して行う (S28)。取り込める写しがあるときだけ、その数と Import Backups... の行を出す。数は `examine_backups()` で写しを読んで数えるので、ファイルが変わったとき、Refresh、取り込みの後にだけ数え直す (保存の後には数えない)。取り込みの後は、ファイルと同じ内容の版を、何も書かずに基の版として探し直す。見比べている版を消したら、背景も消す | 狭いドックに収め、よく使う操作を上に置く。写しは古いもので、保存では増えない。取り込んだ直後に、ファイルの内容の版が太字にならないと分かりにくい |
+| S37 | 3 層 (D20): `FormationEditData` に、背景とは別に比べる版のフォーメーションと三角形分割を持たせる (`openComparedConf()`、`clearComparedConf()`。読めなければ今のものを残す)。描く順は、下から背景、比べる版、編集中のフォーメーション。比べる版はオレンジ (線は (255, 140, 0)、選手は薄いオレンジ、対の右の選手は濃いオレンジ、ボールを含む三角形はオリーブ) で描き、頂点の番号は描かない (選手の形は D21 で、塗らない縁だけの丸にした)。背景は View > Background Data で隠せ、比べる版は Compare で消す。Compare は Background Data を変えない。File > Close background formation は背景だけを消す。ステータスバーは背景と比べる版を別のラベルにし、タイトルは `[Background: other.conf, Compared: revision 2026-11-28 10:45]` の形にする。一覧の印は比べる版の色にする | 背景 (青) と編集中 (赤) のどちらとも区別でき、明るい配色と暗い配色のどちらでも同じに見える (フィールドは配色によらない)。比べる版の番号まで描くと、3 層で文字が重なりすぎる |
 
 ### 3.3 Phase の初めに決めること
 
@@ -354,7 +357,7 @@
   - `restoreContents( contents, revision_id )` を足した (S15)。版の内容 (学習データとロール) を、1 手 "Restore Revision" として戻す。方式が違う版と、対の番号が正しくない版は戻さずに誤りを返す (手は残らない)。今と同じ内容なら、手を積まない。フィールドのボールは今の位置のままにし、データは選んでいない状態にする。計画から決めたこととして、フィールドの選手は、戻した型でボールの位置に合わせて置き直す。
   - 戻した版の ID を、Undo の写しの `FormationEditState::restored_from_` と、`FormationEditData` の `M_restored_from` に持たせた (S35)。写しを作るときと戻すときに一緒に扱い、`isSameAs()` は比べ、`hasSameContents()` は比べない。`saveConfAs()` は、保存に成功したら消す。
   - `clearBackgroundConf()` を足した (S16)。`openBackgroundConf()` は、新しいフォーメーションに読んでから置き換えるようにし、読めなければ今の背景を残す。
-- テスト: `formation_edit_history` に 4 つの試験を足した (計 31)。版に戻す 1 手 (内容、ボール、選ばれたデータ、選手、Undo と Redo で戻した版の ID が消えて戻ること、保存で消えること)、同じ内容では手を積まない、戻せない版 (方式と対の番号)、背景 (消す、読めないファイルで今の背景が残る)。
+- テスト: `formation_edit_history` に 5 つの試験を足した (計 32)。比べる版の層 (背景と別、読めないファイルで今のものが残る、互いに消えない) の試験を含む。版に戻す 1 手 (内容、ボール、選ばれたデータ、選手、Undo と Redo で戻した版の ID が消えて戻ること、保存で消えること)、同じ内容では手を積まない、戻せない版 (方式と対の番号)、背景 (消す、読めないファイルで今の背景が残る)。
 - `FormationRevisionTracker`:
   - 保存する内容の写しから、戻した版の ID (`restored_from_`) を読み、保存の版の `restored_from` に書く (S35)。版に戻した後の保存では、まとめの既定を偽にする (S27)。
   - 既存のバックアップの取り込み (S19) のために、`Backup` (写しのパス、名前、名前の時刻) と `BackupImport` (取り込んだ写し、飛ばした写し、取り込めなかった写しと理由) と、static 関数を足した。
@@ -373,8 +376,14 @@
   - 取り込みの後に、トラッカーの `findBaseRevision()` で基の版を探し直す。
   - 背景の出どころ (D18、D19): 見比べている版 (`M_compared_revision`) と、メニューから開いた背景のファイル (`M_background_file`) を窓が持ち、`setBackgroundSource()` でまとめて変える。ステータスバーの右端のラベル (ツールチップに版の ID かファイルのパス) とタイトル (`updateWindowTitle()` に、ファイル名と背景をまとめた) に出し、一覧の `setComparedRevision()` で印を付ける。File > Close background formation (`formation_editor_close_background`) で背景を消す。背景がないときは使えない。
   - 一覧 (D18): 見比べている版の行と、その版を含む変更の行の Time の列に、背景の三角形分割の色 (0, 127, 255) の丸の印と、ツールチップを付ける。
+- 3 層の表示 (D20、S37):
+  - `FormationEditData` に、比べる版の層 (`M_compared_formation`、`M_compared_triangulation`、`openComparedConf()`、`clearComparedConf()`、`comparedFormation()`、`comparedTriangulation()`) を足した。背景と比べる版の読み込みは、`.cpp` の中の関数 `read_formation_layer()` で共有する。
+  - `FormationEditorPainter`: 背景を描く 3 つの関数を、層の色の構造体 `FormationEditorPainter::LayerStyle` を受け取る `drawLayerTriangulation()`、`drawLayerContainedTriangle()`、`drawLayerPlayers()` に直し、背景と比べる版を描く。計画から決めたこととして、三角形分割を出さないときの頂点の印を、編集中の赤ではなく層の色で描くように揃えた (今までは、背景の頂点の印も赤で描いていた)。
+  - 窓: Compare は比べる版の層に読み、背景には触らない。背景のファイル (`M_background_file`) と比べる版 (`M_compared_revision`) を別に持ち、`updateLayerDisplay()` で、ステータスバーの 2 つのラベル (`formation_editor_background`、`formation_editor_compared`)、タイトル、一覧の印、Close background formation の使えるかを更新する。開く、New、Clear All では両方を忘れる (`forgetLayers()`)。
+  - 一覧: 印とツールチップを、比べる版の色 (255, 140, 0) と "Compared on the field (Compare)" にした。
+  - 比べる版の選手 (D21): `LayerStyle::draws_hollow_players_` が真の層は、選手を塗らずに、選手の色の縁 (拡大や縮小によらず 2 ピクセル) の丸で描く。縁の色は、選手が (255, 170, 60)、対の右の選手が (255, 110, 0)。
 - テスト:
-  - `formation_revision_window` に 4 つの試験を足した (計 21)。Compare (背景、Background Data がオンになる、ステータスバーとタイトルと一覧の印、別の版で置き換わる、2 回目で消える、版を消すと消える、開くと忘れる)、ファイルから開いた背景 (版と区別した表示、見比べている版を忘れる、Close background formation)、Restore (同じ内容、操作の途中、1 手、Undo と Redo、保存の版の `restored_from` とまとめの既定、詳細)、取り込み (開いたときに数を出す、No、Yes と結果、版の種類と親、基の版が太字になる)。
+  - `formation_revision_window` に 4 つの試験を足した (計 21)。Compare (比べる版の層に出て背景には出ない、ステータスバーとタイトルと一覧の印、別の版で置き換わる、2 回目で消える、版を消すと消える、開くと忘れる)、ファイルから開いた背景 (3 層、両方を出したタイトル、Close background formation は背景だけを消す、Compare は比べる版だけを消す)、Restore (同じ内容、操作の途中、1 手、Undo と Redo、保存の版の `restored_from` とまとめの既定、詳細)、取り込み (開いたときに数を出す、No、Yes と結果、版の種類と親、基の版が太字になる)。
   - `formation_revision_tracker` の取り込みの試験に、`findBaseRevision()` の確かめを足した。
 
 ### 4.5 Phase 5: 操作マニュアル
@@ -551,4 +560,8 @@
 - ユーザが画面を確かめ、背景のフォーメーションが何かを表示したいとの指摘を受けた (メニューから開いた背景と区別も付かない)。表示する場所の案と、背景を消すメニュー項目の案を示し、ユーザが D18 と D19 を決めた。タイトルが長すぎないかを尋ねられ、80 文字ほどで、切れても後ろの背景の部分であることを伝えた。
 - 背景の出どころを、ステータスバー、タイトル、一覧の印に出し、File > Close background formation を足した (4.4.2)。画面を撮り直し、印とステータスバーの表示、タイトル (`Formation Editor - normal-formation.conf - [Background: revision 2026-11-28 10:45]`) を確かめた。
 - 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_revision_tracker` は 19、`formation_revision_window` は 21 の試験)。
+- ユーザから、メニューやコマンドラインで開く背景は攻守の組を確かめるために開くことが多いので、常に出したいとの指摘を受けた。編集中、背景、比べる版の 3 層で描く手間を見積もって示し、ユーザが Phase 4 で対応すること (D20) と、それまでの段階を先にコミットすることを決めた。
+- 3 層の表示を作った (4.4.2、S37)。画面は、使い捨ての撮るプログラムで撮って確かめた。HELIOS-Base の `normal-formation.conf`、`offense-formation.conf`、`defense-formation.conf` は中身が同じで層が重なるため、形の違う 3 つのフォーメーションで撮り、3 層の線と選手が見分けられることを確かめた。
+- ユーザから、背景の選手と比べる版の選手を、色以外でも区別したいとの指摘を受けた。形の案を示し、ユーザが縁だけの丸を選んだ (D21)。画面を撮り直し、拡大した画像で、塗った丸と縁だけの丸が重なっても見分けられることを確かめた。
+- 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_edit_history` は 32、`formation_revision_tracker` は 19、`formation_revision_window` は 21 の試験)。
 - この後: マニュアルの「版の履歴のファイル」に `imported`、`source`、`restored_from` を書き足し (D11)、`RELEASE_NOTES.md` に書く。

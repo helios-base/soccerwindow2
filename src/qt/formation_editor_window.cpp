@@ -625,12 +625,19 @@ FormationEditorWindow::createWidgets()
     this->addDockWidget( Qt::RightDockWidgetArea, M_revision_dock );
     M_revision_dock->hide();
 
-    // the background formation, at the right of the status bar (D18)
+    // the background formation and the revision compared, at the right of
+    // the status bar (D18, D20)
     M_background_label = new QLabel();
     M_background_label->setObjectName( QStringLiteral( "formation_editor_background" ) );
     M_background_label->setTextFormat( Qt::PlainText );
     M_background_label->hide();
     this->statusBar()->addPermanentWidget( M_background_label );
+
+    M_compared_label = new QLabel();
+    M_compared_label->setObjectName( QStringLiteral( "formation_editor_compared" ) );
+    M_compared_label->setTextFormat( Qt::PlainText );
+    M_compared_label->hide();
+    this->statusBar()->addPermanentWidget( M_compared_label );
 }
 
 /*-------------------------------------------------------------------*/
@@ -1172,7 +1179,7 @@ FormationEditorWindow::openConfFile( const QString & filepath )
     {
         M_revision_tracker.reset();
     }
-    setBackgroundSource( QString(), QString() );
+    forgetLayers();
     updateRevisionView();
 
     this->statusBar()->showMessage( status, 5000 );
@@ -1252,8 +1259,9 @@ FormationEditorWindow::openBackgroundConfFile( const QString & filepath )
         return false;
     }
 
-    // the background is not the revision compared any more (S16, D18)
-    setBackgroundSource( QString(), QFileInfo( filepath ).absoluteFilePath() );
+    // the revision compared is kept over it (D20)
+    M_background_file = QFileInfo( filepath ).absoluteFilePath();
+    updateLayerDisplay();
 
     emit editorUpdated();
 
@@ -1502,7 +1510,7 @@ FormationEditorWindow::newFile()
 
     M_main_data.setFormationEditData( new_data );
     M_revision_tracker.reset();
-    setBackgroundSource( QString(), QString() );
+    forgetLayers();
     updateRevisionView();
 
     this->statusBar()->showMessage( tr( "New Formation" ), 2000 );
@@ -1530,7 +1538,7 @@ FormationEditorWindow::clearAll()
 
     M_main_data.clearFormationEditData();
     M_revision_tracker.reset();
-    setBackgroundSource( QString(), QString() );
+    forgetLayers();
     updateRevisionView();
 
     M_index_spin_box->setRange( 0, 0 );
@@ -1797,14 +1805,15 @@ FormationEditorWindow::handleRevisionsRemoved( const QStringList & ids )
     // the base revision may have been removed (S17)
     M_revision_tracker.forgetRevisions( ids );
 
-    // the background of a revision removed is removed (S16)
+    // the revision removed is not compared any more (S16)
     if ( ids.contains( M_compared_revision ) )
     {
         if ( std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData() )
         {
-            ptr->clearBackgroundConf();
+            ptr->clearComparedConf();
         }
-        setBackgroundSource( QString(), QString() );
+        M_compared_revision.clear();
+        updateLayerDisplay();
         emit editorUpdated();
     }
 
@@ -1828,29 +1837,32 @@ FormationEditorWindow::handleBackupsImported()
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditorWindow::setBackgroundSource( const QString & revision_id,
-                                            const QString & file_path )
+FormationEditorWindow::forgetLayers()
 {
-    M_compared_revision = revision_id;
-    M_background_file = file_path;
+    M_background_file.clear();
+    M_compared_revision.clear();
+    updateLayerDisplay();
+}
 
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::updateLayerDisplay()
+{
     M_revision_view->setComparedRevision( M_compared_revision );
-    M_close_background_conf_act->setEnabled( ! M_compared_revision.isEmpty()
-                                             || ! M_background_file.isEmpty() );
+    M_close_background_conf_act->setEnabled( ! M_background_file.isEmpty() );
 
-    // the status bar, and the title (D18)
-    const QString text = makeBackgroundText();
-    M_background_label->setText( text );
-    M_background_label->setVisible( ! text.isEmpty() );
-    if ( ! M_compared_revision.isEmpty() )
-    {
-        M_background_label->setToolTip( tr( "The revision %1 in the revision history, shown by Compare" )
-                                        .arg( M_compared_revision ) );
-    }
-    else
-    {
-        M_background_label->setToolTip( QDir::toNativeSeparators( M_background_file ) );
-    }
+    // the status bar, and the title (D18, D20)
+    const QString background = makeBackgroundText();
+    M_background_label->setText( background );
+    M_background_label->setToolTip( QDir::toNativeSeparators( M_background_file ) );
+    M_background_label->setVisible( ! background.isEmpty() );
+
+    const QString compared = makeComparedText();
+    M_compared_label->setText( compared );
+    M_compared_label->setToolTip( tr( "The revision %1 in the revision history, shown by Compare" )
+                                  .arg( M_compared_revision ) );
+    M_compared_label->setVisible( ! compared.isEmpty() );
+
     updateWindowTitle();
 }
 
@@ -1858,23 +1870,30 @@ FormationEditorWindow::setBackgroundSource( const QString & revision_id,
 QString
 FormationEditorWindow::makeBackgroundText() const
 {
-    if ( ! M_compared_revision.isEmpty() )
+    if ( M_background_file.isEmpty() )
     {
-        // the local time of the revision, as in the revision history
-        const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
-        const std::optional< FormationRevision > rev = store.find( M_compared_revision );
-        return tr( "Background: revision %1" )
-            .arg( rev
-                  ? rev->created_at_.toLocalTime().toString( QStringLiteral( "yyyy-MM-dd HH:mm" ) )
-                  : M_compared_revision );
+        return QString();
     }
 
-    if ( ! M_background_file.isEmpty() )
+    return tr( "Background: %1" ).arg( QFileInfo( M_background_file ).fileName() );
+}
+
+/*-------------------------------------------------------------------*/
+QString
+FormationEditorWindow::makeComparedText() const
+{
+    if ( M_compared_revision.isEmpty() )
     {
-        return tr( "Background: %1" ).arg( QFileInfo( M_background_file ).fileName() );
+        return QString();
     }
 
-    return QString();
+    // the local time of the revision, as in the revision history
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
+    const std::optional< FormationRevision > rev = store.find( M_compared_revision );
+    return tr( "Compared: revision %1" )
+        .arg( rev
+              ? rev->created_at_.toLocalTime().toString( QStringLiteral( "yyyy-MM-dd HH:mm" ) )
+              : M_compared_revision );
 }
 
 /*-------------------------------------------------------------------*/
@@ -1887,10 +1906,17 @@ FormationEditorWindow::updateWindowTitle()
         title += tr( " - " ) + M_title_file + tr( " -" );
     }
 
-    const QString background = makeBackgroundText();
-    if ( ! background.isEmpty() )
+    QStringList layers;
+    for ( const QString & text : { makeBackgroundText(), makeComparedText() } )
     {
-        title += QStringLiteral( " [" ) + background + QStringLiteral( "]" );
+        if ( ! text.isEmpty() )
+        {
+            layers << text;
+        }
+    }
+    if ( ! layers.isEmpty() )
+    {
+        title += QStringLiteral( " [" ) + layers.join( QStringLiteral( ", " ) ) + QStringLiteral( "]" );
     }
 
     this->setWindowTitle( title );
@@ -1905,7 +1931,9 @@ FormationEditorWindow::closeBackgroundConf()
         ptr->clearBackgroundConf();
     }
 
-    setBackgroundSource( QString(), QString() );
+    // the revision compared is kept (D20)
+    M_background_file.clear();
+    updateLayerDisplay();
     this->statusBar()->showMessage( tr( "Removed the background formation" ), 5000 );
     emit editorUpdated();
 }
@@ -1926,15 +1954,17 @@ FormationEditorWindow::compareRevision( const QString & id )
     if ( id == M_compared_revision )
     {
         // the second click removes it
-        ptr->clearBackgroundConf();
-        setBackgroundSource( QString(), QString() );
-        this->statusBar()->showMessage( tr( "Removed the background formation of the revision %1" ).arg( id ), 5000 );
+        ptr->clearComparedConf();
+        M_compared_revision.clear();
+        updateLayerDisplay();
+        this->statusBar()->showMessage( tr( "Removed the formation of the revision %1 compared" ).arg( id ), 5000 );
     }
     else
     {
-        // the formation file of the revision as the background, shown (S16)
+        // the formation file of the revision over the background, under the
+        // formation edited. The background formation is kept (S16, D20)
         const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_revision_tracker.confPath() ) );
-        if ( ! ptr->openBackgroundConf( QFile::encodeName( store.confPath( id ) ).toStdString() ) )
+        if ( ! ptr->openComparedConf( QFile::encodeName( store.confPath( id ) ).toStdString() ) )
         {
             QMessageBox::warning( this,
                                   tr( "Revision History" ),
@@ -1943,9 +1973,9 @@ FormationEditorWindow::compareRevision( const QString & id )
             return;
         }
 
-        setBackgroundSource( id, QString() );
-        M_show_background_data_act->setChecked( true );
-        this->statusBar()->showMessage( tr( "Showing the revision %1 as the background formation" ).arg( id ), 5000 );
+        M_compared_revision = id;
+        updateLayerDisplay();
+        this->statusBar()->showMessage( tr( "Comparing with the revision %1" ).arg( id ), 5000 );
     }
 
     emit editorUpdated();

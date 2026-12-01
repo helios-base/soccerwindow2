@@ -68,7 +68,7 @@ private:
     QString M_conf_path; //!< the absolute path of the formation file, or empty
     QString M_history_dir; //!< the history directory of the formation file, or empty
     QString M_base_id; //!< the base revision of the editor, shown in bold, or empty
-    QString M_compared_id; //!< the revision shown as the background formation (Compare), or empty
+    QString M_compared_id; //!< the revision compared on the field (Compare), or empty
 
     std::vector< FormationRevision > M_revisions; //!< the revisions listed, in the order of the time
     std::vector< FormationRevisionStore::Change > M_changes; //!< the changes of the revisions (S25)
@@ -119,7 +119,7 @@ public:
                   const QString & base_id );
 
     /*!
-      \brief set the revision shown as the background formation (Compare. S16)
+      \brief set the revision compared on the field (Compare. S16, D20)
       \param id the revision, or empty if none is compared
     */
     void setComparedRevision( const QString & id );
@@ -133,8 +133,8 @@ signals:
     void revisionsRemoved( const QStringList & ids );
 
     /*!
-      \brief Compare was clicked (S16): the revision is to be shown as the
-      background formation, or not shown if it is already shown
+      \brief Compare was clicked (S16, D20): the formation of the revision is
+      to be shown on the field to compare, or removed if it is shown
       \param id the revision
     */
     void compareRequested( const QString & id );
@@ -237,7 +237,7 @@ private:
 
     /*!
       mark the row of the revision compared, and the row of its change, by
-      the icon of the color of the background formation (D18)
+      the icon of the color of the formation compared (D18, D20)
     */
     void markComparedRevision();
 

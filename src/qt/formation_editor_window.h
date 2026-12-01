@@ -144,13 +144,16 @@ private:
     FormationRevisionView * M_revision_view;
 
     //
-    // the background formation: a revision shown by Compare (S16), or a file
-    // opened by Open background formation. It is shown in the status bar,
-    // the title, and the revision history (D18)
+    // the formations drawn behind the formation edited (D20): the background
+    // formation opened by Open background formation (or --fedit-background-file),
+    // and the revision compared by Compare (S16) over it. They are shown in
+    // the status bar and the title, and the revision compared in the revision
+    // history (D18)
     //
-    QString M_compared_revision; //!< the revision shown as the background formation, or empty
     QString M_background_file; //!< the file opened as the background formation, or empty
+    QString M_compared_revision; //!< the revision compared, or empty
     QLabel * M_background_label; //!< the background formation, in the status bar
+    QLabel * M_compared_label; //!< the revision compared, in the status bar
 
     //! the file name in the title, "New Formation", or empty
     QString M_title_file;
@@ -228,17 +231,20 @@ private:
     //! show the history of the file and the base revision of the tracker
     void updateRevisionView();
 
-    /*!
-      \brief set where the background formation comes from, and show it (D18)
-      \param revision_id the revision shown by Compare, or empty
-      \param file_path the file opened as the background formation, or empty.
-      Both empty if there is no background formation.
-    */
-    void setBackgroundSource( const QString & revision_id,
-                              const QString & file_path );
+    //! forget the background formation and the revision compared: the edit data was made again
+    void forgetLayers();
 
-    //! the text of the background formation, e.g. "Background: revision 2026-11-28 10:45", or empty
+    /*!
+      \brief show the background formation and the revision compared in the
+      status bar, the title, and the revision history (D18, D20)
+    */
+    void updateLayerDisplay();
+
+    //! the text of the background formation, e.g. "Background: other.conf", or empty
     QString makeBackgroundText() const;
+
+    //! the text of the revision compared, e.g. "Compared: revision 2026-11-28 10:45", or empty
+    QString makeComparedText() const;
 
     //! the title with the file and the background formation
     void updateWindowTitle();
@@ -275,7 +281,7 @@ private slots:
     //! forget the revisions deleted in the revision history (S17)
     void handleRevisionsRemoved( const QStringList & ids );
 
-    //! show a revision as the background formation, or remove it if it is shown (S16)
+    //! show the formation of a revision to compare, or remove it if it is shown (S16, D20)
     void compareRevision( const QString & id );
 
     //! restore the contents of a revision as one step (S15)

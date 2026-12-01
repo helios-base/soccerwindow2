@@ -71,6 +71,11 @@ private:
     rcsc::Formation::Ptr M_background_formation;
     rcsc::DelaunayTriangulation M_background_triangulation;
 
+    //! the formation of a revision compared, drawn between the background
+    //! and this formation (docs/plan/2026-11-30-00_formation-revision-history.md S16, D20)
+    rcsc::Formation::Ptr M_compared_formation;
+    rcsc::DelaunayTriangulation M_compared_triangulation;
+
     int M_current_index;
     SelectType M_select_type;
     int M_select_index;
@@ -158,6 +163,16 @@ public:
           return M_background_triangulation;
       }
 
+    rcsc::Formation::ConstPtr comparedFormation() const
+      {
+          return M_compared_formation;
+      }
+
+    const rcsc::DelaunayTriangulation & comparedTriangulation() const
+      {
+          return M_compared_triangulation;
+      }
+
     int currentIndex() const
       {
           return M_current_index;
@@ -191,6 +206,18 @@ public:
 
     //! remove the background formation (S16)
     void clearBackgroundConf();
+
+    /*!
+      \brief open a formation file to compare, e.g. that of a revision
+      (docs/plan/2026-11-30-00_formation-revision-history.md S16, D20). It is
+      another layer than the background formation. If it could not be read,
+      the formation compared is not changed.
+      \return true if opened
+    */
+    bool openComparedConf( const std::string & filepath );
+
+    //! remove the formation compared (S16, D20)
+    void clearComparedConf();
 
 private:
     void updateTriangulation();

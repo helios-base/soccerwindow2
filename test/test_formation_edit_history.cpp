@@ -264,6 +264,7 @@ private slots:
     void restoreWithoutChange();
     void failedRestore();
     void backgroundFormation();
+    void comparedFormation();
 };
 
 /*-------------------------------------------------------------------*/
@@ -1305,6 +1306,40 @@ TestFormationEditHistory::backgroundFormation()
     edit->clearBackgroundConf();
     QVERIFY( ! edit->backgroundFormation() );
     QVERIFY( edit->backgroundTriangulation().triangles().empty() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the formation compared is another layer than the background (S16, D20 of the revision history)
+void
+TestFormationEditHistory::comparedFormation()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    QVERIFY( ! edit->comparedFormation() );
+
+    QVERIFY( edit->openBackgroundConf( CONF ) );
+    const rcsc::Formation::ConstPtr background = edit->backgroundFormation();
+
+    QVERIFY( edit->openComparedConf( CONF ) );
+    const rcsc::Formation::ConstPtr compared = edit->comparedFormation();
+    QVERIFY( compared );
+    QVERIFY( compared != background );
+    QVERIFY( ! edit->comparedTriangulation().triangles().empty() );
+    QCOMPARE( edit->backgroundFormation(), background );
+
+    // kept if a file could not be read
+    QVERIFY( ! edit->openComparedConf( CONF + ".no-such-file" ) );
+    QCOMPARE( edit->comparedFormation(), compared );
+
+    // removed without the background, and the background without it
+    edit->clearComparedConf();
+    QVERIFY( ! edit->comparedFormation() );
+    QVERIFY( edit->comparedTriangulation().triangles().empty() );
+    QCOMPARE( edit->backgroundFormation(), background );
+
+    QVERIFY( edit->openComparedConf( CONF ) );
+    edit->clearBackgroundConf();
+    QVERIFY( edit->comparedFormation() );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationEditHistory )

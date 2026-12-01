@@ -85,19 +85,19 @@ enum ListColumn {
     SUMMARY_COLUMN = 2,
 };
 
-//! the color of the triangulation of the background formation (FormationEditorPainter)
-const QColor BACKGROUND_COLOR( 0, 127, 255 );
+//! the color of the triangulation of the formation compared (FormationEditorPainter. D20)
+const QColor COMPARED_COLOR( 255, 140, 0 );
 
-//! the icon of the revision shown as the background formation (D18)
+//! the icon of the revision compared (D18)
 QIcon
-make_background_icon()
+make_compared_icon()
 {
     QPixmap pixmap( 12, 12 );
     pixmap.fill( Qt::transparent );
     QPainter painter( &pixmap );
     painter.setRenderHint( QPainter::Antialiasing );
     painter.setPen( Qt::NoPen );
-    painter.setBrush( BACKGROUND_COLOR );
+    painter.setBrush( COMPARED_COLOR );
     painter.drawEllipse( QRectF( 1.0, 1.0, 10.0, 10.0 ) );
     return QIcon( pixmap );
 }
@@ -340,8 +340,8 @@ FormationRevisionView::createListButtons()
         QHBoxLayout * row = new_button_layout();
         M_compare_button = new_button( tr( "Compare" ),
                                        "formation_revision_compare",
-                                       tr( "Show the revision selected as the background formation on the field."
-                                           " Click again to remove it." ) );
+                                       tr( "Show the formation of the revision selected on the field, in orange,"
+                                           " over the background formation. Click again to remove it." ) );
         M_compare_button->setCheckable( true );
         connect( M_compare_button, SIGNAL( clicked() ), this, SLOT( compareSelected() ) );
         row->addWidget( M_compare_button );
@@ -487,8 +487,8 @@ void
 FormationRevisionView::markComparedRevision()
 {
     const int compared = findRevision( M_compared_id );
-    const QIcon icon = ( compared >= 0 ? make_background_icon() : QIcon() );
-    const QString tip = tr( "Shown as the background formation (Compare)" );
+    const QIcon icon = ( compared >= 0 ? make_compared_icon() : QIcon() );
+    const QString tip = tr( "Compared on the field (Compare)" );
 
     for ( int i = 0; i < M_tree->topLevelItemCount(); ++i )
     {

@@ -133,6 +133,44 @@ public:
       }
 };
 
+/*!
+  \brief read a formation file drawn behind the formation edited (the
+  background, or the formation compared), and its triangulation. Nothing is
+  changed if it could not be read
+  (docs/plan/2026-11-30-00_formation-revision-history.md S16, D20).
+  \return true if read
+*/
+bool
+read_formation_layer( const std::string & filepath,
+                      Formation::Ptr * formation,
+                      DelaunayTriangulation * triangulation )
+{
+    Formation::Ptr layer = FormationParser::parse( filepath );
+    if ( ! layer )
+    {
+        return false;
+    }
+
+    *formation = layer;
+    triangulation->clear();
+
+    FormationData::Ptr data = layer->toData();
+    if ( data )
+    {
+        std::vector< Vector2D > vertices;
+        vertices.reserve( data->dataCont().size() );
+        for ( const FormationData::Data & d : data->dataCont() )
+        {
+            vertices.push_back( d.ball_ );
+        }
+
+        triangulation->addVertices( vertices );
+        triangulation->compute();
+    }
+
+    return true;
+}
+
 }
 
 /*-------------------------------------------------------------------*/
@@ -324,30 +362,12 @@ FormationEditData::saveDataAs( const std::string & filepath )
 bool
 FormationEditData::openBackgroundConf( const std::string & filepath )
 {
-    // read into a new formation, so that the current background is kept if
-    // it fails (docs/plan/2026-11-30-00_formation-revision-history.md S16)
-    Formation::Ptr background = FormationParser::parse( filepath );
-    if ( ! background )
+    // the current background is kept if it fails
+    // (docs/plan/2026-11-30-00_formation-revision-history.md S16)
+    if ( ! read_formation_layer( filepath, &M_background_formation, &M_background_triangulation ) )
     {
         std::cerr << "(FormationEditData::openBackgroundConf) Failed to create a background formation. [" << filepath << "]" << std::endl;
         return false;
-    }
-
-    M_background_formation = background;
-    M_background_triangulation.clear();
-
-    FormationData::Ptr background_data = M_background_formation->toData();
-    if ( background_data )
-    {
-        std::vector< Vector2D > vertices;
-        vertices.reserve( background_data->dataCont().size() );
-        for ( const FormationData::Data & d : background_data->dataCont() )
-        {
-            vertices.push_back( d.ball_ );
-        }
-        
-        M_background_triangulation.addVertices( vertices );
-        M_background_triangulation.compute();
     }
 
     return true;
@@ -359,6 +379,27 @@ FormationEditData::clearBackgroundConf()
 {
     M_background_formation.reset();
     M_background_triangulation.clear();
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationEditData::openComparedConf( const std::string & filepath )
+{
+    if ( ! read_formation_layer( filepath, &M_compared_formation, &M_compared_triangulation ) )
+    {
+        std::cerr << "(FormationEditData::openComparedConf) Failed to read a formation to compare. [" << filepath << "]" << std::endl;
+        return false;
+    }
+
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditData::clearComparedConf()
+{
+    M_compared_formation.reset();
+    M_compared_triangulation.clear();
 }
 
 /*-------------------------------------------------------------------*/

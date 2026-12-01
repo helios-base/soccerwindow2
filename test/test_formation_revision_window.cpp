@@ -249,6 +249,34 @@ private:
           QCOMPARE( revisionsOf( M_path ).size(), std::size_t( 4 ) );
       }
 
+    //! open a background formation by File > Open background formation
+    void openBackgroundByMenu( const QString & path )
+      {
+          ModalCloser closer;
+          closer.setHandler( QStringLiteral( "QFileDialog" ),
+                             [&path]( QWidget * w )
+                               {
+                                   QFileDialog * dialog = qobject_cast< QFileDialog * >( w );
+                                   QLineEdit * name = ( dialog
+                                                        ? dialog->findChild< QLineEdit * >( QStringLiteral( "fileNameEdit" ) )
+                                                        : nullptr );
+                                   if ( ! name )
+                                   {
+                                       w->close();
+                                       return;
+                                   }
+                                   name->setText( path );
+                                   QMetaObject::invokeMethod( dialog, "accept", Qt::DirectConnection );
+                               } );
+          for ( QAction * action : M_window->findChildren< QAction * >() )
+          {
+              if ( action->text() == QStringLiteral( "Open background formation" ) )
+              {
+                  action->trigger();
+              }
+          }
+      }
+
     //! answer an input dialog with the text
     static void answerInput( QWidget * w,
                              const QString & text )
@@ -950,47 +978,34 @@ TestFormationRevisionWindow::compareRevision()
     makeHistory();
     QTreeWidget * tree = revisionTree();
     QPushButton * compare = button( "formation_revision_compare" );
-    QVERIFY( ! editData()->backgroundFormation() );
+    QLabel * label = find< QLabel >( "formation_editor_compared" );
+    QVERIFY( ! editData()->comparedFormation() );
+    QVERIFY( label->isHidden() );
 
-    // View > Background Data turned off
-    QAction * show_background = nullptr;
-    for ( QAction * action : M_window->findChildren< QAction * >() )
-    {
-        if ( action->text() == QStringLiteral( "Background Data" ) )
-        {
-            show_background = action;
-        }
-    }
-    QVERIFY( show_background );
-    show_background->trigger();
-    QVERIFY( ! Options::instance().feditShowBackgroundData() );
-
-    // the external revision as the background, shown (S16)
+    // the external revision compared, over the background (S16, D20)
     tree->setCurrentItem( tree->topLevelItem( 1 ) );
     QVERIFY( ! compare->isChecked() );
     compare->click();
-    QVERIFY( editData()->backgroundFormation() );
-    QCOMPARE( editData()->backgroundFormation()->toData()->dataCont().size(), std::size_t( 5 ) );
-    QVERIFY( Options::instance().feditShowBackgroundData() );
-    QVERIFY( show_background->isChecked() );
+    QVERIFY( editData()->comparedFormation() );
+    QCOMPARE( editData()->comparedFormation()->toData()->dataCont().size(), std::size_t( 5 ) );
+    QVERIFY( ! editData()->backgroundFormation() ); // not the background
     QVERIFY( compare->isChecked() );
 
     // shown in the status bar, the title, and the list (D18)
-    QLabel * label = find< QLabel >( "formation_editor_background" );
-    const QString text = QStringLiteral( "Background: revision " )
+    const QString text = QStringLiteral( "Compared: revision " )
         + revisionsOf( M_path )[0].created_at_.toLocalTime().toString( QStringLiteral( "yyyy-MM-dd HH:mm" ) );
     QVERIFY( ! label->isHidden() );
     QCOMPARE( label->text(), text );
     QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[" ) + text + QStringLiteral( "]" ) ) );
     QVERIFY( ! tree->topLevelItem( 1 )->icon( 0 ).isNull() );
     QVERIFY( tree->topLevelItem( 0 )->icon( 0 ).isNull() );
-    QVERIFY( find< QAction >( "formation_editor_close_background" )->isEnabled() );
+    QVERIFY( ! find< QAction >( "formation_editor_close_background" )->isEnabled() ); // no background
 
     // another revision (the last one of the change) replaces it
     tree->setCurrentItem( tree->topLevelItem( 0 ) );
     QVERIFY( ! compare->isChecked() );
     compare->click();
-    QCOMPARE( editData()->backgroundFormation()->toData()->dataCont().size(), std::size_t( 8 ) );
+    QCOMPARE( editData()->comparedFormation()->toData()->dataCont().size(), std::size_t( 8 ) );
     QVERIFY( compare->isChecked() );
     tree->setCurrentItem( tree->topLevelItem( 0 )->child( 0 ) ); // the same revision
     QVERIFY( compare->isChecked() );
@@ -1001,29 +1016,30 @@ TestFormationRevisionWindow::compareRevision()
 
     // the second click removes it
     compare->click();
-    QVERIFY( ! editData()->backgroundFormation() );
+    QVERIFY( ! editData()->comparedFormation() );
     QVERIFY( ! compare->isChecked() );
     QVERIFY( label->isHidden() );
     QVERIFY( ! M_window->windowTitle().contains( QStringLiteral( "[" ) ) );
     QVERIFY( tree->topLevelItem( 0 )->icon( 0 ).isNull() );
-    QVERIFY( ! find< QAction >( "formation_editor_close_background" )->isEnabled() );
 
     // removed with the revision deleted
     tree->setCurrentItem( tree->topLevelItem( 1 ) );
     compare->click();
-    QVERIFY( editData()->backgroundFormation() );
+    QVERIFY( editData()->comparedFormation() );
     {
         ModalCloser closer( QMessageBox::Yes );
         button( "formation_revision_delete" )->click();
     }
-    QVERIFY( ! editData()->backgroundFormation() );
+    QVERIFY( ! editData()->comparedFormation() );
+    QVERIFY( label->isHidden() );
 
     // forgotten when a file is opened
     tree->setCurrentItem( tree->topLevelItem( 0 ) );
     compare->click();
     QVERIFY( compare->isChecked() );
     QVERIFY( openByOption( M_path ) );
-    QVERIFY( ! editData()->backgroundFormation() );
+    QVERIFY( ! editData()->comparedFormation() );
+    QVERIFY( label->isHidden() );
     tree->setCurrentItem( tree->topLevelItem( 0 ) );
     QVERIFY( ! compare->isChecked() );
 }
@@ -1034,58 +1050,46 @@ TestFormationRevisionWindow::backgroundFromFile()
 {
     makeHistory();
     QTreeWidget * tree = revisionTree();
-    QLabel * label = find< QLabel >( "formation_editor_background" );
+    QLabel * background_label = find< QLabel >( "formation_editor_background" );
+    QLabel * compared_label = find< QLabel >( "formation_editor_compared" );
     QAction * close = find< QAction >( "formation_editor_close_background" );
-    QVERIFY( label->isHidden() );
+    QVERIFY( background_label->isHidden() );
     QVERIFY( ! close->isEnabled() );
 
-    // a revision compared
-    tree->setCurrentItem( tree->topLevelItem( 1 ) );
-    button( "formation_revision_compare" )->click();
-    QVERIFY( label->text().startsWith( QStringLiteral( "Background: revision " ) ) );
-
-    // File > Open background formation replaces it: told apart from a revision (D18)
-    {
-        ModalCloser closer;
-        closer.setHandler( QStringLiteral( "QFileDialog" ),
-                           []( QWidget * w )
-                             {
-                                 QFileDialog * dialog = qobject_cast< QFileDialog * >( w );
-                                 QLineEdit * name = ( dialog
-                                                      ? dialog->findChild< QLineEdit * >( QStringLiteral( "fileNameEdit" ) )
-                                                      : nullptr );
-                                 if ( ! name )
-                                 {
-                                     w->close();
-                                     return;
-                                 }
-                                 name->setText( CONF );
-                                 QMetaObject::invokeMethod( dialog, "accept", Qt::DirectConnection );
-                             } );
-        QAction * open_background = nullptr;
-        for ( QAction * action : M_window->findChildren< QAction * >() )
-        {
-            if ( action->text() == QStringLiteral( "Open background formation" ) )
-            {
-                open_background = action;
-            }
-        }
-        QVERIFY( open_background );
-        open_background->trigger();
-    }
-    QVERIFY( editData()->backgroundFormation() );
-    QCOMPARE( label->text(), QStringLiteral( "Background: formation_undo.conf" ) );
+    // File > Open background formation
+    openBackgroundByMenu( CONF );
+    const rcsc::Formation::ConstPtr background = editData()->backgroundFormation();
+    QVERIFY( background );
+    QCOMPARE( background_label->text(), QStringLiteral( "Background: formation_undo.conf" ) );
     QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[Background: formation_undo.conf]" ) ) );
-    QVERIFY( ! button( "formation_revision_compare" )->isChecked() );
-    QVERIFY( tree->topLevelItem( 1 )->icon( 0 ).isNull() );
-
-    // File > Close background formation (D19)
     QVERIFY( close->isEnabled() );
+
+    // a revision compared over it: the three layers (D20)
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    button( "formation_revision_compare" )->click();
+    QVERIFY( editData()->comparedFormation() );
+    QCOMPARE( editData()->backgroundFormation(), background );
+    QVERIFY( ! background_label->isHidden() );
+    QVERIFY( ! compared_label->isHidden() );
+    QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[Background: formation_undo.conf, " )
+                                               + compared_label->text() + QStringLiteral( "]" ) ) );
+
+    // File > Close background formation removes only the background (D19)
     close->trigger();
     QVERIFY( ! editData()->backgroundFormation() );
-    QVERIFY( label->isHidden() );
-    QVERIFY( ! M_window->windowTitle().contains( QStringLiteral( "[" ) ) );
+    QVERIFY( editData()->comparedFormation() );
+    QVERIFY( background_label->isHidden() );
+    QVERIFY( ! compared_label->isHidden() );
     QVERIFY( ! close->isEnabled() );
+    QVERIFY( M_window->windowTitle().endsWith( QStringLiteral( "[" ) + compared_label->text() + QStringLiteral( "]" ) ) );
+
+    // Compare removes only the revision compared
+    openBackgroundByMenu( CONF );
+    button( "formation_revision_compare" )->click();
+    QVERIFY( ! editData()->comparedFormation() );
+    QVERIFY( editData()->backgroundFormation() );
+    QVERIFY( compared_label->isHidden() );
+    QVERIFY( ! background_label->isHidden() );
 }
 
 /*-------------------------------------------------------------------*/
