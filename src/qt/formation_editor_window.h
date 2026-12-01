@@ -32,19 +32,24 @@
 #ifndef SOCCERWINDOW2_FORMATION_EDITOR_WINDOW_H
 #define SOCCERWINDOW2_FORMATION_EDITOR_WINDOW_H
 
+#include "formation_revision_tracker.h"
+
 #include <QMainWindow>
 
 #include <memory>
 
 class QComboBox;
+class QDockWidget;
 class QDoubleSpinBox;
 class QFrame;
+class QLabel;
 class QLineEdit;
 class QSpinBox;
 class QSplitter;
 class QWidget;
 
 class FormationDataView;
+class FormationRevisionView;
 class MainData;
 
 class FormationEditorWindow
@@ -91,6 +96,7 @@ private:
     QAction * M_clear_act;
     QAction * M_open_conf_act;
     QAction * M_open_background_conf_act;
+    QAction * M_close_background_conf_act; //!< remove the background formation (D19)
     QAction * M_open_data_act;
     QAction * M_save_act;
     QAction * M_save_as_act;
@@ -116,6 +122,7 @@ private:
     // view
     QAction * M_show_tool_bar_act;
     //QAction * M_show_data_list_act;
+    QAction * M_show_revision_history_act; //!< the action of the revision history dock
 
     QAction * M_show_background_data_act;
     QAction * M_show_index_act;
@@ -127,6 +134,36 @@ private:
 
     //
     QString M_last_filepath;
+
+    //! the revision of the file opened, and the revisions to record at the saves
+    //! (docs/plan/2026-11-30-00_formation-revision-history.md S11)
+    FormationRevisionTracker M_revision_tracker;
+
+    //! the dock of the revision history, hidden at first (S14, D15)
+    QDockWidget * M_revision_dock;
+    FormationRevisionView * M_revision_view;
+
+    //
+    // the formations drawn behind the formation edited (D20): the background
+    // formation opened by Open background formation (or --fedit-background-file),
+    // and the revision compared by Compare (S16) over it. They are shown in
+    // the status bar and the title, and the revision compared in the revision
+    // history (D18)
+    //
+    QString M_background_file; //!< the file opened as the background formation, or empty
+    QString M_compared_revision; //!< the revision compared, or empty
+    QLabel * M_background_label; //!< the background formation, in the status bar
+    QLabel * M_compared_label; //!< the revision compared, in the status bar
+
+    //! the file name in the title, "New Formation", or empty
+    QString M_title_file;
+
+    //! the result of saveConfTo()
+    enum class SaveResult {
+        Saved, //!< saved
+        Cancelled, //!< cancelled by the user (the memo dialog)
+        Failed, //!< the file could not be written
+    };
 
     // not used
     FormationEditorWindow() = delete;
@@ -171,8 +208,46 @@ public:
     bool saveChanges();
 
 private:
+    /*!
+      \brief save the formation to a file and record the revision: the memo
+      dialog, the external revision of the contents on the disk, the save,
+      and the revision of the save (S11)
+      \param filepath the file to save
+      \param memo_prefill the memo shown at first in the memo dialog
+      \param memo the memo written, if not null (kept for Save As when the
+      file could not be written)
+      \return the result
+    */
+    SaveResult saveConfTo( const QString & filepath,
+                           const QString & memo_prefill,
+                           QString * memo );
+
+    //! Save As with the memo shown at first in the memo dialog
+    bool saveConfAsWithMemo( const QString & memo_prefill );
+
     bool openConfFile( const QString & filepath );
     bool openBackgroundConfFile( const QString & filepath );
+
+    //! show the history of the file and the base revision of the tracker
+    void updateRevisionView();
+
+    //! forget the background formation and the revision compared: the edit data was made again
+    void forgetLayers();
+
+    /*!
+      \brief show the background formation and the revision compared in the
+      status bar, the title, and the revision history (D18, D20)
+    */
+    void updateLayerDisplay();
+
+    //! the text of the background formation, e.g. "Background: other.conf", or empty
+    QString makeBackgroundText() const;
+
+    //! the text of the revision compared, e.g. "Compared: revision 2026-11-28 10:45", or empty
+    QString makeComparedText() const;
+
+    //! the title with the file and the background formation
+    void updateWindowTitle();
     bool openDataFile( const QString & filepath );
 
 public:
@@ -194,12 +269,26 @@ private slots:
     void clearAll();
     void openConf();
     void openBackgroundConf();
+    //! remove the background formation (D19)
+    void closeBackgroundConf();
     //! \return true if the formation is saved (S16)
     bool saveConf();
     //! \return true if the formation is saved, false if failed or cancelled (S16)
     bool saveConfAs();
     void openData();
     void saveDataAs();
+
+    //! forget the revisions deleted in the revision history (S17)
+    void handleRevisionsRemoved( const QStringList & ids );
+
+    //! show the formation of a revision to compare, or remove it if it is shown (S16, D20)
+    void compareRevision( const QString & id );
+
+    //! restore the contents of a revision as one step (S15)
+    void restoreRevision( const QString & id );
+
+    //! find the base revision among the old backups imported (S19)
+    void handleBackupsImported();
 
     // edit
     void undo();

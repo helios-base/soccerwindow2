@@ -60,15 +60,30 @@ FormationEditorPainter::FormationEditorPainter( const MainData & main_data )
       M_player_brush( QColor( 255, 215, 0 ), Qt::SolidPattern ),
       M_paired_brush( QColor( 0, 255, 95 ), Qt::SolidPattern ),
       M_triangle_pen( QColor( 255, 0, 0 ), 0, Qt::SolidLine ),
-      M_contained_area_brush( QColor( 15, 143, 15 ), Qt::SolidPattern ),
-      M_background_player_pen( QColor( 127, 127, 127 ), 0, Qt::SolidLine ),
-      M_background_player_brush( QColor( 192, 251, 0 ), Qt::SolidPattern ),
-      M_background_paired_brush( QColor( 0, 192, 31 ), Qt::SolidPattern ),
-      M_background_triangle_pen( QColor( 0, 127, 255 ), 0, Qt::SolidLine ),
-      M_background_contained_area_brush( QColor( 31, 143, 31 ), Qt::SolidPattern ),
-      M_background_font_pen( QColor( 0, 63, 127 ), 0, Qt::SolidLine )
+      M_contained_area_brush( QColor( 15, 143, 15 ), Qt::SolidPattern )
 {
+    // the background formation: blue lines, and light green players
+    M_background_style.player_pen_ = QPen( QColor( 127, 127, 127 ), 0, Qt::SolidLine );
+    M_background_style.player_brush_ = QBrush( QColor( 192, 251, 0 ), Qt::SolidPattern );
+    M_background_style.paired_brush_ = QBrush( QColor( 0, 192, 31 ), Qt::SolidPattern );
+    M_background_style.number_pen_ = QPen( Qt::gray );
+    M_background_style.triangle_pen_ = QPen( QColor( 0, 127, 255 ), 0, Qt::SolidLine );
+    M_background_style.contained_area_brush_ = QBrush( QColor( 31, 143, 31 ), Qt::SolidPattern );
+    M_background_style.draws_index_ = true;
 
+    // the formation compared (docs/plan/2026-11-30-00_formation-revision-history.md
+    // D20, D21): orange lines, and players of orange edges without filling,
+    // told apart from the background (blue lines, filled players) and the
+    // formation edited (red). The same orange marks the revision in the
+    // revision history (FormationRevisionView)
+    M_compared_style.player_pen_ = QPen( QColor( 127, 127, 127 ), 0, Qt::SolidLine );
+    M_compared_style.player_brush_ = QBrush( QColor( 255, 170, 60 ), Qt::SolidPattern );
+    M_compared_style.paired_brush_ = QBrush( QColor( 255, 110, 0 ), Qt::SolidPattern );
+    M_compared_style.draws_hollow_players_ = true;
+    M_compared_style.number_pen_ = QPen( QColor( 255, 220, 170 ) );
+    M_compared_style.triangle_pen_ = QPen( QColor( 255, 140, 0 ), 0, Qt::SolidLine );
+    M_compared_style.contained_area_brush_ = QBrush( QColor( 111, 143, 31 ), Qt::SolidPattern );
+    M_compared_style.draws_index_ = false;
 }
 
 /*-------------------------------------------------------------------*/
@@ -100,9 +115,17 @@ FormationEditorPainter::draw( QPainter & painter )
     }
 
 
+    std::shared_ptr< const FormationEditData > ptr = M_main_data.formationEditData();
+
+    // the layers from the bottom: the background formation, the formation
+    // compared, and the formation edited (D20)
     if ( opt.feditShowTriangulation() )
     {
-        if ( opt.feditShowBackgroundData() ) drawBackgroundContainedTriangle( painter );
+        if ( opt.feditShowBackgroundData() )
+        {
+            drawLayerContainedTriangle( painter, ptr->backgroundTriangulation(), M_background_style );
+        }
+        drawLayerContainedTriangle( painter, ptr->comparedTriangulation(), M_compared_style );
         drawContainedTriangle( painter );
     }
 
@@ -112,9 +135,13 @@ FormationEditorPainter::draw( QPainter & painter )
 
     if ( opt.feditShowBackgroundData() )
     {
-        drawBackgroundTriangulation( painter );
-        drawBackgroundPlayers( painter );
+        drawLayerTriangulation( painter, ptr->backgroundTriangulation(), M_background_style );
+        drawLayerPlayers( painter, ptr->backgroundFormation(), M_background_style );
     }
+
+    // shown while it is compared: Compare removes it
+    drawLayerTriangulation( painter, ptr->comparedTriangulation(), M_compared_style );
+    drawLayerPlayers( painter, ptr->comparedFormation(), M_compared_style );
 
     drawTriangulation( painter );
     drawPlayers( painter );
@@ -432,15 +459,11 @@ FormationEditorPainter::drawPlayers( QPainter & painter )
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
+FormationEditorPainter::drawLayerTriangulation( QPainter & painter,
+                                                const DelaunayTriangulation & triangulation,
+                                                const LayerStyle & style )
 {
-    std::shared_ptr< const FormationEditData > ptr = M_main_data.formationEditData();
-    if ( ! ptr )
-    {
-        return;
-    }
-
-    if ( ptr->backgroundTriangulation().triangles().empty() )
+    if ( triangulation.triangles().empty() )
     {
         // too few kernel points
         // no valid triangulation
@@ -454,15 +477,15 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
 
     if ( Options::instance().feditShowTriangulation() )
     {
-        painter.setPen( M_background_triangle_pen );
+        painter.setPen( style.triangle_pen_ );
         painter.setBrush( Qt::NoBrush );
 
         // EdgeCont = std::unordered_map< int, DelaunayTriangulationCore::EdgePtr > 
-        for ( const DelaunayTriangulationCore::EdgeCont::value_type & e : ptr->backgroundTriangulation().edges() )
+        for ( const DelaunayTriangulationCore::EdgeCont::value_type & e : triangulation.edges() )
         {
             if ( ! e.second )
             {
-                std::cerr << "(FormationEditorPainter::drawBackgroundTriangulation) invalid edge: " << e.first
+                std::cerr << "(FormationEditorPainter::drawLayerTriangulation) invalid edge: " << e.first
                           << " no edge pointer" << std::endl;
                 continue;
             }
@@ -470,7 +493,7 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
             const DelaunayTriangulationCore::Vertex * v1 = e.second->vertex( 1 );
             if ( ! v0 || ! v1 )
             {
-                std::cerr << "(FormationEditorPainter::drawBackgroundTriangulation) invalid edge: " << e.first
+                std::cerr << "(FormationEditorPainter::drawLayerTriangulation) invalid edge: " << e.first
                           << " null vertex: v0=" << ( v0 ? 1 : 0 ) << " v1=" << ( v1 ? 1 : 0 )
                           << std::endl;
                 continue;
@@ -487,10 +510,10 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
         const double r = M_transform.inverted().map( QLineF( 0.0, 0.0, 1.0, 0.0 ) ).length();
         const double d = r * 2.0;
 
-        painter.setPen( M_triangle_pen );
+        painter.setPen( style.triangle_pen_ );
         painter.setBrush( Qt::NoBrush );
 
-        for ( const DelaunayTriangulationCore::Vertex & v : ptr->backgroundTriangulation().vertices() )
+        for ( const DelaunayTriangulationCore::Vertex & v : triangulation.vertices() )
         {
             painter.drawRect( QRectF( v.pos().x - r, v.pos().y - r, d, d ) );
         }
@@ -500,7 +523,8 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
     // draw index of vertices
 
     //
-    if ( Options::instance().feditShowIndex() )
+    if ( style.draws_index_
+         && Options::instance().feditShowIndex() )
     {
         //painter.setPen( Qt::darkRed );
         painter.setPen( Qt::darkMagenta );
@@ -510,7 +534,7 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
         painter.setWorldMatrixEnabled( false );
 
         int count = 0;
-        for ( const DelaunayTriangulationCore::Vertex & v : ptr->backgroundTriangulation().vertices() )
+        for ( const DelaunayTriangulationCore::Vertex & v : triangulation.vertices() )
         {
             painter.drawText( transform.map( QPointF( v.pos().x + 0.7, v.pos().y - 0.7 ) ),
                               QString::number( count ) );
@@ -528,7 +552,9 @@ FormationEditorPainter::drawBackgroundTriangulation( QPainter & painter )
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditorPainter::drawBackgroundContainedTriangle( QPainter & painter )
+FormationEditorPainter::drawLayerContainedTriangle( QPainter & painter,
+                                                    const DelaunayTriangulation & triangulation,
+                                                    const LayerStyle & style )
 {
     std::shared_ptr< const FormationEditData > ptr = M_main_data.formationEditData();
     if ( ! ptr )
@@ -536,12 +562,12 @@ FormationEditorPainter::drawBackgroundContainedTriangle( QPainter & painter )
         return ;
     }
 
-    if ( ptr->backgroundTriangulation().triangles().empty() )
+    if ( triangulation.triangles().empty() )
     {
         return;
     }
 
-    const DelaunayTriangulationCore::Triangle * tri = ptr->backgroundTriangulation().findTriangleContains( ptr->currentState().ball_ );
+    const DelaunayTriangulationCore::Triangle * tri = triangulation.findTriangleContains( ptr->currentState().ball_ );
 
     if ( ! tri )
     {
@@ -562,13 +588,15 @@ FormationEditorPainter::drawBackgroundContainedTriangle( QPainter & painter )
     };
 
     painter.setPen( Qt::NoPen );
-    painter.setBrush( M_background_contained_area_brush );
+    painter.setBrush( style.contained_area_brush_ );
     painter.drawConvexPolygon( vertices, 3 );
 }
 
 /*-------------------------------------------------------------------*/
 void
-FormationEditorPainter::drawBackgroundPlayers( QPainter & painter )
+FormationEditorPainter::drawLayerPlayers( QPainter & painter,
+                                          const Formation::ConstPtr & formation,
+                                          const LayerStyle & style )
 {
     std::shared_ptr< const FormationEditData > ptr = M_main_data.formationEditData();
     if ( ! ptr )
@@ -576,8 +604,7 @@ FormationEditorPainter::drawBackgroundPlayers( QPainter & painter )
         return;
     }
 
-    Formation::ConstPtr f = ptr->backgroundFormation();
-    if ( ! f )
+    if ( ! formation )
     {
         return;
     }
@@ -590,34 +617,39 @@ FormationEditorPainter::drawBackgroundPlayers( QPainter & painter )
 
     std::vector< Vector2D > players;
     players.reserve( 11 );
-    f->getPositions( ptr->currentState().ball_, players );
+    formation->getPositions( ptr->currentState().ball_, players );
 
     int unum = 1;
     for ( std::vector< Vector2D >::const_iterator p = players.begin();
           p != players.end();
           ++p, ++unum )
     {
-        const bool paired = ( f->pairedNumber( unum ) > 0
-                              && f->roleType( unum ).side() == RoleType::Right );
+        const bool paired = ( formation->pairedNumber( unum ) > 0
+                              && formation->roleType( unum ).side() == RoleType::Right );
+        const QBrush & brush = ( paired ? style.paired_brush_ : style.player_brush_ );
 
-        if ( paired )
+        if ( style.draws_hollow_players_ )
         {
-            painter.setPen( M_background_player_pen );
-            painter.setBrush( M_background_paired_brush );
-            painter.drawEllipse( QRectF( p->x - r, p->y - r, d, d ) );
+            // a thick edge of 2 pixels at any scale, so that a player of the
+            // background under it can be seen (D21)
+            QPen pen( brush.color() );
+            pen.setWidthF( 2.0 );
+            pen.setCosmetic( true );
+            painter.setPen( pen );
+            painter.setBrush( Qt::NoBrush );
         }
         else
         {
-            painter.setPen( M_background_player_pen );
-            painter.setBrush( M_background_player_brush );
-            painter.drawEllipse( QRectF( p->x - r, p->y - r, d, d ) );
+            painter.setPen( style.player_pen_ );
+            painter.setBrush( brush );
         }
+        painter.drawEllipse( QRectF( p->x - r, p->y - r, d, d ) );
     }
 
     const QTransform & transform = painter.worldTransform();
     painter.setWorldMatrixEnabled( false );
     painter.setFont( M_fedit_font );
-    painter.setPen( Qt::gray );
+    painter.setPen( style.number_pen_ );
 
     unum = 1;
     for ( std::vector< Vector2D >::const_iterator p = players.begin();

@@ -32,9 +32,11 @@
 #ifndef FORMATION_EDIT_DATA_H
 #define FORMATION_EDIT_DATA_H
 
+#include "formation_contents.h"
 #include "formation_edit_history.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -59,7 +61,6 @@ public:
 private:
 
     std::string M_filepath;
-    std::string M_saved_datetime; //!< YYYYmmdd-HHMMSS
 
     rcsc::FormationData::Data M_current_state; //!< current state on the edit canvas.
 
@@ -70,9 +71,18 @@ private:
     rcsc::Formation::Ptr M_background_formation;
     rcsc::DelaunayTriangulation M_background_triangulation;
 
+    //! the formation of a revision compared, drawn between the background
+    //! and this formation (docs/plan/2026-11-30-00_formation-revision-history.md S16, D20)
+    rcsc::Formation::Ptr M_compared_formation;
+    rcsc::DelaunayTriangulation M_compared_triangulation;
+
     int M_current_index;
     SelectType M_select_type;
     int M_select_index;
+
+    //! the revision restored, until the next save
+    //! (docs/plan/2026-11-30-00_formation-revision-history.md S15, S35)
+    std::string M_restored_from;
 
     //
     // undo and redo (docs/plan/2026-11-28-01_formation-editor-undo.md 4.1)
@@ -108,6 +118,21 @@ public:
     */
     bool isModified() const;
 
+    /*!
+      \brief get the current contents: the method, the roles and the
+      training data (docs/plan/2026-11-30-00_formation-revision-history.md
+      4.1)
+      \return the contents, or nullopt if there is no formation
+    */
+    std::optional< FormationContents > contents() const;
+
+    /*!
+      \brief get the contents last opened or saved
+      \return the contents, or nullopt if there is no formation, or a new
+      formation has not been saved
+    */
+    std::optional< FormationContents > savedContents() const;
+
     const rcsc::FormationData::Data & currentState() const
       {
           return M_current_state;
@@ -138,6 +163,16 @@ public:
           return M_background_triangulation;
       }
 
+    rcsc::Formation::ConstPtr comparedFormation() const
+      {
+          return M_compared_formation;
+      }
+
+    const rcsc::DelaunayTriangulation & comparedTriangulation() const
+      {
+          return M_compared_triangulation;
+      }
+
     int currentIndex() const
       {
           return M_current_index;
@@ -161,7 +196,28 @@ public:
     bool openData( const std::string & filepath );
     bool saveDataAs( const std::string & filepath );
 
+    /*!
+      \brief open a formation file as the background formation. If it could
+      not be read, the background formation is not changed
+      (docs/plan/2026-11-30-00_formation-revision-history.md S16).
+      \return true if opened
+    */
     bool openBackgroundConf( const std::string & filepath );
+
+    //! remove the background formation (S16)
+    void clearBackgroundConf();
+
+    /*!
+      \brief open a formation file to compare, e.g. that of a revision
+      (docs/plan/2026-11-30-00_formation-revision-history.md S16, D20). It is
+      another layer than the background formation. If it could not be read,
+      the formation compared is not changed.
+      \return true if opened
+    */
+    bool openComparedConf( const std::string & filepath );
+
+    //! remove the formation compared (S16, D20)
+    void clearComparedConf();
 
 private:
     void updateTriangulation();
@@ -263,6 +319,22 @@ public:
                                         const std::array< int, 11 > & position_pairs,
                                         const rcsc::Vector2D & ball,
                                         const std::vector< rcsc::Vector2D > & players );
+
+    /*!
+      \brief restore the contents of a revision (the training data and the
+      roles), as one step "Restore Revision"
+      (docs/plan/2026-11-30-00_formation-revision-history.md S15). The ball on
+      the field stays, the players are moved by the model, and no data is
+      selected. The file is not changed until it is saved; the next save
+      writes the revision as "restored_from" (S35).
+      \param contents the contents of the revision
+      \param revision_id the ID of the revision
+      \return an error message (nothing is changed), or an empty string. Also
+      empty if the contents are the same as the current ones: then nothing
+      is recorded.
+    */
+    std::string restoreContents( const FormationContents & contents,
+                                 const std::string & revision_id );
 
     /*!
       \brief move the ball on the field, with the snap, Data Auto Select and

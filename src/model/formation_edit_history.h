@@ -60,20 +60,47 @@ struct FormationEditState {
     rcsc::FormationData::Data field_data_; //!< the ball and the players on the field
     int current_index_; //!< the index of the current data. -1 if no data is selected
 
+    /*!
+      the ID of the revision restored by "Restore Revision", written as
+      "restored_from" in the revision of the next save. Empty if none. It is
+      in the snapshot, so that Undo of the restore forgets it
+      (docs/plan/2026-11-30-00_formation-revision-history.md S15, S35)
+    */
+    std::string restored_from_;
+
     FormationEditState();
+
+    /*!
+      \brief check if the positions are the same at the precision saved in a
+      file (FormationData::PRECISION). The values are not compared by ==,
+      because a position snapped to the grid (k * grid size) can differ in
+      the last bits from the same position read from a file (rounded by
+      FormationData::round_xy()). (S22. It is also used to compare the
+      revisions: docs/plan/2026-11-30-00_formation-revision-history.md S5,
+      S13)
+    */
+    static bool is_same_position( const rcsc::Vector2D & a,
+                                  const rcsc::Vector2D & b );
+
+    /*!
+      \brief check if the ball and the players are the same, as
+      is_same_position(). The serial numbers (index_) are not compared.
+    */
+    static bool is_same_data( const rcsc::FormationData::Data & a,
+                              const rcsc::FormationData::Data & b );
 
     /*!
       \brief check if the contents saved in a file (the training data and the
       roles) are the same. The serial numbers of the data (index_) are not
       compared. The positions are compared at the precision saved in a file
-      (FormationData::PRECISION). (S9, S22)
+      (FormationData::PRECISION). (S9, S22) restored_from_ is not compared.
     */
     bool hasSameContents( const FormationEditState & other ) const;
 
     /*!
       \brief check if all the values are the same: the contents, the data on
-      the field and the current index. The positions are compared as in
-      hasSameContents().
+      the field, the current index, and the revision restored. The positions
+      are compared as in hasSameContents().
     */
     bool isSameAs( const FormationEditState & other ) const;
 };

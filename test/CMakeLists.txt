@@ -167,6 +167,26 @@ set_tests_properties(formation_edit_history formation_editor_window
   TIMEOUT 60
   )
 
+# the revision history of the formation editor
+# (docs/plan/2026-11-30-00_formation-revision-history.md 4.1, 4.2, §6): the
+# contents and their summary of the changes, the store of the revisions,
+# the revisions recorded at the opens and the saves, and the saves of the
+# window with the memo dialog
+soccerwindow2_add_qt_test(formation_contents)
+soccerwindow2_add_qt_test(formation_revision_store)
+soccerwindow2_add_qt_test(formation_revision_tracker)
+soccerwindow2_add_qt_test(formation_revision_window)
+foreach(name formation_contents formation_revision_store formation_revision_tracker formation_revision_window)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(formation_contents formation_revision_store formation_revision_tracker formation_revision_window
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a

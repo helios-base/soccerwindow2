@@ -40,6 +40,10 @@ soccerwindow2_SOURCES = \
 	formation_data_view.cpp \
 	formation_editor_painter.cpp \
 	formation_editor_window.cpp \
+	formation_memo_dialog.cpp \
+	formation_revision_store.cpp \
+	formation_revision_tracker.cpp \
+	formation_revision_view.cpp \
 	frame_image.cpp \
 	frame_scope.cpp \
 	frame_sink.cpp \
@@ -97,6 +101,8 @@ nodist_soccerwindow2_SOURCES = \
 	moc_font_setting_dialog.cpp \
 	moc_formation_data_view.cpp \
 	moc_formation_editor_window.cpp \
+	moc_formation_memo_dialog.cpp \
+	moc_formation_revision_view.cpp \
 	moc_frame_sink.cpp \
 	moc_image_sequence_sink.cpp \
 	moc_label_editor_window.cpp \
@@ -152,6 +158,10 @@ noinst_HEADERS = \
 	formation_data_view.h \
 	formation_editor_painter.h \
 	formation_editor_window.h \
+	formation_memo_dialog.h \
+	formation_revision_store.h \
+	formation_revision_tracker.h \
+	formation_revision_view.h \
 	frame_image.h \
 	frame_scope.h \
 	frame_sink.h \

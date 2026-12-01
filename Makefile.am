@@ -69,6 +69,7 @@ EXTRA_DIST = \
 	test/data/head_json.rcg \
 	test/data/head_v5.rcg \
 	test/data/head_v6.rcg \
+	test/modal_closer.h \
 	test/smoke_export.sh \
 	test/smoke_help.sh \
 	test/test_connect_dialog.cpp \
@@ -80,8 +81,12 @@ EXTRA_DIST = \
 	test/test_export_timing.cpp \
 	test/test_ffmpeg_sink.cpp \
 	test/test_field_canvas_render.cpp \
+	test/test_formation_contents.cpp \
 	test/test_formation_edit_history.cpp \
 	test/test_formation_editor_window.cpp \
+	test/test_formation_revision_store.cpp \
+	test/test_formation_revision_tracker.cpp \
+	test/test_formation_revision_window.cpp \
 	test/test_gui_smoke.cpp \
 	test/test_image_sequence_sink.cpp \
 	test/test_log_player_slider.cpp \
@@ -98,8 +103,11 @@ EXTRA_DIST = \
 	docs/formation-editor.en.md \
 	docs/icons.md \
 	docs/icons.en.md \
+	docs/images/formation-editor-compare.png \
 	docs/images/formation-editor-field-detail.png \
 	docs/images/formation-editor-field.png \
+	docs/images/formation-editor-history.png \
+	docs/images/formation-editor-memo.png \
 	docs/images/formation-editor-toolbar.png \
 	docs/images/formation-editor-window.png \
 	icons/app/make_soccerwindow2_svg.py \

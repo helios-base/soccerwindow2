@@ -229,7 +229,6 @@ private slots:
           opt.setFeditPlayerAutoMove( false );
           opt.setFeditDataAutoSelect( false );
           opt.setFeditBallSyncMove( false );
-          opt.setFeditAutoBackup( false );
       }
 
     void history();
@@ -259,6 +258,13 @@ private slots:
     void placeBall();
     void reverseY();
     void unreleasedDrag();
+
+    // the revision history (docs/plan/2026-11-30-00_formation-revision-history.md)
+    void restoreRevision();
+    void restoreWithoutChange();
+    void failedRestore();
+    void backgroundFormation();
+    void comparedFormation();
 };
 
 /*-------------------------------------------------------------------*/
@@ -1175,6 +1181,165 @@ TestFormationEditHistory::unreleasedDrag()
 
     QVERIFY( edit->releaseObject() );
     QCOMPARE( edit->history().undoCount(), std::size_t( 1 ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! restoring a revision is one step "Restore Revision" (S15 of the revision history)
+void
+TestFormationEditHistory::restoreRevision()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    const std::optional< FormationContents > revision = FormationContents::create_from_file( CONF );
+    QVERIFY( revision );
+    const std::string id = "20261130T000000Z-00000001";
+
+    // edits after the revision: a data and a role name
+    edit->moveBallTo( 10.0, 10.0 );
+    QCOMPARE( edit->addData(), std::string() );
+    std::array< std::string, 11 > names = roleNames( *edit );
+    names[6] = "SideHalf";
+    const rcsc::FormationData::Data field = edit->currentState();
+    QCOMPARE( edit->applyRolesAndPositions( names, roleTypes( *edit ), edit->formation()->positionPairs(),
+                                            field.ball_, field.players_ ),
+              std::string() );
+    edit->moveBallTo( 5.0, -5.0 );
+    QVERIFY( edit->isModified() );
+    const std::size_t steps = edit->history().undoCount();
+    const QString before = describe( *edit );
+
+    QCOMPARE( edit->restoreContents( *revision, id ), std::string() );
+    QCOMPARE( edit->undoName(), std::string( "Restore Revision" ) );
+    QCOMPARE( edit->history().undoCount(), steps + 1 );
+    QVERIFY( edit->contents()->hasSameContents( *revision ) );
+    QCOMPARE( dataCount( *edit ), 5 );
+    QCOMPARE( edit->formation()->roleName( 7 ), std::string( "OffensiveHalf" ) );
+    QVERIFY( ! edit->isModified() ); // the same as the file opened
+    QCOMPARE( edit->contents()->state_.restored_from_, id );
+
+    // the ball stays, no data is selected, and the players are moved by the model restored
+    QCOMPARE( pointText( edit->currentState().ball_ ), QStringLiteral( "(5.00,-5.00)" ) );
+    QCOMPARE( edit->currentIndex(), -1 );
+    std::vector< rcsc::Vector2D > positions;
+    edit->formation()->getPositions( rcsc::Vector2D( 5.0, -5.0 ), positions );
+    QCOMPARE( pointText( edit->currentState().players_[6] ), pointText( positions[6] ) );
+    const QString after = describe( *edit );
+
+    // undo forgets the revision restored
+    QVERIFY( edit->undo() );
+    QCOMPARE( describe( *edit ), before );
+    QVERIFY( edit->contents()->state_.restored_from_.empty() );
+
+    QVERIFY( edit->redo() );
+    QCOMPARE( describe( *edit ), after );
+    QCOMPARE( edit->contents()->state_.restored_from_, id );
+
+    // the save records the restore, and forgets it
+    QTemporaryDir dir;
+    QVERIFY( dir.isValid() );
+    QVERIFY( edit->saveConfAs( dir.filePath( "saved.conf" ).toStdString() ) );
+    QVERIFY( edit->contents()->state_.restored_from_.empty() );
+}
+
+/*-------------------------------------------------------------------*/
+//! restoring the same contents makes no step (S15)
+void
+TestFormationEditHistory::restoreWithoutChange()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    const std::optional< FormationContents > revision = FormationContents::create_from_file( CONF );
+    QVERIFY( revision );
+
+    QCOMPARE( edit->restoreContents( *revision, "20261130T000000Z-00000001" ), std::string() );
+    QVERIFY( ! edit->canUndo() );
+    QVERIFY( edit->contents()->state_.restored_from_.empty() );
+}
+
+/*-------------------------------------------------------------------*/
+//! a revision of another method, or with illegal pairs, is not restored (S15)
+void
+TestFormationEditHistory::failedRestore()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    edit->moveBallTo( 10.0, 10.0 );
+    QCOMPARE( edit->addData(), std::string() );
+    const std::size_t steps = edit->history().undoCount();
+    const QString before = describe( *edit );
+
+    std::optional< FormationContents > other_method = FormationContents::create_from_file( CONF );
+    QVERIFY( other_method );
+    other_method->method_ = "Static";
+    QVERIFY( ! edit->restoreContents( *other_method, "20261130T000000Z-00000001" ).empty() );
+    QCOMPARE( describe( *edit ), before );
+    QCOMPARE( edit->history().undoCount(), steps );
+
+    // 2 <-> 4, but 4 <-> 5
+    std::optional< FormationContents > illegal_pairs = FormationContents::create_from_file( CONF );
+    QVERIFY( illegal_pairs );
+    illegal_pairs->state_.position_pairs_[1] = 4;
+    QVERIFY( ! edit->restoreContents( *illegal_pairs, "20261130T000000Z-00000001" ).empty() );
+    QCOMPARE( describe( *edit ), before );
+    QCOMPARE( edit->history().undoCount(), steps );
+    QVERIFY( edit->contents()->state_.restored_from_.empty() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the background formation is removed, and kept if a file could not be read (S16)
+void
+TestFormationEditHistory::backgroundFormation()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    QVERIFY( ! edit->backgroundFormation() );
+
+    QVERIFY( edit->openBackgroundConf( CONF ) );
+    const rcsc::Formation::ConstPtr background = edit->backgroundFormation();
+    QVERIFY( background );
+    QVERIFY( ! edit->backgroundTriangulation().triangles().empty() );
+
+    QVERIFY( ! edit->openBackgroundConf( CONF + ".no-such-file" ) );
+    QCOMPARE( edit->backgroundFormation(), background );
+    QVERIFY( ! edit->backgroundTriangulation().triangles().empty() );
+
+    edit->clearBackgroundConf();
+    QVERIFY( ! edit->backgroundFormation() );
+    QVERIFY( edit->backgroundTriangulation().triangles().empty() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the formation compared is another layer than the background (S16, D20 of the revision history)
+void
+TestFormationEditHistory::comparedFormation()
+{
+    std::shared_ptr< FormationEditData > edit = open();
+    QVERIFY( edit );
+    QVERIFY( ! edit->comparedFormation() );
+
+    QVERIFY( edit->openBackgroundConf( CONF ) );
+    const rcsc::Formation::ConstPtr background = edit->backgroundFormation();
+
+    QVERIFY( edit->openComparedConf( CONF ) );
+    const rcsc::Formation::ConstPtr compared = edit->comparedFormation();
+    QVERIFY( compared );
+    QVERIFY( compared != background );
+    QVERIFY( ! edit->comparedTriangulation().triangles().empty() );
+    QCOMPARE( edit->backgroundFormation(), background );
+
+    // kept if a file could not be read
+    QVERIFY( ! edit->openComparedConf( CONF + ".no-such-file" ) );
+    QCOMPARE( edit->comparedFormation(), compared );
+
+    // removed without the background, and the background without it
+    edit->clearComparedConf();
+    QVERIFY( ! edit->comparedFormation() );
+    QVERIFY( edit->comparedTriangulation().triangles().empty() );
+    QCOMPARE( edit->backgroundFormation(), background );
+
+    QVERIFY( edit->openComparedConf( CONF ) );
+    edit->clearBackgroundConf();
+    QVERIFY( edit->comparedFormation() );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationEditHistory )
