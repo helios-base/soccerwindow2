@@ -565,7 +565,7 @@ TestFormationRevisionStore::problems()
     QVERIFY( QFile::remove( store.confPath( no_conf.id_ ) ) );
 
     // a note without its revision
-    const QString orphan_note = no_meta + QStringLiteral( ".note_-20261130T060000Z-00000006.json" );
+    const QString orphan_note = no_meta + QStringLiteral( ".note-20261130T060000Z-00000006.json" );
     QVERIFY( writeFile( QDir( root ).filePath( orphan_note ), "{}" ) );
 
     // unknown files are ignored
@@ -710,7 +710,7 @@ TestFormationRevisionStore::noTemporaryFiles()
     QCOMPARE( filesIn( root ),
               QStringList() << rev.id_ + QStringLiteral( ".conf" )
               << rev.id_ + QStringLiteral( ".json" )
-              << rev.id_ + QStringLiteral( ".note_-" ) + note.id_ + QStringLiteral( ".json" ) );
+              << rev.id_ + QStringLiteral( ".note-" ) + note.id_ + QStringLiteral( ".json" ) );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionStore )

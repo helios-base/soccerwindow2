@@ -537,7 +537,7 @@ FormationRevisionStore::notePath( const QString & revision_id,
                                   const QString & note_id ) const
 {
     return M_root + QLatin1Char( '/' ) + revision_id
-        + QStringLiteral( ".note_-" ) + note_id + QStringLiteral( ".json" );
+        + QStringLiteral( ".note-" ) + note_id + QStringLiteral( ".json" );
 }
 
 /*-------------------------------------------------------------------*/
@@ -555,7 +555,7 @@ FormationRevisionStore::list( std::vector< Problem > * problems ) const
     static const QRegularExpression revision_re( QStringLiteral( "^(" ) + ID_PATTERN
                                                  + QStringLiteral( ")\\.(json|conf)$" ) );
     static const QRegularExpression note_re( QStringLiteral( "^(" ) + ID_PATTERN
-                                             + QStringLiteral( ")\\.note_-" ) + ID_PATTERN
+                                             + QStringLiteral( ")\\.note-" ) + ID_PATTERN
                                              + QStringLiteral( "\\.json$" ) );
 
     std::set< QString > metas;
@@ -820,7 +820,7 @@ FormationRevisionStore::remove( const QString & id,
     }
 
     QDir dir( M_root );
-    const QStringList note_files = dir.entryList( QStringList() << id + QStringLiteral( ".note_-*.json" ),
+    const QStringList note_files = dir.entryList( QStringList() << id + QStringLiteral( ".note-*.json" ),
                                                   QDir::Files | QDir::Hidden );
     for ( const QString & name : note_files )
     {
@@ -876,11 +876,11 @@ FormationRevisionStore::notes( const QString & revision_id,
     }
 
     static const QRegularExpression note_re( QStringLiteral( "^(" ) + ID_PATTERN
-                                             + QStringLiteral( ")\\.note_-(" ) + ID_PATTERN
+                                             + QStringLiteral( ")\\.note-(" ) + ID_PATTERN
                                              + QStringLiteral( ")\\.json$" ) );
 
     const QDir dir( M_root );
-    const QStringList names = dir.entryList( QStringList() << revision_id + QStringLiteral( ".note_-*.json" ),
+    const QStringList names = dir.entryList( QStringList() << revision_id + QStringLiteral( ".note-*.json" ),
                                              QDir::Files | QDir::Hidden, QDir::Name );
     for ( const QString & name : names )
     {

@@ -96,7 +96,7 @@ struct FormationRevisionNote {
   \class FormationRevisionStore
   \brief the revisions of a formation file in a directory (S1-S6). A
   revision is a pair of files: ID.conf (the formation file as it was saved)
-  and ID.json (the metadata). A note is a file ID.note_-NOTEID.json. There is
+  and ID.json (the metadata). A note is a file ID.note-NOTEID.json. There is
   no index file: the revisions are listed by reading the directory, so that
   the files of two histories can be merged (e.g. by Git) without conflicts.
 */
