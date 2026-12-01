@@ -318,6 +318,8 @@ These are not saved, and are reset at every start, except Revision History.
 | Show Goalie Movable Area | Off | The areas that the player 1 reaches in each number of cycles |
 
 The background formation is drawn with blue lines of the triangulation and small circles of the players with gray edges.
+A revision compared by Compare of the revision history is drawn apart from the background, over it and under the formation edited,
+with orange lines of the triangulation and circles of the players with orange edges only.
 `--fedit-opacity` changes the opacity of the drawing of the editor.
 
 ## Files
@@ -329,6 +331,7 @@ The background formation is drawn with blue lines of the triangulation and small
 | Open formation | Ctrl+O | Opens a formation file. Old formats can also be read besides the current JSON format. The background formation is removed |
 | Open training data | Ctrl+Alt+O | Opens a training data file, and replaces all the training data (undo puts them back) |
 | Open background formation | Ctrl+Shift+O | Opens a background formation (open a formation first) |
+| Close background formation | | Removes the background formation (not the revision compared by Compare of the revision history) |
 | Save formation | Ctrl+S | Saves the formation. The same as Save formation as... if it has no file |
 | Save formation as... | | Saves the formation with a name (`.conf` is added) |
 | Save training data as... | | Saves the training data (`.dat` is added) |
@@ -341,8 +344,9 @@ The background formation is drawn with blue lines of the triangulation and small
   A save without a change of the contents (only `version` changes) shows no dialog and records no revision.
   The contents changed outside the editor are kept as a revision before they are overwritten.
   The old automatic backup (copies named `<file>_<date and time>`) is no longer made. Training data files are not recorded.
-  The list of the revisions, changing the memos, adding notes, grouping the changes again, and deleting and exporting revisions
-  are done in the dock of View > Revision History.
+  The list of the revisions, changing the memos, adding notes, grouping the changes again, comparing and restoring revisions,
+  deleting and exporting revisions, and importing the old automatic backups are done in the dock of View > Revision History.
+  The background formation and the revision compared are shown in the status bar and the title of the window.
   See [Files of the Revision History](#files-of-the-revision-history) to read the files.
 - **Asking to save**: if the training data or the roles differ from those opened or saved,
   New formation, Clear All, Open formation, Close, and quitting soccerwindow2 ask "Data is changed. Save?".
@@ -401,7 +405,7 @@ formations-dt/
 | Key | Contents |
 |---|---|
 | `id` | The revision ID. The same as the file name |
-| `kind` | The kind of the revision. `save`: a save of the editor. `external`: the contents changed outside the editor (by Git, by hand, etc.), recorded when a file with a history is opened, or before they are overwritten by a save |
+| `kind` | The kind of the revision. `save`: a save of the editor. `external`: the contents changed outside the editor (by Git, by hand, etc.), recorded when a file with a history is opened, or before they are overwritten by a save. `imported`: imported from an old automatic backup (`<file>_<date and time>`) |
 | `created_at` | The time recorded (in UTC, to the millisecond) |
 | `author` | Who recorded it (the login name) |
 | `file` | The name of the formation file |
@@ -414,6 +418,8 @@ formations-dt/
 | `memo_updated_at` | The time the memo was changed later (only if it was changed) |
 | `continues` | `true` if it belongs to the same "change" as the parent revision (Continue the change of the previous revision at the save). Merge with Previous and Split Here of Revision History rewrite only this key |
 | `origin` | For Save As, the file saved as this file (`file`, relative to this directory) and its revision (`revision`). Only for Save As |
+| `restored_from` | The ID of the revision restored by Restore of the revision history before the save. Only for the first save after the restore (not written if the restore was undone) |
+| `source` | The name of the backup file imported. Only for `imported` revisions. It is used not to import the same backup twice |
 | `schema_version` | The version of the schema of this JSON file itself (its keys and their meanings), `1` now. It is not the format of the formation file, nor `version` of the `.conf`. A future soccerwindow2 raises it when it changes the schema, so that a reader can tell which schema a file follows |
 
 - **`<revision ID>.note-<note ID>.json`**: a note added to a revision later (Add Note... of Revision History), e.g. the effect found by games.

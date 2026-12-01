@@ -250,6 +250,18 @@ This file summarizes new features and major changes as they are merged.
     Notes, e.g. the effect found by games, can be added to a revision (`<ID>.note-<note ID>.json`), edited, and removed.
     "Merge with Previous" and "Split Here" group the changes again, "Export..." saves the formation file of a revision,
     and "Delete" deletes a revision or all the revisions of a change. Whether the dock is shown is saved in `~/.soccerwindow2`.
+  - Comparing, restoring, and importing revisions (2026-12-01):
+    - "Compare" in the revision history dock draws a revision on the field apart from the background formation,
+      over it and under the formation edited, with orange lines and circles of orange edges.
+      The formation edited, the background formation (e.g. the formation of the other side opened by `--fedit-back`),
+      and the revision compared can be seen at once.
+      The status bar and the title of the formation editor show the background formation and the revision compared.
+    - "Restore" restores the training data and the roles of a revision as one step that can be undone.
+      The next save records the revision restored (`restored_from`).
+    - "Import Backups..." imports the old automatic backups (`<file>_YYYYmmdd-HHMMSS`) into the history as "imported" revisions
+      in the order of their times. The backup files are not removed.
+  - File > Close background formation removes the background formation (2026-12-01).
+    A background formation file that cannot be read no longer removes the current background formation.
   - New tests: `formation_contents`, `formation_revision_store`, `formation_revision_tracker`, and `formation_revision_window`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:

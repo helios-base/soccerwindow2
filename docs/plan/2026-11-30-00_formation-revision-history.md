@@ -385,6 +385,7 @@
 - テスト:
   - `formation_revision_window` に 4 つの試験を足した (計 21)。Compare (比べる版の層に出て背景には出ない、ステータスバーとタイトルと一覧の印、別の版で置き換わる、2 回目で消える、版を消すと消える、開くと忘れる)、ファイルから開いた背景 (3 層、両方を出したタイトル、Close background formation は背景だけを消す、Compare は比べる版だけを消す)、Restore (同じ内容、操作の途中、1 手、Undo と Redo、保存の版の `restored_from` とまとめの既定、詳細)、取り込み (開いたときに数を出す、No、Yes と結果、版の種類と親、基の版が太字になる)。
   - `formation_revision_tracker` の取り込みの試験に、`findBaseRevision()` の確かめを足した。
+- 文書: マニュアル (日本語と英語) の「版の履歴のファイル」で、`kind` に `imported` を、項目の表に `restored_from` と `source` を足した (D11)。「表示」に比べる版の描き方を、「ファイル」の表に Close background formation を足し、版の履歴の項に、ドックで行う操作 (見比べ、版に戻す、取り込みを足した) と、背景と比べる版がステータスバーとタイトルに出ることを書いた (操作の詳しい説明は Phase 5 で書く)。`RELEASE_NOTES.md` に、見比べ、版に戻す、取り込み、Close background formation を書いた。
 
 ### 4.5 Phase 5: 操作マニュアル
 
@@ -564,4 +565,5 @@
 - 3 層の表示を作った (4.4.2、S37)。画面は、使い捨ての撮るプログラムで撮って確かめた。HELIOS-Base の `normal-formation.conf`、`offense-formation.conf`、`defense-formation.conf` は中身が同じで層が重なるため、形の違う 3 つのフォーメーションで撮り、3 層の線と選手が見分けられることを確かめた。
 - ユーザから、背景の選手と比べる版の選手を、色以外でも区別したいとの指摘を受けた。形の案を示し、ユーザが縁だけの丸を選んだ (D21)。画面を撮り直し、拡大した画像で、塗った丸と縁だけの丸が重なっても見分けられることを確かめた。
 - 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った (`formation_edit_history` は 32、`formation_revision_tracker` は 19、`formation_revision_window` は 21 の試験)。
-- この後: マニュアルの「版の履歴のファイル」に `imported`、`source`、`restored_from` を書き足し (D11)、`RELEASE_NOTES.md` に書く。
+- マニュアルとリリースノートを書いた (4.4.2)。日本語版と英語版で、表の行の数が揃うことを確かめた。
+- この後: ユーザが、実際のフォーメーションと手元の `<file>_<日時>` の写しで確かめる (§5 の完了条件)。プッシュして CI を見る。
