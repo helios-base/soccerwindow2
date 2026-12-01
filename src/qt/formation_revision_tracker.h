@@ -191,6 +191,15 @@ public:
     void reset();
 
     /*!
+      \brief forget the revisions removed from the history (S17): if the base
+      revision is removed, there is no base revision, and the next save does
+      not continue the change of the last save by default if that revision
+      is removed
+      \param ids the IDs of the revisions removed
+    */
+    void forgetRevisions( const QStringList & ids );
+
+    /*!
       \brief set the file opened. If the file has a history, the revision of
       the same contents becomes the base revision; if no revision has the
       same contents, they are recorded as an external revision. Nothing is

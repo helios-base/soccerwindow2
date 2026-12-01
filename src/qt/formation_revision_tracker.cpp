@@ -206,6 +206,24 @@ FormationRevisionTracker::reset()
 }
 
 /*-------------------------------------------------------------------*/
+void
+FormationRevisionTracker::forgetRevisions( const QStringList & ids )
+{
+    if ( ids.contains( M_base_id ) )
+    {
+        // the next save finds the revision of the contents on the disk
+        // again, or records them as an external revision (S8)
+        M_base_id.clear();
+        M_base_hash.clear();
+    }
+
+    if ( ids.contains( M_last_saved_id ) )
+    {
+        M_last_saved_id.clear();
+    }
+}
+
+/*-------------------------------------------------------------------*/
 FormationRevisionTracker::OpenResult
 FormationRevisionTracker::open( const QString & conf_path,
                                 const FormationContents & contents )

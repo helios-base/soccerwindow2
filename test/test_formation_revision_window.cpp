@@ -220,6 +220,49 @@ private:
           if ( messages ) *messages = closer.messages();
       }
 
+    //
+    // the revision history dock (Phase 3)
+    //
+
+    QTreeWidget * revisionTree() { return find< QTreeWidget >( "formation_revision_tree" ); }
+    QPushButton * button( const char * name ) { return find< QPushButton >( name ); }
+    QString detailsText() { return find< QLabel >( "formation_revision_details" )->text(); }
+    QPlainTextEdit * revisionMemo() { return find< QPlainTextEdit >( "formation_revision_memo" ); }
+    QTreeWidget * notesTree() { return find< QTreeWidget >( "formation_revision_notes" ); }
+
+    /*!
+      three saves: an external revision of the contents opened, and a change
+      of three saves ("first", "second", and the one without a memo)
+    */
+    void makeHistory()
+      {
+          const char * memos[] = { "first", "second", "" };
+          const double ys[] = { 10.0, -10.0, 20.0 };
+          for ( int i = 0; i < 3; ++i )
+          {
+              QVERIFY( addData( 10.0, ys[i] ) );
+              MemoAnswer answer;
+              answer.memo_ = QString::fromLatin1( memos[i] );
+              save( &answer );
+              QCOMPARE( answer.shown_, 1 );
+          }
+          QCOMPARE( revisionsOf( M_path ).size(), std::size_t( 4 ) );
+      }
+
+    //! answer an input dialog with the text
+    static void answerInput( QWidget * w,
+                             const QString & text )
+      {
+          QInputDialog * dialog = qobject_cast< QInputDialog * >( w );
+          if ( ! dialog )
+          {
+              w->close();
+              return;
+          }
+          dialog->setTextValue( text );
+          dialog->accept();
+      }
+
 private slots:
 
     void initTestCase()
@@ -274,6 +317,16 @@ private slots:
     void changedOutside();
     void historyNotWritable();
     void saveAs();
+
+    // Phase 3
+    void historyDock();
+    void listOfChanges();
+    void selectChange();
+    void mergeAndSplit();
+    void editMemo();
+    void notes();
+    void deleteRevisions();
+    void exportRevision();
 };
 
 /*-------------------------------------------------------------------*/
@@ -560,6 +613,328 @@ TestFormationRevisionWindow::saveAs()
     QVERIFY( next.continue_checked_ );
     QCOMPARE( revisionsOf( other_conf ).size(), std::size_t( 2 ) );
     QCOMPARE( revisionsOf( M_path ).size(), std::size_t( 2 ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::historyDock()
+{
+    QDockWidget * dock = find< QDockWidget >( "formation_revision_dock" );
+    QAction * action = find< QAction >( "formation_editor_show_revision_history" );
+    QVERIFY( dock );
+    QVERIFY( action );
+
+    // hidden at first, and View > Revision History shows it (S14)
+    QVERIFY( dock->isHidden() );
+    QVERIFY( ! action->isChecked() );
+    bool in_menu = false;
+    for ( QAction * menu : M_window->menuBar()->actions() )
+    {
+        in_menu = in_menu || ( menu->menu() && menu->menu()->actions().contains( action ) );
+    }
+    QVERIFY( in_menu );
+
+    action->trigger();
+    QVERIFY( dock->isVisible() );
+
+    // the state is kept by the settings: saved when the window is deleted
+    M_window.reset();
+    M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );
+    M_window->show();
+    QVERIFY( QTest::qWaitForWindowExposed( M_window.get() ) );
+    dock = find< QDockWidget >( "formation_revision_dock" );
+    QVERIFY( dock->isVisible() );
+
+    // hidden again for the other tests
+    find< QAction >( "formation_editor_show_revision_history" )->trigger();
+    QVERIFY( dock->isHidden() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::listOfChanges()
+{
+    // no revisions yet
+    QTreeWidget * tree = revisionTree();
+    QVERIFY( tree );
+    QCOMPARE( tree->topLevelItemCount(), 0 );
+    QVERIFY( find< QLabel >( "formation_revision_file" )->text().contains( QStringLiteral( "no revisions yet" ) ) );
+
+    // updated at each save
+    makeHistory();
+    QVERIFY( find< QLabel >( "formation_revision_file" )->text().contains( QStringLiteral( "4 revisions in 2 changes" ) ) );
+
+    // the newest change first, its revisions newest first (S14, S28, D16)
+    QCOMPARE( tree->topLevelItemCount(), 2 );
+    QTreeWidgetItem * change = tree->topLevelItem( 0 );
+    QCOMPARE( change->childCount(), 3 );
+    QCOMPARE( change->text( 1 ), QStringLiteral( "first" ) );
+    QCOMPARE( change->text( 2 ), QStringLiteral( "3 revisions" ) );
+    QCOMPARE( change->child( 0 )->text( 1 ), QString() );
+    QCOMPARE( change->child( 1 )->text( 1 ), QStringLiteral( "second" ) );
+    QCOMPARE( change->child( 2 )->text( 1 ), QStringLiteral( "first" ) );
+    QCOMPARE( change->child( 2 )->text( 2 ), QStringLiteral( "Data 5 -> 6: +1" ) );
+
+    QTreeWidgetItem * external = tree->topLevelItem( 1 );
+    QCOMPARE( external->childCount(), 0 );
+    QCOMPARE( external->text( 1 ), QStringLiteral( "(external)" ) );
+    QCOMPARE( external->text( 2 ), QStringLiteral( "First revision: 5 data" ) );
+
+    // the base revision and its change in bold
+    QVERIFY( change->font( 0 ).bold() );
+    QVERIFY( change->child( 0 )->font( 0 ).bold() );
+    QVERIFY( ! change->child( 1 )->font( 0 ).bold() );
+    QVERIFY( ! external->font( 0 ).bold() );
+
+    // a file that could not be read is counted, after Refresh (S6)
+    QLabel * problems = find< QLabel >( "formation_revision_problems" );
+    QVERIFY( problems->isHidden() );
+    QVERIFY( writeFile( FormationRevisionStore::make_default_root( M_path )
+                        + QStringLiteral( "/20261130T000000Z-00000000.json" ),
+                        "{ broken" ) );
+    button( "formation_revision_refresh" )->click();
+    QVERIFY( ! problems->isHidden() );
+    QCOMPARE( problems->text(), QStringLiteral( "1 file in the history could not be read." ) );
+    QCOMPARE( tree->topLevelItemCount(), 2 );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::selectChange()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+
+    // the change: the summary of the whole change and its memos (S26, S28)
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Change of 3 revisions" ) ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Changes of the whole change: Data 5 -> 8: +3" ) ) );
+    QVERIFY( revisionMemo()->isReadOnly() );
+    QCOMPARE( revisionMemo()->toPlainText(), QStringLiteral( "first\n\nsecond" ) );
+    QVERIFY( ! button( "formation_revision_save_memo" )->isEnabled() );
+    QVERIFY( button( "formation_revision_merge" )->isEnabled() ); // the external revision before it
+    QVERIFY( ! button( "formation_revision_split" )->isEnabled() );
+    QVERIFY( button( "formation_revision_export" )->isEnabled() );
+    QVERIFY( button( "formation_revision_delete" )->isEnabled() );
+
+    // a revision of the change
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 1 ) );
+    const std::vector< FormationRevision > revisions = revisionsOf( M_path );
+    QVERIFY( detailsText().contains( QStringLiteral( "Kind: save" ) ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "ID: " ) + revisions[2].id_ ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Parent: " ) + revisions[1].id_ ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Changes: Data 6 -> 7: +1" ) ) );
+    QVERIFY( ! revisionMemo()->isReadOnly() );
+    QCOMPARE( revisionMemo()->toPlainText(), QStringLiteral( "second" ) );
+    QVERIFY( ! button( "formation_revision_merge" )->isEnabled() );
+    QVERIFY( button( "formation_revision_split" )->isEnabled() );
+
+    // the first revision of the change cannot be split
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 2 ) );
+    QVERIFY( ! button( "formation_revision_split" )->isEnabled() );
+
+    // the first revision has no parent to merge with
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    QVERIFY( ! button( "formation_revision_merge" )->isEnabled() );
+    QVERIFY( detailsText().contains( QStringLiteral( "Parent: none" ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::mergeAndSplit()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    const QString second = revisionsOf( M_path )[2].id_;
+
+    // Split Here at "second": a new change starts at it (S29)
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 1 ) );
+    button( "formation_revision_split" )->click();
+    QCOMPARE( tree->topLevelItemCount(), 3 );
+    QVERIFY( ! revisionsOf( M_path )[2].continues_ );
+    QCOMPARE( tree->topLevelItem( 0 )->childCount(), 2 );
+    QCOMPARE( tree->currentItem(), tree->topLevelItem( 0 ) ); // the new change
+
+    // Merge with Previous: back to one change
+    QVERIFY( button( "formation_revision_merge" )->isEnabled() );
+    button( "formation_revision_merge" )->click();
+    QCOMPARE( tree->topLevelItemCount(), 2 );
+    QCOMPARE( tree->topLevelItem( 0 )->childCount(), 3 );
+    QCOMPARE( revisionsOf( M_path )[2].id_, second );
+    QVERIFY( revisionsOf( M_path )[2].continues_ );
+    QCOMPARE( tree->currentItem(), tree->topLevelItem( 0 ) );
+
+    // the change of the saves merged with the external revision
+    button( "formation_revision_merge" )->click();
+    QCOMPARE( tree->topLevelItemCount(), 1 );
+    QCOMPARE( tree->topLevelItem( 0 )->childCount(), 4 );
+    QVERIFY( ! button( "formation_revision_merge" )->isEnabled() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::editMemo()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 0 ) );
+    QPushButton * save_memo = button( "formation_revision_save_memo" );
+    QVERIFY( ! save_memo->isEnabled() );
+
+    revisionMemo()->setPlainText( QStringLiteral( "third\nwith two lines" ) );
+    QVERIFY( save_memo->isEnabled() );
+    save_memo->click();
+
+    const FormationRevision rev = revisionsOf( M_path )[3];
+    QCOMPARE( rev.memo_, QStringLiteral( "third\nwith two lines" ) );
+    QVERIFY( rev.memo_updated_at_.isValid() );
+
+    // the row stays selected, and the list shows the first line
+    QCOMPARE( tree->currentItem(), tree->topLevelItem( 0 )->child( 0 ) );
+    QCOMPARE( tree->currentItem()->text( 1 ), QStringLiteral( "third" ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Memo changed: " ) ) );
+    QVERIFY( ! save_memo->isEnabled() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::notes()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    QTreeWidget * notes = notesTree();
+    const QString last = revisionsOf( M_path )[3].id_;
+    const FormationRevisionStore store( FormationRevisionStore::make_default_root( M_path ) );
+
+    // a note on the change is added to its last revision
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    {
+        ModalCloser closer;
+        closer.setHandler( QStringLiteral( "QInputDialog" ),
+                           []( QWidget * w ) { answerInput( w, QStringLiteral( "効果あり" ) ); } );
+        button( "formation_revision_add_note" )->click();
+    }
+    QCOMPARE( notes->topLevelItemCount(), 1 );
+    QCOMPARE( notes->topLevelItem( 0 )->text( 2 ), QStringLiteral( "効果あり" ) );
+    QCOMPARE( store.notes( last ).size(), std::size_t( 1 ) );
+
+    // shown with the revision too, and not with another revision
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 0 ) );
+    QCOMPARE( notes->topLevelItemCount(), 1 );
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 1 ) );
+    QCOMPARE( notes->topLevelItemCount(), 0 );
+
+    // edit
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 0 ) );
+    notes->setCurrentItem( notes->topLevelItem( 0 ) );
+    {
+        ModalCloser closer;
+        closer.setHandler( QStringLiteral( "QInputDialog" ),
+                           []( QWidget * w ) { answerInput( w, QStringLiteral( "3 試合で効果あり" ) ); } );
+        button( "formation_revision_edit_note" )->click();
+    }
+    QCOMPARE( store.notes( last ).at( 0 ).text_, QStringLiteral( "3 試合で効果あり" ) );
+    QVERIFY( store.notes( last ).at( 0 ).updated_at_.isValid() );
+    QCOMPARE( notes->topLevelItem( 0 )->text( 2 ), QStringLiteral( "3 試合で効果あり" ) );
+
+    // remove: No keeps it, Yes removes it
+    notes->setCurrentItem( notes->topLevelItem( 0 ) );
+    {
+        ModalCloser closer( QMessageBox::No );
+        button( "formation_revision_remove_note" )->click();
+    }
+    QCOMPARE( store.notes( last ).size(), std::size_t( 1 ) );
+    notes->setCurrentItem( notes->topLevelItem( 0 ) );
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        button( "formation_revision_remove_note" )->click();
+    }
+    QVERIFY( store.notes( last ).empty() );
+    QCOMPARE( notes->topLevelItemCount(), 0 );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::deleteRevisions()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    const QString external = revisionsOf( M_path )[0].id_;
+
+    // No keeps the revision (S17)
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    {
+        ModalCloser closer( QMessageBox::No );
+        button( "formation_revision_delete" )->click();
+        QCOMPARE( closer.closed(), QStringList() << QStringLiteral( "QMessageBox" ) );
+    }
+    QCOMPARE( revisionsOf( M_path ).size(), std::size_t( 4 ) );
+
+    // Yes deletes it; its child keeps the parent
+    tree->setCurrentItem( tree->topLevelItem( 1 ) );
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        button( "formation_revision_delete" )->click();
+    }
+    QCOMPARE( revisionsOf( M_path ).size(), std::size_t( 3 ) );
+    QCOMPARE( tree->topLevelItemCount(), 1 );
+    tree->setCurrentItem( tree->topLevelItem( 0 )->child( 2 ) );
+    QVERIFY( detailsText().contains( QStringLiteral( "Parent: " ) + external + QStringLiteral( " (removed)" ) ) );
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    QVERIFY( ! button( "formation_revision_merge" )->isEnabled() );
+
+    // the row of a change deletes all its revisions, with the base revision
+    {
+        ModalCloser closer( QMessageBox::Yes );
+        button( "formation_revision_delete" )->click();
+        QCOMPARE( closer.messages().size(), 1 );
+        QVERIFY( closer.messages().at( 0 ).contains( QStringLiteral( "3 revisions" ) ) );
+    }
+    QVERIFY( revisionsOf( M_path ).empty() );
+    QCOMPARE( tree->topLevelItemCount(), 0 );
+
+    // the next save records the contents on the disk again (S8, S17)
+    QVERIFY( addData( -10.0, -10.0 ) );
+    MemoAnswer answer;
+    save( &answer );
+    QCOMPARE( answer.shown_, 1 );
+    const std::vector< FormationRevision > revisions = revisionsOf( M_path );
+    QCOMPARE( revisions.size(), std::size_t( 2 ) );
+    QCOMPARE( revisions[0].kind_, QStringLiteral( "external" ) );
+    QCOMPARE( revisions[1].parent_, revisions[0].id_ );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionWindow::exportRevision()
+{
+    makeHistory();
+    QTreeWidget * tree = revisionTree();
+    const QString target = QFileInfo( M_path ).absolutePath() + QStringLiteral( "/exported.conf" );
+
+    // the row of a change: its last revision (S18, S28)
+    tree->setCurrentItem( tree->topLevelItem( 0 ) );
+    {
+        ModalCloser closer;
+        closer.setHandler( QStringLiteral( "QFileDialog" ),
+                           [&target]( QWidget * w )
+                             {
+                                 QFileDialog * dialog = qobject_cast< QFileDialog * >( w );
+                                 QLineEdit * name = ( dialog
+                                                      ? dialog->findChild< QLineEdit * >( QStringLiteral( "fileNameEdit" ) )
+                                                      : nullptr );
+                                 if ( ! name )
+                                 {
+                                     w->close();
+                                     return;
+                                 }
+                                 name->setText( target );
+                                 QMetaObject::invokeMethod( dialog, "accept", Qt::DirectConnection );
+                             } );
+        button( "formation_revision_export" )->click();
+    }
+    QCOMPARE( readFile( target ), readFile( M_path ) );
 }
 
 SOCCERWINDOW2_GUI_TEST_MAIN( TestFormationRevisionWindow )

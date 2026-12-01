@@ -222,6 +222,7 @@ private slots:
     void recordFailure();
     void externalNotRecorded();
     void recordWithoutDecision();
+    void forgetRevisions();
 };
 
 /*-------------------------------------------------------------------*/
@@ -722,6 +723,37 @@ TestFormationRevisionTracker::recordWithoutDecision()
     editor.M_tracker.reset();
     QVERIFY( ! editor.M_tracker.recordBeforeSave() );
     QVERIFY( ! QFileInfo::exists( FormationRevisionStore::make_default_root( path ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionTracker::forgetRevisions()
+{
+    const QString path = copyConf();
+
+    Editor editor;
+    editor.open( path );
+    QVERIFY( editor.addData( 10.0, 10.0 ) );
+    QString saved;
+    editor.save( path, QStringLiteral( "memo" ), false, &saved );
+    QVERIFY( ! saved.isEmpty() );
+
+    // another revision removed: nothing changes
+    editor.M_tracker.forgetRevisions( QStringList() << QStringLiteral( "20261130T000000Z-00000000" ) );
+    QCOMPARE( editor.M_tracker.baseId(), saved );
+    QVERIFY( editor.addData( 10.0, -10.0 ) );
+    QVERIFY( editor.decide( path ).continue_by_default_ );
+
+    // the base revision removed from the history (S17): no base revision,
+    // and the contents on the disk are not in the history any more
+    QVERIFY( FormationRevisionStore( FormationRevisionStore::make_default_root( path ) ).remove( saved ) );
+    editor.M_tracker.forgetRevisions( QStringList() << saved );
+    QVERIFY( editor.M_tracker.baseId().isEmpty() );
+
+    const FormationRevisionTracker::SavePreview preview = editor.decide( path );
+    QVERIFY( preview.needs_recording_ );
+    QVERIFY( preview.changed_outside_ );
+    QVERIFY( ! preview.continue_by_default_ );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionTracker )

@@ -39,6 +39,7 @@
 #include <memory>
 
 class QComboBox;
+class QDockWidget;
 class QDoubleSpinBox;
 class QFrame;
 class QLineEdit;
@@ -47,6 +48,7 @@ class QSplitter;
 class QWidget;
 
 class FormationDataView;
+class FormationRevisionView;
 class MainData;
 
 class FormationEditorWindow
@@ -118,6 +120,7 @@ private:
     // view
     QAction * M_show_tool_bar_act;
     //QAction * M_show_data_list_act;
+    QAction * M_show_revision_history_act; //!< the action of the revision history dock
 
     QAction * M_show_background_data_act;
     QAction * M_show_index_act;
@@ -133,6 +136,10 @@ private:
     //! the revision of the file opened, and the revisions to record at the saves
     //! (docs/plan/2026-11-30-00_formation-revision-history.md S11)
     FormationRevisionTracker M_revision_tracker;
+
+    //! the dock of the revision history, hidden at first (S14, D15)
+    QDockWidget * M_revision_dock;
+    FormationRevisionView * M_revision_view;
 
     //! the result of saveConfTo()
     enum class SaveResult {
@@ -203,6 +210,9 @@ private:
 
     bool openConfFile( const QString & filepath );
     bool openBackgroundConfFile( const QString & filepath );
+
+    //! show the history of the file and the base revision of the tracker
+    void updateRevisionView();
     bool openDataFile( const QString & filepath );
 
 public:
@@ -230,6 +240,9 @@ private slots:
     bool saveConfAs();
     void openData();
     void saveDataAs();
+
+    //! forget the revisions deleted in the revision history (S17)
+    void handleRevisionsRemoved( const QStringList & ids );
 
     // edit
     void undo();

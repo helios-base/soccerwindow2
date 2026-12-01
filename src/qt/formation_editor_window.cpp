@@ -45,6 +45,7 @@
 #include "formation_edit_data.h"
 #include "formation_data_view.h"
 #include "formation_memo_dialog.h"
+#include "formation_revision_view.h"
 
 #include <rcsc/formation/formation_dt.h>
 
@@ -114,6 +115,9 @@ FormationEditorWindow::readSettings()
 
     M_last_filepath = settings.value( "last_filepath", "" ).toString();
 
+    // the revision history dock (S14)
+    M_revision_dock->setVisible( settings.value( "show_revision_history", false ).toBool() );
+
     settings.endGroup();
 }
 
@@ -135,6 +139,9 @@ FormationEditorWindow::saveSettings()
     settings.setValue( "grid_size", M_grid_size_spin_box->value() );
 
     settings.setValue( "last_filepath", M_last_filepath );
+
+    // not isVisible(): the window may be hidden already
+    settings.setValue( "show_revision_history", ! M_revision_dock->isHidden() );
 
     settings.endGroup();
 }
@@ -390,6 +397,10 @@ FormationEditorWindow::createActionsView()
              M_tool_bar, SLOT( setVisible( bool ) ) );
     this->addAction( M_show_tool_bar_act );
     //
+    M_show_revision_history_act = M_revision_dock->toggleViewAction();
+    M_show_revision_history_act->setObjectName( QStringLiteral( "formation_editor_show_revision_history" ) );
+    M_show_revision_history_act->setStatusTip( tr( "Show/Hide the revision history of the formation file." ) );
+    //
     // M_show_data_list_act = new QAction( tr( "Data List" ), this );
     // M_show_data_list_act->setStatusTip( tr( "Show/Hide data list." ) );
     // M_show_data_list_act->setCheckable( true );
@@ -553,6 +564,7 @@ FormationEditorWindow::createMenuView()
     QMenu * menu = menuBar()->addMenu( tr( "&View" ) );
 
     menu->addAction( M_show_tool_bar_act );
+    menu->addAction( M_show_revision_history_act );
     menu->addSeparator();
 
     menu->addAction( M_show_index_act );
@@ -588,6 +600,17 @@ FormationEditorWindow::createWidgets()
 
     M_input_panel->setEnabled( false );
     M_tree_view->setEnabled( false );
+
+    // the revision history on the right, hidden at first (S14, D15)
+    M_revision_view = new FormationRevisionView();
+    connect( M_revision_view, SIGNAL( revisionsRemoved( const QStringList & ) ),
+             this, SLOT( handleRevisionsRemoved( const QStringList & ) ) );
+
+    M_revision_dock = new QDockWidget( tr( "Revision History" ), this );
+    M_revision_dock->setObjectName( QStringLiteral( "formation_revision_dock" ) );
+    M_revision_dock->setWidget( M_revision_view );
+    this->addDockWidget( Qt::RightDockWidgetArea, M_revision_dock );
+    M_revision_dock->hide();
 }
 
 /*-------------------------------------------------------------------*/
@@ -1129,6 +1152,7 @@ FormationEditorWindow::openConfFile( const QString & filepath )
     {
         M_revision_tracker.reset();
     }
+    updateRevisionView();
 
     this->statusBar()->showMessage( status, 5000 );
     this->setWindowTitle( tr( "Formation Editor - " )
@@ -1454,6 +1478,7 @@ FormationEditorWindow::newFile()
 
     M_main_data.setFormationEditData( new_data );
     M_revision_tracker.reset();
+    updateRevisionView();
 
     this->statusBar()->showMessage( tr( "New Formation" ), 2000 );
     this->setWindowTitle( tr( "Formation Editor - New Formation -" ) );
@@ -1479,6 +1504,7 @@ FormationEditorWindow::clearAll()
 
     M_main_data.clearFormationEditData();
     M_revision_tracker.reset();
+    updateRevisionView();
 
     M_index_spin_box->setRange( 0, 0 );
     M_index_spin_box->setValue( 0 );
@@ -1698,6 +1724,8 @@ FormationEditorWindow::saveConfTo( const QString & filepath,
 
     if ( ! ptr->saveConfAs( filepath.toStdString() ) )
     {
+        // the external revision may have been recorded
+        updateRevisionView();
         return SaveResult::Failed;
     }
 
@@ -1721,8 +1749,27 @@ FormationEditorWindow::saveConfTo( const QString & filepath,
         status += tr( ". The contents are not changed: no revision is recorded" );
     }
 
+    updateRevisionView();
+
     this->statusBar()->showMessage( status, 5000 );
     return SaveResult::Saved;
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::updateRevisionView()
+{
+    M_revision_view->setFile( M_revision_tracker.confPath(),
+                              M_revision_tracker.baseId() );
+}
+
+/*-------------------------------------------------------------------*/
+void
+FormationEditorWindow::handleRevisionsRemoved( const QStringList & ids )
+{
+    // the base revision may have been removed (S17)
+    M_revision_tracker.forgetRevisions( ids );
+    updateRevisionView();
 }
 
 /*-------------------------------------------------------------------*/
