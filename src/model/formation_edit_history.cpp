@@ -41,8 +41,8 @@ using namespace rcsc;
 
 /*-------------------------------------------------------------------*/
 bool
-same_formation_position( const Vector2D & a,
-                         const Vector2D & b )
+FormationEditState::is_same_position( const Vector2D & a,
+                                      const Vector2D & b )
 {
     return FormationData::round_xy( a.x ) == FormationData::round_xy( b.x )
         && FormationData::round_xy( a.y ) == FormationData::round_xy( b.y );
@@ -50,10 +50,10 @@ same_formation_position( const Vector2D & a,
 
 /*-------------------------------------------------------------------*/
 bool
-same_formation_data( const FormationData::Data & a,
-                     const FormationData::Data & b )
+FormationEditState::is_same_data( const FormationData::Data & a,
+                                  const FormationData::Data & b )
 {
-    if ( ! same_formation_position( a.ball_, b.ball_ )
+    if ( ! is_same_position( a.ball_, b.ball_ )
          || a.players_.size() != b.players_.size() )
     {
         return false;
@@ -61,7 +61,7 @@ same_formation_data( const FormationData::Data & a,
 
     for ( std::size_t i = 0; i < a.players_.size(); ++i )
     {
-        if ( ! same_formation_position( a.players_[i], b.players_[i] ) )
+        if ( ! is_same_position( a.players_[i], b.players_[i] ) )
         {
             return false;
         }
@@ -97,7 +97,7 @@ same_data_cont( const std::shared_ptr< const FormationData > & a,
           ia != ca.end();
           ++ia, ++ib )
     {
-        if ( ! same_formation_data( *ia, *ib ) )
+        if ( ! FormationEditState::is_same_data( *ia, *ib ) )
         {
             return false;
         }
@@ -143,7 +143,7 @@ bool
 FormationEditState::isSameAs( const FormationEditState & other ) const
 {
     return current_index_ == other.current_index_
-        && same_formation_data( field_data_, other.field_data_ )
+        && FormationEditState::is_same_data( field_data_, other.field_data_ )
         && hasSameContents( other );
 }
 

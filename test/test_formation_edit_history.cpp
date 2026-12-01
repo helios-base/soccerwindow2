@@ -229,7 +229,6 @@ private slots:
           opt.setFeditPlayerAutoMove( false );
           opt.setFeditDataAutoSelect( false );
           opt.setFeditBallSyncMove( false );
-          opt.setFeditAutoBackup( false );
       }
 
     void history();

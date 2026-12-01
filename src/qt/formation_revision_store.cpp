@@ -61,36 +61,75 @@ const QString ID_PATTERN = QStringLiteral( "\\d{8}T\\d{6}Z-[0-9a-f]{8}" );
 //! the number of the tries to make an unused ID
 const int ID_TRIES = 5;
 
-//! the keys of the metadata of a revision (S3)
+/*!
+  the keys of the metadata of a revision, ID.json
+  (docs/plan/2026-11-30-00_formation-revision-history.md S3; how to read
+  them: "Files of the Revision History" in docs/formation-editor.en.md).
+  The keys are written in this order (QJsonObject sorts them).
+*/
 const QStringList REVISION_KEYS = {
+    // the login name of the user who recorded the revision (S23)
     QStringLiteral( "author" ),
+    // "version" in the formation file: the local time of the save, YYYYmmdd-HHMMSS
     QStringLiteral( "conf_version" ),
+    // "c1:" and the SHA-256 of the canonical text of the contents, or "raw:"
+    // and the SHA-256 of the bytes if the file could not be read (S5)
     QStringLiteral( "contents_hash" ),
+    // true if the revision belongs to the change of the parent (S25)
     QStringLiteral( "continues" ),
-    QStringLiteral( "created" ),
+    // the time recorded, in UTC with milliseconds (2026-11-30T03:34:56.789Z)
+    QStringLiteral( "created_at" ),
+    // the name of the formation file, without the directory
     QStringLiteral( "file" ),
-    QStringLiteral( "format" ),
+    // the revision ID: the time in UTC and 8 random hexadecimal digits, the
+    // same as the file name (S2)
     QStringLiteral( "id" ),
+    // "save" (a save of the editor), "external" (the contents found on the
+    // disk, changed outside the editor), or "imported" (an old backup file)
     QStringLiteral( "kind" ),
+    // the memo of the intent written at the save (D4)
     QStringLiteral( "memo" ),
-    QStringLiteral( "memo_updated" ),
+    // the time the memo was changed after the save, in UTC (optional)
+    QStringLiteral( "memo_updated_at" ),
+    // the method of the formation, e.g. "DelaunayTriangulation"
     QStringLiteral( "method" ),
+    // { "file": the file saved as this file by Save As, relative to this
+    // directory, "revision": its revision } (optional, S10)
     QStringLiteral( "origin" ),
+    // the ID of the parent revision: the contents on the disk that this
+    // revision replaced. Empty for the first revision (S8)
     QStringLiteral( "parent" ),
+    // the ID of the revision restored before the save (optional, S15)
     QStringLiteral( "restored_from" ),
+    // the version of the schema of this file (the keys and their meanings):
+    // SCHEMA_VERSION (1). Not the format of the formation file nor its
+    // "version". A newer one is kept when the file is rewritten (S3, D12)
+    QStringLiteral( "schema_version" ),
+    // the name of the backup file imported (optional, S19)
     QStringLiteral( "source" ),
+    // { "against": the ID of the revision compared, "text": the summary of
+    // the changes from it } (S13)
     QStringLiteral( "summary" ),
 };
 
-//! the keys of a note (S4)
+/*!
+  the keys of a note added to a revision, REVISIONID.note-NOTEID.json (S4)
+*/
 const QStringList NOTE_KEYS = {
+    // the login name of the user who added the note (S23)
     QStringLiteral( "author" ),
-    QStringLiteral( "created" ),
-    QStringLiteral( "format" ),
+    // the time added, in UTC with milliseconds
+    QStringLiteral( "created_at" ),
+    // the note ID: the same form as the revision ID
     QStringLiteral( "id" ),
+    // the ID of the revision of the note
     QStringLiteral( "revision" ),
+    // the version of the schema of this file, as that of a revision
+    QStringLiteral( "schema_version" ),
+    // the text of the note, e.g. the effect found by games
     QStringLiteral( "text" ),
-    QStringLiteral( "updated" ),
+    // the time the text was changed, in UTC (optional)
+    QStringLiteral( "updated_at" ),
 };
 
 //! the time in UTC with milliseconds, e.g. 2026-11-30T03:34:56.789Z
@@ -140,29 +179,30 @@ unknown_keys( const QJsonObject & obj,
 }
 
 /*!
-  the unknown keys of a JSON object, and the format if it is newer than
-  FORMAT: a newer format is kept when the object is written back (S3)
+  the unknown keys of a JSON object, and the schema version if it is newer
+  than SCHEMA_VERSION: a newer schema version is kept when the object is
+  written back (S3)
 */
 QJsonObject
-unknown_keys_and_format( const QJsonObject & obj,
-                         const QStringList & known )
+unknown_keys_and_schema_version( const QJsonObject & obj,
+                                 const QStringList & known )
 {
     QJsonObject result = unknown_keys( obj, known );
-    const QJsonValue format = obj.value( QStringLiteral( "format" ) );
-    if ( format.toInt() > FormationRevisionStore::FORMAT )
+    const QJsonValue version = obj.value( QStringLiteral( "schema_version" ) );
+    if ( version.toInt() > FormationRevisionStore::SCHEMA_VERSION )
     {
-        result.insert( QStringLiteral( "format" ), format );
+        result.insert( QStringLiteral( "schema_version" ), version );
     }
     return result;
 }
 
-//! insert the format, unless a newer one is kept in the unknown keys
+//! insert the schema version, unless a newer one is kept in the unknown keys
 void
-insert_format( QJsonObject * obj )
+insert_schema_version( QJsonObject * obj )
 {
-    if ( ! obj->contains( QStringLiteral( "format" ) ) )
+    if ( ! obj->contains( QStringLiteral( "schema_version" ) ) )
     {
-        obj->insert( QStringLiteral( "format" ), FormationRevisionStore::FORMAT );
+        obj->insert( QStringLiteral( "schema_version" ), FormationRevisionStore::SCHEMA_VERSION );
     }
 }
 
@@ -171,53 +211,53 @@ QJsonObject
 revision_to_json( const FormationRevision & rev )
 {
     // the unknown keys first, then the known keys over them
-    QJsonObject obj = rev.unknown;
+    QJsonObject obj = rev.unknown_;
 
-    insert_format( &obj );
-    obj.insert( QStringLiteral( "id" ), rev.id );
-    obj.insert( QStringLiteral( "kind" ), rev.kind );
-    obj.insert( QStringLiteral( "created" ), time_string( rev.created ) );
-    obj.insert( QStringLiteral( "author" ), rev.author );
-    obj.insert( QStringLiteral( "file" ), rev.file );
-    obj.insert( QStringLiteral( "conf_version" ), rev.confVersion );
-    obj.insert( QStringLiteral( "method" ), rev.method );
-    obj.insert( QStringLiteral( "contents_hash" ), rev.contentsHash );
-    obj.insert( QStringLiteral( "parent" ), rev.parent );
-    obj.insert( QStringLiteral( "memo" ), rev.memo );
-    obj.insert( QStringLiteral( "continues" ), rev.continues );
+    insert_schema_version( &obj );
+    obj.insert( QStringLiteral( "id" ), rev.id_ );
+    obj.insert( QStringLiteral( "kind" ), rev.kind_ );
+    obj.insert( QStringLiteral( "created_at" ), time_string( rev.created_at_ ) );
+    obj.insert( QStringLiteral( "author" ), rev.author_ );
+    obj.insert( QStringLiteral( "file" ), rev.file_ );
+    obj.insert( QStringLiteral( "conf_version" ), rev.conf_version_ );
+    obj.insert( QStringLiteral( "method" ), rev.method_ );
+    obj.insert( QStringLiteral( "contents_hash" ), rev.contents_hash_ );
+    obj.insert( QStringLiteral( "parent" ), rev.parent_ );
+    obj.insert( QStringLiteral( "memo" ), rev.memo_ );
+    obj.insert( QStringLiteral( "continues" ), rev.continues_ );
 
     QJsonObject summary;
-    summary.insert( QStringLiteral( "against" ), rev.summaryAgainst );
-    summary.insert( QStringLiteral( "text" ), rev.summary );
+    summary.insert( QStringLiteral( "against" ), rev.summary_against_ );
+    summary.insert( QStringLiteral( "text" ), rev.summary_ );
     obj.insert( QStringLiteral( "summary" ), summary );
 
     // the optional keys
-    obj.remove( QStringLiteral( "memo_updated" ) );
-    if ( rev.memoUpdated.isValid() )
+    obj.remove( QStringLiteral( "memo_updated_at" ) );
+    if ( rev.memo_updated_at_.isValid() )
     {
-        obj.insert( QStringLiteral( "memo_updated" ), time_string( rev.memoUpdated ) );
+        obj.insert( QStringLiteral( "memo_updated_at" ), time_string( rev.memo_updated_at_ ) );
     }
 
     obj.remove( QStringLiteral( "restored_from" ) );
-    if ( ! rev.restoredFrom.isEmpty() )
+    if ( ! rev.restored_from_.isEmpty() )
     {
-        obj.insert( QStringLiteral( "restored_from" ), rev.restoredFrom );
+        obj.insert( QStringLiteral( "restored_from" ), rev.restored_from_ );
     }
 
     obj.remove( QStringLiteral( "origin" ) );
-    if ( ! rev.originFile.isEmpty()
-         || ! rev.originRevision.isEmpty() )
+    if ( ! rev.origin_file_.isEmpty()
+         || ! rev.origin_revision_.isEmpty() )
     {
         QJsonObject origin;
-        origin.insert( QStringLiteral( "file" ), rev.originFile );
-        origin.insert( QStringLiteral( "revision" ), rev.originRevision );
+        origin.insert( QStringLiteral( "file" ), rev.origin_file_ );
+        origin.insert( QStringLiteral( "revision" ), rev.origin_revision_ );
         obj.insert( QStringLiteral( "origin" ), origin );
     }
 
     obj.remove( QStringLiteral( "source" ) );
-    if ( ! rev.source.isEmpty() )
+    if ( ! rev.source_.isEmpty() )
     {
-        obj.insert( QStringLiteral( "source" ), rev.source );
+        obj.insert( QStringLiteral( "source" ), rev.source_ );
     }
 
     return obj;
@@ -229,50 +269,50 @@ revision_from_json( const QJsonObject & obj,
                     FormationRevision * rev,
                     QString * error )
 {
-    if ( ! obj.value( QStringLiteral( "format" ) ).isDouble()
-         || obj.value( QStringLiteral( "format" ) ).toInt() < 1 )
+    if ( ! obj.value( QStringLiteral( "schema_version" ) ).isDouble()
+         || obj.value( QStringLiteral( "schema_version" ) ).toInt() < 1 )
     {
-        set_error( error, QStringLiteral( "no format" ) );
+        set_error( error, QStringLiteral( "no schema version" ) );
         return false;
     }
 
-    rev->id = obj.value( QStringLiteral( "id" ) ).toString();
-    rev->created = read_time( obj.value( QStringLiteral( "created" ) ) );
-    if ( ! FormationRevisionStore::isValidId( rev->id ) )
+    rev->id_ = obj.value( QStringLiteral( "id" ) ).toString();
+    rev->created_at_ = read_time( obj.value( QStringLiteral( "created_at" ) ) );
+    if ( ! FormationRevisionStore::is_valid_id( rev->id_ ) )
     {
         set_error( error, QStringLiteral( "no valid id" ) );
         return false;
     }
-    if ( ! rev->created.isValid() )
+    if ( ! rev->created_at_.isValid() )
     {
-        set_error( error, QStringLiteral( "no valid created time" ) );
+        set_error( error, QStringLiteral( "no valid created_at" ) );
         return false;
     }
 
-    rev->kind = obj.value( QStringLiteral( "kind" ) ).toString();
-    rev->author = obj.value( QStringLiteral( "author" ) ).toString();
-    rev->file = obj.value( QStringLiteral( "file" ) ).toString();
-    rev->confVersion = obj.value( QStringLiteral( "conf_version" ) ).toString();
-    rev->method = obj.value( QStringLiteral( "method" ) ).toString();
-    rev->contentsHash = obj.value( QStringLiteral( "contents_hash" ) ).toString();
-    rev->parent = obj.value( QStringLiteral( "parent" ) ).toString();
-    rev->memo = obj.value( QStringLiteral( "memo" ) ).toString();
-    rev->memoUpdated = read_time( obj.value( QStringLiteral( "memo_updated" ) ) );
-    rev->continues = obj.value( QStringLiteral( "continues" ) ).toBool( false );
+    rev->kind_ = obj.value( QStringLiteral( "kind" ) ).toString();
+    rev->author_ = obj.value( QStringLiteral( "author" ) ).toString();
+    rev->file_ = obj.value( QStringLiteral( "file" ) ).toString();
+    rev->conf_version_ = obj.value( QStringLiteral( "conf_version" ) ).toString();
+    rev->method_ = obj.value( QStringLiteral( "method" ) ).toString();
+    rev->contents_hash_ = obj.value( QStringLiteral( "contents_hash" ) ).toString();
+    rev->parent_ = obj.value( QStringLiteral( "parent" ) ).toString();
+    rev->memo_ = obj.value( QStringLiteral( "memo" ) ).toString();
+    rev->memo_updated_at_ = read_time( obj.value( QStringLiteral( "memo_updated_at" ) ) );
+    rev->continues_ = obj.value( QStringLiteral( "continues" ) ).toBool( false );
 
     const QJsonObject summary = obj.value( QStringLiteral( "summary" ) ).toObject();
-    rev->summary = summary.value( QStringLiteral( "text" ) ).toString();
-    rev->summaryAgainst = summary.value( QStringLiteral( "against" ) ).toString();
+    rev->summary_ = summary.value( QStringLiteral( "text" ) ).toString();
+    rev->summary_against_ = summary.value( QStringLiteral( "against" ) ).toString();
 
-    rev->restoredFrom = obj.value( QStringLiteral( "restored_from" ) ).toString();
+    rev->restored_from_ = obj.value( QStringLiteral( "restored_from" ) ).toString();
 
     const QJsonObject origin = obj.value( QStringLiteral( "origin" ) ).toObject();
-    rev->originFile = origin.value( QStringLiteral( "file" ) ).toString();
-    rev->originRevision = origin.value( QStringLiteral( "revision" ) ).toString();
+    rev->origin_file_ = origin.value( QStringLiteral( "file" ) ).toString();
+    rev->origin_revision_ = origin.value( QStringLiteral( "revision" ) ).toString();
 
-    rev->source = obj.value( QStringLiteral( "source" ) ).toString();
+    rev->source_ = obj.value( QStringLiteral( "source" ) ).toString();
 
-    rev->unknown = unknown_keys_and_format( obj, REVISION_KEYS );
+    rev->unknown_ = unknown_keys_and_schema_version( obj, REVISION_KEYS );
     return true;
 }
 
@@ -280,19 +320,19 @@ revision_from_json( const QJsonObject & obj,
 QJsonObject
 note_to_json( const FormationRevisionNote & note )
 {
-    QJsonObject obj = note.unknown;
+    QJsonObject obj = note.unknown_;
 
-    insert_format( &obj );
-    obj.insert( QStringLiteral( "id" ), note.id );
-    obj.insert( QStringLiteral( "revision" ), note.revision );
-    obj.insert( QStringLiteral( "author" ), note.author );
-    obj.insert( QStringLiteral( "created" ), time_string( note.created ) );
-    obj.insert( QStringLiteral( "text" ), note.text );
+    insert_schema_version( &obj );
+    obj.insert( QStringLiteral( "id" ), note.id_ );
+    obj.insert( QStringLiteral( "revision" ), note.revision_ );
+    obj.insert( QStringLiteral( "author" ), note.author_ );
+    obj.insert( QStringLiteral( "created_at" ), time_string( note.created_at_ ) );
+    obj.insert( QStringLiteral( "text" ), note.text_ );
 
-    obj.remove( QStringLiteral( "updated" ) );
-    if ( note.updated.isValid() )
+    obj.remove( QStringLiteral( "updated_at" ) );
+    if ( note.updated_at_.isValid() )
     {
-        obj.insert( QStringLiteral( "updated" ), time_string( note.updated ) );
+        obj.insert( QStringLiteral( "updated_at" ), time_string( note.updated_at_ ) );
     }
 
     return obj;
@@ -304,32 +344,32 @@ note_from_json( const QJsonObject & obj,
                 FormationRevisionNote * note,
                 QString * error )
 {
-    if ( ! obj.value( QStringLiteral( "format" ) ).isDouble()
-         || obj.value( QStringLiteral( "format" ) ).toInt() < 1 )
+    if ( ! obj.value( QStringLiteral( "schema_version" ) ).isDouble()
+         || obj.value( QStringLiteral( "schema_version" ) ).toInt() < 1 )
     {
-        set_error( error, QStringLiteral( "no format" ) );
+        set_error( error, QStringLiteral( "no schema version" ) );
         return false;
     }
 
-    note->id = obj.value( QStringLiteral( "id" ) ).toString();
-    note->revision = obj.value( QStringLiteral( "revision" ) ).toString();
-    note->created = read_time( obj.value( QStringLiteral( "created" ) ) );
-    if ( ! FormationRevisionStore::isValidId( note->id )
-         || ! FormationRevisionStore::isValidId( note->revision ) )
+    note->id_ = obj.value( QStringLiteral( "id" ) ).toString();
+    note->revision_ = obj.value( QStringLiteral( "revision" ) ).toString();
+    note->created_at_ = read_time( obj.value( QStringLiteral( "created_at" ) ) );
+    if ( ! FormationRevisionStore::is_valid_id( note->id_ )
+         || ! FormationRevisionStore::is_valid_id( note->revision_ ) )
     {
         set_error( error, QStringLiteral( "no valid id" ) );
         return false;
     }
-    if ( ! note->created.isValid() )
+    if ( ! note->created_at_.isValid() )
     {
-        set_error( error, QStringLiteral( "no valid created time" ) );
+        set_error( error, QStringLiteral( "no valid created_at" ) );
         return false;
     }
 
-    note->author = obj.value( QStringLiteral( "author" ) ).toString();
-    note->updated = read_time( obj.value( QStringLiteral( "updated" ) ) );
-    note->text = obj.value( QStringLiteral( "text" ) ).toString();
-    note->unknown = unknown_keys_and_format( obj, NOTE_KEYS );
+    note->author_ = obj.value( QStringLiteral( "author" ) ).toString();
+    note->updated_at_ = read_time( obj.value( QStringLiteral( "updated_at" ) ) );
+    note->text_ = obj.value( QStringLiteral( "text" ) ).toString();
+    note->unknown_ = unknown_keys_and_schema_version( obj, NOTE_KEYS );
     return true;
 }
 
@@ -405,28 +445,28 @@ sha256_hex( const QByteArray & bytes )
 
 /*-------------------------------------------------------------------*/
 
-const int FormationRevisionStore::FORMAT = 1;
+const int FormationRevisionStore::SCHEMA_VERSION = 1;
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::historyDirName()
+FormationRevisionStore::history_dir_name()
 {
     return QStringLiteral( ".formation-history" );
 }
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::defaultRoot( const QString & conf_path )
+FormationRevisionStore::make_default_root( const QString & conf_path )
 {
     const QFileInfo info( conf_path );
-    return info.absolutePath() + QLatin1Char( '/' ) + historyDirName()
+    return info.absolutePath() + QLatin1Char( '/' ) + history_dir_name()
         + QLatin1Char( '/' ) + info.fileName();
 }
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::makeId( const QDateTime & time,
-                                const quint32 random )
+FormationRevisionStore::make_id( const QDateTime & time,
+                                 const quint32 random )
 {
     return time.toUTC().toString( QStringLiteral( "yyyyMMdd'T'HHmmss'Z'" ) )
         + QLatin1Char( '-' )
@@ -435,14 +475,14 @@ FormationRevisionStore::makeId( const QDateTime & time,
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::newId( const QDateTime & time )
+FormationRevisionStore::make_random_id( const QDateTime & time )
 {
-    return makeId( time, QRandomGenerator::global()->generate() );
+    return make_id( time, QRandomGenerator::global()->generate() );
 }
 
 /*-------------------------------------------------------------------*/
 bool
-FormationRevisionStore::isValidId( const QString & id )
+FormationRevisionStore::is_valid_id( const QString & id )
 {
     static const QRegularExpression re( QStringLiteral( "^" ) + ID_PATTERN + QStringLiteral( "$" ) );
     return re.match( id ).hasMatch();
@@ -450,15 +490,15 @@ FormationRevisionStore::isValidId( const QString & id )
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::contentsHash( const FormationContents & contents )
+FormationRevisionStore::make_contents_hash( const FormationContents & contents )
 {
     return QStringLiteral( "c1:" )
-        + sha256_hex( QByteArray::fromStdString( formation_contents_text( contents ) ) );
+        + sha256_hex( QByteArray::fromStdString( contents.makeCanonicalText() ) );
 }
 
 /*-------------------------------------------------------------------*/
 QString
-FormationRevisionStore::rawHash( const QByteArray & bytes )
+FormationRevisionStore::make_raw_hash( const QByteArray & bytes )
 {
     return QStringLiteral( "raw:" ) + sha256_hex( bytes );
 }
@@ -497,12 +537,12 @@ FormationRevisionStore::notePath( const QString & revision_id,
                                   const QString & note_id ) const
 {
     return M_root + QLatin1Char( '/' ) + revision_id
-        + QStringLiteral( ".note-" ) + note_id + QStringLiteral( ".json" );
+        + QStringLiteral( ".note_-" ) + note_id + QStringLiteral( ".json" );
 }
 
 /*-------------------------------------------------------------------*/
 std::vector< FormationRevision >
-FormationRevisionStore::list( std::vector< FormationRevisionProblem > * problems ) const
+FormationRevisionStore::list( std::vector< Problem > * problems ) const
 {
     std::vector< FormationRevision > result;
 
@@ -515,7 +555,7 @@ FormationRevisionStore::list( std::vector< FormationRevisionProblem > * problems
     static const QRegularExpression revision_re( QStringLiteral( "^(" ) + ID_PATTERN
                                                  + QStringLiteral( ")\\.(json|conf)$" ) );
     static const QRegularExpression note_re( QStringLiteral( "^(" ) + ID_PATTERN
-                                             + QStringLiteral( ")\\.note-" ) + ID_PATTERN
+                                             + QStringLiteral( ")\\.note_-" ) + ID_PATTERN
                                              + QStringLiteral( "\\.json$" ) );
 
     std::set< QString > metas;
@@ -573,7 +613,7 @@ FormationRevisionStore::list( std::vector< FormationRevisionProblem > * problems
             continue;
         }
 
-        if ( rev.id != id )
+        if ( rev.id_ != id )
         {
             if ( problems )
             {
@@ -608,15 +648,43 @@ FormationRevisionStore::list( std::vector< FormationRevisionProblem > * problems
         }
     }
 
+    // the revisions recorded at the same time (e.g. the external revision
+    // and the save after it) are ordered by the number of the ancestors, so
+    // that a parent comes before its children
+    std::map< QString, QString > parents;
+    for ( const FormationRevision & rev : result )
+    {
+        parents[rev.id_] = rev.parent_;
+    }
+
+    std::map< QString, int > depths;
+    for ( const FormationRevision & rev : result )
+    {
+        int depth = 0;
+        std::set< QString > visited;
+        QString id = rev.parent_;
+        while ( parents.find( id ) != parents.end()
+                && visited.insert( id ).second )
+        {
+            ++depth;
+            id = parents[id];
+        }
+        depths[rev.id_] = depth;
+    }
+
     std::stable_sort( result.begin(), result.end(),
-                      []( const FormationRevision & a,
-                          const FormationRevision & b )
+                      [&depths]( const FormationRevision & a,
+                                 const FormationRevision & b )
                         {
-                            if ( a.created != b.created )
+                            if ( a.created_at_ != b.created_at_ )
                             {
-                                return a.created < b.created;
+                                return a.created_at_ < b.created_at_;
                             }
-                            return a.id < b.id;
+                            if ( depths[a.id_] != depths[b.id_] )
+                            {
+                                return depths[a.id_] < depths[b.id_];
+                            }
+                            return a.id_ < b.id_;
                         } );
     return result;
 }
@@ -625,7 +693,7 @@ FormationRevisionStore::list( std::vector< FormationRevisionProblem > * problems
 std::optional< FormationRevision >
 FormationRevisionStore::find( const QString & id ) const
 {
-    if ( ! isValidId( id )
+    if ( ! is_valid_id( id )
          || ! QFileInfo( confPath( id ) ).isFile() )
     {
         return std::nullopt;
@@ -635,7 +703,7 @@ FormationRevisionStore::find( const QString & id ) const
     FormationRevision rev;
     if ( ! read_json_object( metaPath( id ), &obj, nullptr )
          || ! revision_from_json( obj, &rev, nullptr )
-         || rev.id != id )
+         || rev.id_ != id )
     {
         return std::nullopt;
     }
@@ -649,11 +717,11 @@ FormationRevisionStore::add( FormationRevision * revision,
                              const QByteArray & conf,
                              QString * error )
 {
-    if ( ! revision->created.isValid() )
+    if ( ! revision->created_at_.isValid() )
     {
-        revision->created = QDateTime::currentDateTimeUtc();
+        revision->created_at_ = QDateTime::currentDateTimeUtc();
     }
-    revision->created = revision->created.toUTC();
+    revision->created_at_ = revision->created_at_.toUTC();
 
     if ( ! QDir().mkpath( M_root ) )
     {
@@ -661,20 +729,20 @@ FormationRevisionStore::add( FormationRevision * revision,
         return false;
     }
 
-    if ( revision->id.isEmpty() )
+    if ( revision->id_.isEmpty() )
     {
         for ( int i = 0; i < ID_TRIES; ++i )
         {
-            const QString id = newId( revision->created );
+            const QString id = make_random_id( revision->created_at_ );
             if ( ! QFileInfo::exists( metaPath( id ) )
                  && ! QFileInfo::exists( confPath( id ) ) )
             {
-                revision->id = id;
+                revision->id_ = id;
                 break;
             }
         }
 
-        if ( revision->id.isEmpty() )
+        if ( revision->id_.isEmpty() )
         {
             set_error( error, QStringLiteral( "Could not make a new revision ID" ) );
             return false;
@@ -682,29 +750,29 @@ FormationRevisionStore::add( FormationRevision * revision,
     }
     else
     {
-        if ( ! isValidId( revision->id ) )
+        if ( ! is_valid_id( revision->id_ ) )
         {
-            set_error( error, QStringLiteral( "Illegal revision ID %1" ).arg( revision->id ) );
+            set_error( error, QStringLiteral( "Illegal revision ID %1" ).arg( revision->id_ ) );
             return false;
         }
 
-        if ( QFileInfo::exists( metaPath( revision->id ) )
-             || QFileInfo::exists( confPath( revision->id ) ) )
+        if ( QFileInfo::exists( metaPath( revision->id_ ) )
+             || QFileInfo::exists( confPath( revision->id_ ) ) )
         {
-            set_error( error, QStringLiteral( "The revision %1 already exists" ).arg( revision->id ) );
+            set_error( error, QStringLiteral( "The revision %1 already exists" ).arg( revision->id_ ) );
             return false;
         }
     }
 
     // the formation file first, the metadata last (S6)
-    if ( ! write_file( confPath( revision->id ), conf, error ) )
+    if ( ! write_file( confPath( revision->id_ ), conf, error ) )
     {
         return false;
     }
 
-    if ( ! write_file( metaPath( revision->id ), json_bytes( revision_to_json( *revision ) ), error ) )
+    if ( ! write_file( metaPath( revision->id_ ), json_bytes( revision_to_json( *revision ) ), error ) )
     {
-        QFile::remove( confPath( revision->id ) );
+        QFile::remove( confPath( revision->id_ ) );
         return false;
     }
 
@@ -725,8 +793,8 @@ FormationRevisionStore::updateMemo( const QString & id,
         return false;
     }
 
-    rev->memo = memo;
-    rev->memoUpdated = time.toUTC();
+    rev->memo_ = memo;
+    rev->memo_updated_at_ = time.toUTC();
     return write_file( metaPath( id ), json_bytes( revision_to_json( *rev ) ), error );
 }
 
@@ -735,7 +803,7 @@ bool
 FormationRevisionStore::remove( const QString & id,
                                 QString * error )
 {
-    if ( ! isValidId( id )
+    if ( ! is_valid_id( id )
          || ( ! QFileInfo::exists( metaPath( id ) )
               && ! QFileInfo::exists( confPath( id ) ) ) )
     {
@@ -752,7 +820,7 @@ FormationRevisionStore::remove( const QString & id,
     }
 
     QDir dir( M_root );
-    const QStringList note_files = dir.entryList( QStringList() << id + QStringLiteral( ".note-*.json" ),
+    const QStringList note_files = dir.entryList( QStringList() << id + QStringLiteral( ".note_-*.json" ),
                                                   QDir::Files | QDir::Hidden );
     for ( const QString & name : note_files )
     {
@@ -798,21 +866,21 @@ FormationRevisionStore::exportConf( const QString & id,
 /*-------------------------------------------------------------------*/
 std::vector< FormationRevisionNote >
 FormationRevisionStore::notes( const QString & revision_id,
-                               std::vector< FormationRevisionProblem > * problems ) const
+                               std::vector< Problem > * problems ) const
 {
     std::vector< FormationRevisionNote > result;
-    if ( ! isValidId( revision_id )
+    if ( ! is_valid_id( revision_id )
          || ! exists() )
     {
         return result;
     }
 
     static const QRegularExpression note_re( QStringLiteral( "^(" ) + ID_PATTERN
-                                             + QStringLiteral( ")\\.note-(" ) + ID_PATTERN
+                                             + QStringLiteral( ")\\.note_-(" ) + ID_PATTERN
                                              + QStringLiteral( ")\\.json$" ) );
 
     const QDir dir( M_root );
-    const QStringList names = dir.entryList( QStringList() << revision_id + QStringLiteral( ".note-*.json" ),
+    const QStringList names = dir.entryList( QStringList() << revision_id + QStringLiteral( ".note_-*.json" ),
                                              QDir::Files | QDir::Hidden, QDir::Name );
     for ( const QString & name : names )
     {
@@ -836,8 +904,8 @@ FormationRevisionStore::notes( const QString & revision_id,
             continue;
         }
 
-        if ( note.id != m.captured( 2 )
-             || note.revision != revision_id )
+        if ( note.id_ != m.captured( 2 )
+             || note.revision_ != revision_id )
         {
             if ( problems )
             {
@@ -853,11 +921,11 @@ FormationRevisionStore::notes( const QString & revision_id,
                       []( const FormationRevisionNote & a,
                           const FormationRevisionNote & b )
                         {
-                            if ( a.created != b.created )
+                            if ( a.created_at_ != b.created_at_ )
                             {
-                                return a.created < b.created;
+                                return a.created_at_ < b.created_at_;
                             }
-                            return a.id < b.id;
+                            return a.id_ < b.id_;
                         } );
     return result;
 }
@@ -867,44 +935,44 @@ bool
 FormationRevisionStore::addNote( FormationRevisionNote * note,
                                  QString * error )
 {
-    if ( ! find( note->revision ) )
+    if ( ! find( note->revision_ ) )
     {
-        set_error( error, QStringLiteral( "No revision %1" ).arg( note->revision ) );
+        set_error( error, QStringLiteral( "No revision %1" ).arg( note->revision_ ) );
         return false;
     }
 
-    if ( ! note->created.isValid() )
+    if ( ! note->created_at_.isValid() )
     {
-        note->created = QDateTime::currentDateTimeUtc();
+        note->created_at_ = QDateTime::currentDateTimeUtc();
     }
-    note->created = note->created.toUTC();
+    note->created_at_ = note->created_at_.toUTC();
 
-    if ( note->id.isEmpty() )
+    if ( note->id_.isEmpty() )
     {
         for ( int i = 0; i < ID_TRIES; ++i )
         {
-            const QString id = newId( note->created );
-            if ( ! QFileInfo::exists( notePath( note->revision, id ) ) )
+            const QString id = make_random_id( note->created_at_ );
+            if ( ! QFileInfo::exists( notePath( note->revision_, id ) ) )
             {
-                note->id = id;
+                note->id_ = id;
                 break;
             }
         }
 
-        if ( note->id.isEmpty() )
+        if ( note->id_.isEmpty() )
         {
             set_error( error, QStringLiteral( "Could not make a new note ID" ) );
             return false;
         }
     }
-    else if ( ! isValidId( note->id )
-              || QFileInfo::exists( notePath( note->revision, note->id ) ) )
+    else if ( ! is_valid_id( note->id_ )
+              || QFileInfo::exists( notePath( note->revision_, note->id_ ) ) )
     {
-        set_error( error, QStringLiteral( "Illegal or used note ID %1" ).arg( note->id ) );
+        set_error( error, QStringLiteral( "Illegal or used note ID %1" ).arg( note->id_ ) );
         return false;
     }
 
-    return write_file( notePath( note->revision, note->id ),
+    return write_file( notePath( note->revision_, note->id_ ),
                        json_bytes( note_to_json( *note ) ),
                        error );
 }
@@ -917,8 +985,8 @@ FormationRevisionStore::updateNote( const QString & revision_id,
                                     const QDateTime & time,
                                     QString * error )
 {
-    if ( ! isValidId( revision_id )
-         || ! isValidId( note_id ) )
+    if ( ! is_valid_id( revision_id )
+         || ! is_valid_id( note_id ) )
     {
         set_error( error, QStringLiteral( "Illegal ID" ) );
         return false;
@@ -933,8 +1001,8 @@ FormationRevisionStore::updateNote( const QString & revision_id,
         return false;
     }
 
-    note.text = text;
-    note.updated = time.toUTC();
+    note.text_ = text;
+    note.updated_at_ = time.toUTC();
     return write_file( path, json_bytes( note_to_json( note ) ), error );
 }
 
@@ -944,8 +1012,8 @@ FormationRevisionStore::removeNote( const QString & revision_id,
                                     const QString & note_id,
                                     QString * error )
 {
-    if ( ! isValidId( revision_id )
-         || ! isValidId( note_id ) )
+    if ( ! is_valid_id( revision_id )
+         || ! is_valid_id( note_id ) )
     {
         set_error( error, QStringLiteral( "Illegal ID" ) );
         return false;

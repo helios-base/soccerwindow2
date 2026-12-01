@@ -61,7 +61,6 @@ public:
 private:
 
     std::string M_filepath;
-    std::string M_saved_datetime; //!< YYYYmmdd-HHMMSS
 
     rcsc::FormationData::Data M_current_state; //!< current state on the edit canvas.
 

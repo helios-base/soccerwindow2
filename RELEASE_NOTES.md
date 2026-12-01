@@ -222,6 +222,28 @@ This file summarizes new features and major changes as they are merged.
   (including the automatic backup), an example of the work, the keys, and troubleshooting.
   The screenshots in `docs/images/` are taken by `capture_formation_editor` (built with CMake) on the offscreen platform,
   and the test `formation_editor_capture` runs it with the test formation.
+- Revision history of formations in the formation editor (2026-11-30, `docs/plan/2026-11-30-00_formation-revision-history.md`):
+  - Saving a formation with changed contents records a revision in the hidden directory `.formation-history/<file name>/`
+    next to the formation file (e.g. `formations-dt/.formation-history/normal-formation.conf/`), independently of Git.
+    A revision is a copy of the file saved (`<ID>.conf`) and its metadata (`<ID>.json`): the time, the author (the login name),
+    the parent revision, the summary of the changes, and the memo.
+    See "Files of the Revision History" in `docs/formation-editor.en.md` (Japanese: `docs/formation-editor.md`) to read the files.
+  - Saving shows a dialog to write the memo of the intent of the change, with the summary of the changes
+    (the data added, removed, changed, or reordered, and the changed roles). The memo can be empty, and Cancel cancels the save
+    (also when the save is asked by "Data is changed. Save?" at Close, New formation, Open formation, or quitting soccerwindow2).
+    A save without a change of the contents (only the version changes) shows no dialog and records no revision.
+  - Repeated saves for the same intent can be grouped into one change: "Continue the change of the previous revision" in the dialog
+    is checked when the formation editor saves the same file again without opening it again. The revision of each save is kept.
+  - The contents changed outside the formation editor (e.g. by Git or by hand) are recorded as an "external" revision
+    when the file is opened (if it has a history) or before they are overwritten by a save, so that they are not lost.
+    Opening a file without a history writes nothing: the history starts at the first save.
+  - Save As to another file starts a new history, which records the file saved as it ("origin").
+  - If the revision cannot be recorded (e.g. the directory cannot be written), the formation is still saved and a warning is shown.
+  - The history can be committed to Git (the files of two histories can be merged without conflicts), or ignored by `.gitignore`
+    (`.formation-history/`). A build that copies the whole directory of the formations (e.g. `file(COPY formations-dt ...)` of HELIOS-Base)
+    copies the history too.
+  - The automatic backup (the copies `<file>_<date and time>` next to the formation file) is no longer made: the history replaces it.
+  - New tests: `formation_contents`, `formation_revision_store`, `formation_revision_tracker`, and `formation_revision_window`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

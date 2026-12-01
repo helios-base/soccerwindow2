@@ -44,6 +44,7 @@
 #include "main_data.h"
 #include "options.h"
 
+#include "modal_closer.h"
 #include "test_environment.h"
 
 #include <cmath>
@@ -58,62 +59,6 @@ namespace {
 
 //! the formation of the tests (see test_formation_edit_history.cpp)
 const QByteArray CONF = SOCCERWINDOW2_TEST_DATA_DIR "/formation_undo.conf";
-
-/*!
-  closes the modal dialogs shown while it lives, and records their classes:
-  an input dialog (New formation) is accepted, a message box is answered by
-  the given button if any, and the others are rejected.
-  A test fails, instead of waiting forever, if an unexpected warning is shown.
-*/
-class ModalCloser
-    : public QObject {
-private:
-    QTimer M_timer;
-    QStringList M_closed;
-    QMessageBox::StandardButton M_message_answer;
-
-public:
-    explicit
-    ModalCloser( const QMessageBox::StandardButton message_answer = QMessageBox::NoButton )
-        : M_message_answer( message_answer )
-      {
-          connect( &M_timer, &QTimer::timeout,
-                   [this]()
-                     {
-                         QWidget * w = QApplication::activeModalWidget();
-                         if ( ! w )
-                         {
-                             return;
-                         }
-                         M_closed << QString::fromLatin1( w->metaObject()->className() );
-                         QMessageBox * box = qobject_cast< QMessageBox * >( w );
-                         if ( QInputDialog * input = qobject_cast< QInputDialog * >( w ) )
-                         {
-                             input->accept();
-                         }
-                         else if ( box
-                                   && M_message_answer != QMessageBox::NoButton
-                                   && box->button( M_message_answer ) )
-                         {
-                             box->button( M_message_answer )->click();
-                         }
-                         else if ( QDialog * dialog = qobject_cast< QDialog * >( w ) )
-                         {
-                             dialog->reject();
-                         }
-                         else
-                         {
-                             w->close();
-                         }
-                     } );
-          M_timer.start( 20 );
-      }
-
-    const QStringList & closed() const
-      {
-          return M_closed;
-      }
-};
 
 //! the ball, the players and the index on the field, as a text to compare
 QString
@@ -232,7 +177,6 @@ private slots:
           opt.setFeditPlayerAutoMove( false );
           opt.setFeditDataAutoSelect( false );
           opt.setFeditBallSyncMove( false );
-          opt.setFeditAutoBackup( false );
 
           M_window->show();
           QVERIFY( QTest::qWaitForWindowExposed( M_window.get() ) );

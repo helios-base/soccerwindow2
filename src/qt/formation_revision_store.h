@@ -49,31 +49,32 @@ struct FormationContents;
   (docs/plan/2026-11-30-00_formation-revision-history.md S3)
 */
 struct FormationRevision {
-    QString id; //!< the revision ID (S2)
-    QString kind; //!< "save", "external" or "imported"
-    QDateTime created; //!< the time recorded, in UTC
-    QString author; //!< the login name of the user (S23)
-    QString file; //!< the file name of the formation (no directory)
-    QString confVersion; //!< the "version" written in the formation file
-    QString method; //!< the method name of the formation
-    QString contentsHash; //!< FormationRevisionStore::contentsHash() or rawHash() (S5)
-    QString parent; //!< the ID of the parent revision, or empty (S8)
-    QString memo; //!< the memo of the intent, written at the save (D4)
-    QDateTime memoUpdated; //!< the time the memo was changed after the save, or invalid
-    QString summary; //!< the text of the summary of the changes (S13)
-    QString summaryAgainst; //!< the ID of the revision the summary was made against, or empty
-    bool continues = false; //!< true if it belongs to the change of the parent (S25)
-    QString restoredFrom; //!< the ID of the revision restored before the save, or empty (S15)
-    QString originFile; //!< the file saved as this file, relative to this history, or empty (S10)
-    QString originRevision; //!< the revision of the origin file, or empty (S10)
-    QString source; //!< the name of the imported backup file, or empty (S19)
+    QString id_; //!< the revision ID (S2)
+    QString kind_; //!< "save", "external" or "imported"
+    QDateTime created_at_; //!< the time recorded, in UTC
+    QString author_; //!< the login name of the user (S23)
+    QString file_; //!< the file name of the formation (no directory)
+    QString conf_version_; //!< the "version" written in the formation file
+    QString method_; //!< the method name of the formation
+    QString contents_hash_; //!< FormationRevisionStore::make_contents_hash() or make_raw_hash() (S5)
+    QString parent_; //!< the ID of the parent revision, or empty (S8)
+    QString memo_; //!< the memo of the intent, written at the save (D4)
+    QDateTime memo_updated_at_; //!< the time the memo was changed after the save, or invalid
+    QString summary_; //!< the text of the summary of the changes (S13)
+    QString summary_against_; //!< the ID of the revision the summary was made against, or empty
+    bool continues_ = false; //!< true if it belongs to the change of the parent (S25)
+    QString restored_from_; //!< the ID of the revision restored before the save, or empty (S15)
+    QString origin_file_; //!< the file saved as this file, relative to this history, or empty (S10)
+    QString origin_revision_; //!< the revision of the origin file, or empty (S10)
+    QString source_; //!< the name of the imported backup file, or empty (S19)
 
     /*!
       the keys of the metadata that are not known (e.g. those of a newer
-      format), and the format if it is newer. They are written back when the
+      schema version), and the schema version if it is newer. They are
+      written back when the
       metadata is rewritten. (S3)
     */
-    QJsonObject unknown;
+    QJsonObject unknown_;
 };
 
 /*!
@@ -82,43 +83,49 @@ struct FormationRevision {
   found by games (S4)
 */
 struct FormationRevisionNote {
-    QString id; //!< the note ID (the same form as the revision ID)
-    QString revision; //!< the ID of the revision
-    QString author; //!< the login name of the user
-    QDateTime created; //!< the time added, in UTC
-    QDateTime updated; //!< the time changed, or invalid
-    QString text; //!< the text of the note
-    QJsonObject unknown; //!< the keys that are not known, and a newer format
-};
-
-/*!
-  \struct FormationRevisionProblem
-  \brief a file in the store that could not be used (S6)
-*/
-struct FormationRevisionProblem {
-    QString file; //!< the file name
-    QString reason; //!< why it could not be used
+    QString id_; //!< the note ID (the same form as the revision ID)
+    QString revision_; //!< the ID of the revision
+    QString author_; //!< the login name of the user
+    QDateTime created_at_; //!< the time added, in UTC
+    QDateTime updated_at_; //!< the time changed, or invalid
+    QString text_; //!< the text of the note
+    QJsonObject unknown_; //!< the keys that are not known, and a newer schema version
 };
 
 /*!
   \class FormationRevisionStore
   \brief the revisions of a formation file in a directory (S1-S6). A
   revision is a pair of files: ID.conf (the formation file as it was saved)
-  and ID.json (the metadata). A note is a file ID.note-NOTEID.json. There is
+  and ID.json (the metadata). A note is a file ID.note_-NOTEID.json. There is
   no index file: the revisions are listed by reading the directory, so that
   the files of two histories can be merged (e.g. by Git) without conflicts.
 */
 class FormationRevisionStore {
 public:
 
-    //! the format of the metadata and the notes written by this program
-    static const int FORMAT;
+    /*!
+      \struct FormationRevisionStore::Problem
+      \brief a file in the store that could not be used (S6)
+    */
+    struct Problem {
+        QString file_; //!< the file name
+        QString reason_; //!< why it could not be used
+    };
+
+    /*!
+      the version of the schema (the keys and their meanings) of the
+      metadata and the notes written by this program: the key
+      "schema_version". It is raised when the schema is changed, so that a
+      reader can tell which schema a file follows. It is not the format of
+      the formation file, nor its "version".
+    */
+    static const int SCHEMA_VERSION;
 
     /*!
       \brief get the name of the history directory made next to a formation
       file: ".formation-history"
     */
-    static QString historyDirName();
+    static QString history_dir_name();
 
     /*!
       \brief get the directory of the history of a formation file (S1):
@@ -126,36 +133,36 @@ public:
       \param conf_path the path of the formation file
       \return the absolute path of the directory
     */
-    static QString defaultRoot( const QString & conf_path );
+    static QString make_default_root( const QString & conf_path );
 
     /*!
       \brief make a revision ID (S2): the time in UTC to the second and 8
       hexadecimal digits, e.g. 20261130T033456Z-3f9a2c7e
     */
-    static QString makeId( const QDateTime & time,
-                           const quint32 random );
+    static QString make_id( const QDateTime & time,
+                            const quint32 random );
 
     /*!
       \brief make a revision ID with a random number
     */
-    static QString newId( const QDateTime & time );
+    static QString make_random_id( const QDateTime & time );
 
     /*!
       \brief check if the string has the form of a revision ID
     */
-    static bool isValidId( const QString & id );
+    static bool is_valid_id( const QString & id );
 
     /*!
       \brief get the hash of the contents: "c1:" and the SHA-256 of the
-      canonical text (formation_contents_text()) in hexadecimal (S5)
+      canonical text (FormationContents::makeCanonicalText()) in hexadecimal (S5)
     */
-    static QString contentsHash( const FormationContents & contents );
+    static QString make_contents_hash( const FormationContents & contents );
 
     /*!
       \brief get the hash of a file that could not be read as a formation:
       "raw:" and the SHA-256 of the bytes in hexadecimal (S5)
     */
-    static QString rawHash( const QByteArray & bytes );
+    static QString make_raw_hash( const QByteArray & bytes );
 
 private:
 
@@ -166,7 +173,7 @@ public:
     /*!
       \brief create a store of a directory. Nothing is made until a revision
       is added.
-      \param root the directory, e.g. defaultRoot( conf_path ) (D2)
+      \param root the directory, e.g. make_default_root( conf_path ) (D2)
     */
     explicit
     FormationRevisionStore( const QString & root );
@@ -190,13 +197,14 @@ public:
                       const QString & note_id ) const;
 
     /*!
-      \brief list the revisions, in the order of the time recorded (and of
-      the IDs for the same time). The files that could not be used are
-      reported (S6); unknown files are ignored.
+      \brief list the revisions, in the order of the time recorded. The
+      revisions of the same time are in the order of the number of their
+      ancestors (a parent before its children), and of the IDs. The files
+      that could not be used are reported (S6); unknown files are ignored.
       \param problems the files that could not be used, if not null
       \return the revisions
     */
-    std::vector< FormationRevision > list( std::vector< FormationRevisionProblem > * problems = nullptr ) const;
+    std::vector< FormationRevision > list( std::vector< Problem > * problems = nullptr ) const;
 
     /*!
       \brief read a revision
@@ -258,7 +266,7 @@ public:
       \return the notes
     */
     std::vector< FormationRevisionNote > notes( const QString & revision_id,
-                                                std::vector< FormationRevisionProblem > * problems = nullptr ) const;
+                                                std::vector< Problem > * problems = nullptr ) const;
 
     /*!
       \brief add a note to a revision (S4)

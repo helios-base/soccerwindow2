@@ -41,7 +41,7 @@
   - Fit Model は、学習をやり直してフィールドの選手を模型の位置に動かすが、Undo の対象にしていない。
   - Editor メニューの「Formation Editor」(Ctrl+Alt+F) でエディタを隠すときは、保存を尋ねない (Close では尋ねる)。データは残り、次に表示したときに戻る。
   - 保存 (Save formation) で、既存のファイルへの書き込みに失敗すると、知らせずに「Save formation as...」のダイアログを開く。
-  - 自動のバックアップ (保存の前後にファイルの写しを作る) は常にオンで、切り替える UI もコマンドラインの引数もない (`Options::M_fedit_auto_backup` のコメントはモードの選択肢としている)。
+  - 自動のバックアップ (保存の前後にファイルの写しを作る) は常にオンで、切り替える UI もコマンドラインの引数もない (`Options::M_fedit_auto_backup` のコメントはモードの選択肢としている)。→ (2026-11-30) `docs/plan/2026-11-30-00_formation-revision-history.md` の Phase 2 で、自動のバックアップをやめ、版の履歴で置き換えた (D6、S20)。
   - `DrawConfig` の `fedit_*` の色とフォントは、設定から読むだけで使われていない。描画 (`FormationEditorPainter`) は固定の色を使う。三角形分割を消したときは、背景のフォーメーションの頂点を前景の赤のペンで描く。`M_background_font_pen` も使われていない。Show Circumcircle は、Show Triangulation がオンのときだけ描かれる。
   - ファイルのダイアログの始めの場所 (`last_filepath`) は、Open formation でだけ覚える。保存、背景のフォーメーション、学習データのダイアログは場所を覚えない。
   - View の「Tool Bar」の項目は、ツールバーをほかの方法で隠したときに、チェックが合わなくなる。

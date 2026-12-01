@@ -70,13 +70,13 @@ FormationRevision
 saveRevision( const char * created )
 {
     FormationRevision rev;
-    rev.kind = QStringLiteral( "save" );
-    rev.created = utc( created );
-    rev.author = QStringLiteral( "tester" );
-    rev.file = QStringLiteral( "normal-formation.conf" );
-    rev.confVersion = QStringLiteral( "20261130-123456" );
-    rev.method = QStringLiteral( "DelaunayTriangulation" );
-    rev.contentsHash = QStringLiteral( "c1:0123" );
+    rev.kind_ = QStringLiteral( "save" );
+    rev.created_at_ = utc( created );
+    rev.author_ = QStringLiteral( "tester" );
+    rev.file_ = QStringLiteral( "normal-formation.conf" );
+    rev.conf_version_ = QStringLiteral( "20261130-123456" );
+    rev.method_ = QStringLiteral( "DelaunayTriangulation" );
+    rev.contents_hash_ = QStringLiteral( "c1:0123" );
     return rev;
 }
 
@@ -107,7 +107,7 @@ idsOf( const std::vector< FormationRevision > & revisions )
     QStringList ids;
     for ( const FormationRevision & rev : revisions )
     {
-        ids.push_back( rev.id );
+        ids.push_back( rev.id_ );
     }
     return ids;
 }
@@ -154,6 +154,7 @@ private slots:
     void memoKeepsUnknownKeys();
     void notes();
     void remove();
+    void sameTimeParentFirst();
     void problems();
     void explicitDuplicateId();
     void mergeTwoStores();
@@ -166,40 +167,44 @@ void
 TestFormationRevisionStore::ids()
 {
     const QDateTime time = utc( "2026-11-30T03:34:56.789Z" );
-    QCOMPARE( FormationRevisionStore::makeId( time, 0x3f9a2c7eu ),
+    QCOMPARE( FormationRevisionStore::make_id( time, 0x3f9a2c7eu ),
               QStringLiteral( "20261130T033456Z-3f9a2c7e" ) );
-    QCOMPARE( FormationRevisionStore::makeId( time, 0x1u ),
+    QCOMPARE( FormationRevisionStore::make_id( time, 0x1u ),
               QStringLiteral( "20261130T033456Z-00000001" ) );
     // a local time is written in UTC
-    QCOMPARE( FormationRevisionStore::makeId( time.toLocalTime(), 0x1u ),
+    QCOMPARE( FormationRevisionStore::make_id( time.toLocalTime(), 0x1u ),
               QStringLiteral( "20261130T033456Z-00000001" ) );
 
-    QVERIFY( FormationRevisionStore::isValidId( QStringLiteral( "20261130T033456Z-3f9a2c7e" ) ) );
-    QVERIFY( ! FormationRevisionStore::isValidId( QString() ) );
-    QVERIFY( ! FormationRevisionStore::isValidId( QStringLiteral( "20261130T033456Z-3f9a2c7" ) ) );
-    QVERIFY( ! FormationRevisionStore::isValidId( QStringLiteral( "20261130T033456Z-3F9A2C7E" ) ) );
-    QVERIFY( ! FormationRevisionStore::isValidId( QStringLiteral( "20261130T033456-3f9a2c7e" ) ) );
-    QVERIFY( ! FormationRevisionStore::isValidId( QStringLiteral( "../20261130T033456Z-3f9a2c7e" ) ) );
+    QVERIFY( FormationRevisionStore::is_valid_id( QStringLiteral( "20261130T033456Z-3f9a2c7e" ) ) );
+    QVERIFY( ! FormationRevisionStore::is_valid_id( QString() ) );
+    QVERIFY( ! FormationRevisionStore::is_valid_id( QStringLiteral( "20261130T033456Z-3f9a2c7" ) ) );
+    QVERIFY( ! FormationRevisionStore::is_valid_id( QStringLiteral( "20261130T033456Z-3F9A2C7E" ) ) );
+    QVERIFY( ! FormationRevisionStore::is_valid_id( QStringLiteral( "20261130T033456-3f9a2c7e" ) ) );
+    QVERIFY( ! FormationRevisionStore::is_valid_id( QStringLiteral( "../20261130T033456Z-3f9a2c7e" ) ) );
 
-    // the IDs of the same second do not collide
+    // the IDs of the same second differ by the random numbers. Whether they
+    // all differ is not checked: the 32 bits of the random numbers can
+    // collide (about once in 10000 for 1000 IDs), and add() makes another
+    // ID if it is used. All of 10 IDs are the same only if the random
+    // numbers are not used.
     QSet< QString > made;
-    for ( int i = 0; i < 1000; ++i )
+    for ( int i = 0; i < 10; ++i )
     {
-        const QString id = FormationRevisionStore::newId( time );
-        QVERIFY( FormationRevisionStore::isValidId( id ) );
+        const QString id = FormationRevisionStore::make_random_id( time );
+        QVERIFY( FormationRevisionStore::is_valid_id( id ) );
         QVERIFY( id.startsWith( QStringLiteral( "20261130T033456Z-" ) ) );
         made.insert( id );
     }
-    QCOMPARE( made.size(), 1000 );
+    QVERIFY( made.size() > 1 );
 }
 
 /*-------------------------------------------------------------------*/
 void
 TestFormationRevisionStore::defaultRoot()
 {
-    QCOMPARE( FormationRevisionStore::defaultRoot( QStringLiteral( "/a/b/normal-formation.conf" ) ),
+    QCOMPARE( FormationRevisionStore::make_default_root( QStringLiteral( "/a/b/normal-formation.conf" ) ),
               QStringLiteral( "/a/b/.formation-history/normal-formation.conf" ) );
-    QCOMPARE( FormationRevisionStore::defaultRoot( QStringLiteral( "formations/offense.conf" ) ),
+    QCOMPARE( FormationRevisionStore::make_default_root( QStringLiteral( "formations/offense.conf" ) ),
               QDir::current().absoluteFilePath( QStringLiteral( "formations" ) )
               + QStringLiteral( "/.formation-history/offense.conf" ) );
 }
@@ -208,20 +213,20 @@ TestFormationRevisionStore::defaultRoot()
 void
 TestFormationRevisionStore::hashes()
 {
-    const std::optional< FormationContents > contents = read_formation_contents( CONF );
+    const std::optional< FormationContents > contents = FormationContents::create_from_file( CONF );
     QVERIFY( contents );
 
-    const QString hash = FormationRevisionStore::contentsHash( *contents );
+    const QString hash = FormationRevisionStore::make_contents_hash( *contents );
     QVERIFY( hash.startsWith( QStringLiteral( "c1:" ) ) );
     QCOMPARE( hash.size(), 3 + 64 );
-    QCOMPARE( FormationRevisionStore::contentsHash( *contents ), hash );
+    QCOMPARE( FormationRevisionStore::make_contents_hash( *contents ), hash );
 
     FormationContents other = *contents;
     other.state_.role_names_[6] = "SideHalf";
-    QVERIFY( FormationRevisionStore::contentsHash( other ) != hash );
+    QVERIFY( FormationRevisionStore::make_contents_hash( other ) != hash );
 
     // the SHA-256 of "abc"
-    QCOMPARE( FormationRevisionStore::rawHash( "abc" ),
+    QCOMPARE( FormationRevisionStore::make_raw_hash( "abc" ),
               QStringLiteral( "raw:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ) );
 }
 
@@ -241,24 +246,24 @@ TestFormationRevisionStore::addAndList()
 
     // all the keys
     FormationRevision full = saveRevision( "2026-11-30T03:00:00.000Z" );
-    full.parent = QStringLiteral( "20261130T010000Z-00000001" );
-    full.memo = QStringLiteral( "意図: 守備のラインを下げる\n2 行目 \"引用\"" );
-    full.memoUpdated = utc( "2026-11-30T04:00:00.500Z" );
-    full.summary = QStringLiteral( "Data 5 -> 6: +1" );
-    full.summaryAgainst = full.parent;
-    full.continues = true;
-    full.restoredFrom = QStringLiteral( "20261129T000000Z-0000000a" );
-    full.originFile = QStringLiteral( "../offense.conf" );
-    full.originRevision = QStringLiteral( "20261128T000000Z-0000000b" );
-    full.source = QStringLiteral( "normal-formation.conf_20261128-090000" );
+    full.parent_ = QStringLiteral( "20261130T010000Z-00000001" );
+    full.memo_ = QStringLiteral( "意図: 守備のラインを下げる\n2 行目 \"引用\"" );
+    full.memo_updated_at_ = utc( "2026-11-30T04:00:00.500Z" );
+    full.summary_ = QStringLiteral( "Data 5 -> 6: +1" );
+    full.summary_against_ = full.parent_;
+    full.continues_ = true;
+    full.restored_from_ = QStringLiteral( "20261129T000000Z-0000000a" );
+    full.origin_file_ = QStringLiteral( "../offense.conf" );
+    full.origin_revision_ = QStringLiteral( "20261128T000000Z-0000000b" );
+    full.source_ = QStringLiteral( "normal-formation.conf_20261128-090000" );
 
     const QByteArray conf = "{ \"version\" : \"20261130-120000\" }\n";
     QString error;
     QVERIFY2( store.add( &full, conf, &error ), qPrintable( error ) );
-    QVERIFY( FormationRevisionStore::isValidId( full.id ) );
-    QVERIFY( full.id.startsWith( QStringLiteral( "20261130T030000Z-" ) ) );
+    QVERIFY( FormationRevisionStore::is_valid_id( full.id_ ) );
+    QVERIFY( full.id_.startsWith( QStringLiteral( "20261130T030000Z-" ) ) );
     QVERIFY( store.exists() );
-    QCOMPARE( readFile( store.confPath( full.id ) ), conf );
+    QCOMPARE( readFile( store.confPath( full.id_ ) ), conf );
 
     // the minimum, earlier
     FormationRevision first = saveRevision( "2026-11-30T01:00:00.000Z" );
@@ -266,43 +271,43 @@ TestFormationRevisionStore::addAndList()
 
     // the same time as the first, with an explicit ID after it
     FormationRevision second = saveRevision( "2026-11-30T01:00:00.000Z" );
-    second.kind = QStringLiteral( "external" );
-    second.id = QStringLiteral( "20261130T010000Z-ffffffff" );
+    second.kind_ = QStringLiteral( "external" );
+    second.id_ = QStringLiteral( "20261130T010000Z-ffffffff" );
     QVERIFY( store.add( &second, "second", &error ) );
 
-    std::vector< FormationRevisionProblem > problems;
+    std::vector< FormationRevisionStore::Problem > problems;
     const std::vector< FormationRevision > revisions = store.list( &problems );
     QVERIFY( problems.empty() );
-    QCOMPARE( idsOf( revisions ), QStringList() << first.id << second.id << full.id );
+    QCOMPARE( idsOf( revisions ), QStringList() << first.id_ << second.id_ << full.id_ );
 
     const FormationRevision & r = revisions[2];
-    QCOMPARE( r.id, full.id );
-    QCOMPARE( r.kind, QStringLiteral( "save" ) );
-    QCOMPARE( r.created, full.created );
-    QCOMPARE( r.author, QStringLiteral( "tester" ) );
-    QCOMPARE( r.file, QStringLiteral( "normal-formation.conf" ) );
-    QCOMPARE( r.confVersion, QStringLiteral( "20261130-123456" ) );
-    QCOMPARE( r.method, QStringLiteral( "DelaunayTriangulation" ) );
-    QCOMPARE( r.contentsHash, QStringLiteral( "c1:0123" ) );
-    QCOMPARE( r.parent, full.parent );
-    QCOMPARE( r.memo, full.memo );
-    QCOMPARE( r.memoUpdated, full.memoUpdated );
-    QCOMPARE( r.summary, full.summary );
-    QCOMPARE( r.summaryAgainst, full.summaryAgainst );
-    QCOMPARE( r.continues, true );
-    QCOMPARE( r.restoredFrom, full.restoredFrom );
-    QCOMPARE( r.originFile, full.originFile );
-    QCOMPARE( r.originRevision, full.originRevision );
-    QCOMPARE( r.source, full.source );
-    QVERIFY( r.unknown.isEmpty() );
+    QCOMPARE( r.id_, full.id_ );
+    QCOMPARE( r.kind_, QStringLiteral( "save" ) );
+    QCOMPARE( r.created_at_, full.created_at_ );
+    QCOMPARE( r.author_, QStringLiteral( "tester" ) );
+    QCOMPARE( r.file_, QStringLiteral( "normal-formation.conf" ) );
+    QCOMPARE( r.conf_version_, QStringLiteral( "20261130-123456" ) );
+    QCOMPARE( r.method_, QStringLiteral( "DelaunayTriangulation" ) );
+    QCOMPARE( r.contents_hash_, QStringLiteral( "c1:0123" ) );
+    QCOMPARE( r.parent_, full.parent_ );
+    QCOMPARE( r.memo_, full.memo_ );
+    QCOMPARE( r.memo_updated_at_, full.memo_updated_at_ );
+    QCOMPARE( r.summary_, full.summary_ );
+    QCOMPARE( r.summary_against_, full.summary_against_ );
+    QCOMPARE( r.continues_, true );
+    QCOMPARE( r.restored_from_, full.restored_from_ );
+    QCOMPARE( r.origin_file_, full.origin_file_ );
+    QCOMPARE( r.origin_revision_, full.origin_revision_ );
+    QCOMPARE( r.source_, full.source_ );
+    QVERIFY( r.unknown_.isEmpty() );
 
     // the optional keys are not written when they are empty
-    const std::optional< FormationRevision > f = store.find( first.id );
+    const std::optional< FormationRevision > f = store.find( first.id_ );
     QVERIFY( f );
-    QCOMPARE( f->continues, false );
-    QVERIFY( ! f->memoUpdated.isValid() );
-    const QByteArray first_json = readFile( store.metaPath( first.id ) );
-    QVERIFY( ! first_json.contains( "memo_updated" ) );
+    QCOMPARE( f->continues_, false );
+    QVERIFY( ! f->memo_updated_at_.isValid() );
+    const QByteArray first_json = readFile( store.metaPath( first.id_ ) );
+    QVERIFY( ! first_json.contains( "memo_updated_at" ) );
     QVERIFY( ! first_json.contains( "restored_from" ) );
     QVERIFY( ! first_json.contains( "origin" ) );
     QVERIFY( ! first_json.contains( "source" ) );
@@ -316,9 +321,9 @@ TestFormationRevisionStore::jsonBytes()
     FormationRevisionStore store( newRoot() );
 
     FormationRevision rev = saveRevision( "2026-11-30T03:34:56.789Z" );
-    rev.id = QStringLiteral( "20261130T033456Z-3f9a2c7e" );
-    rev.memo = QStringLiteral( "意図" );
-    rev.summary = QStringLiteral( "First revision: 5 data" );
+    rev.id_ = QStringLiteral( "20261130T033456Z-3f9a2c7e" );
+    rev.memo_ = QStringLiteral( "意図" );
+    rev.summary_ = QStringLiteral( "First revision: 5 data" );
     QVERIFY( store.add( &rev, "conf" ) );
 
     const QByteArray expected =
@@ -327,39 +332,39 @@ TestFormationRevisionStore::jsonBytes()
         "    \"conf_version\": \"20261130-123456\",\n"
         "    \"contents_hash\": \"c1:0123\",\n"
         "    \"continues\": false,\n"
-        "    \"created\": \"2026-11-30T03:34:56.789Z\",\n"
+        "    \"created_at\": \"2026-11-30T03:34:56.789Z\",\n"
         "    \"file\": \"normal-formation.conf\",\n"
-        "    \"format\": 1,\n"
         "    \"id\": \"20261130T033456Z-3f9a2c7e\",\n"
         "    \"kind\": \"save\",\n"
         "    \"memo\": \"\xe6\x84\x8f\xe5\x9b\xb3\",\n"
         "    \"method\": \"DelaunayTriangulation\",\n"
         "    \"parent\": \"\",\n"
+        "    \"schema_version\": 1,\n"
         "    \"summary\": {\n"
         "        \"against\": \"\",\n"
         "        \"text\": \"First revision: 5 data\"\n"
         "    }\n"
         "}\n";
-    QCOMPARE( readFile( store.metaPath( rev.id ) ), expected );
+    QCOMPARE( readFile( store.metaPath( rev.id_ ) ), expected );
 
     FormationRevisionNote note;
-    note.revision = rev.id;
-    note.id = QStringLiteral( "20261201T000000Z-0000000c" );
-    note.author = QStringLiteral( "tester" );
-    note.created = utc( "2026-12-01T00:00:00.000Z" );
-    note.text = QStringLiteral( "Won 3-0" );
+    note.revision_ = rev.id_;
+    note.id_ = QStringLiteral( "20261201T000000Z-0000000c" );
+    note.author_ = QStringLiteral( "tester" );
+    note.created_at_ = utc( "2026-12-01T00:00:00.000Z" );
+    note.text_ = QStringLiteral( "Won 3-0" );
     QVERIFY( store.addNote( &note ) );
 
     const QByteArray expected_note =
         "{\n"
         "    \"author\": \"tester\",\n"
-        "    \"created\": \"2026-12-01T00:00:00.000Z\",\n"
-        "    \"format\": 1,\n"
+        "    \"created_at\": \"2026-12-01T00:00:00.000Z\",\n"
         "    \"id\": \"20261201T000000Z-0000000c\",\n"
         "    \"revision\": \"20261130T033456Z-3f9a2c7e\",\n"
+        "    \"schema_version\": 1,\n"
         "    \"text\": \"Won 3-0\"\n"
         "}\n";
-    QCOMPARE( readFile( store.notePath( rev.id, note.id ) ), expected_note );
+    QCOMPARE( readFile( store.notePath( rev.id_, note.id_ ) ), expected_note );
 }
 
 /*-------------------------------------------------------------------*/
@@ -369,31 +374,31 @@ TestFormationRevisionStore::memoKeepsUnknownKeys()
     FormationRevisionStore store( newRoot() );
 
     FormationRevision rev = saveRevision( "2026-11-30T03:00:00.000Z" );
-    rev.memo = QStringLiteral( "before" );
+    rev.memo_ = QStringLiteral( "before" );
     QVERIFY( store.add( &rev, "conf" ) );
 
-    // a newer program wrote a newer format with a new key
-    QJsonObject obj = QJsonDocument::fromJson( readFile( store.metaPath( rev.id ) ) ).object();
-    obj.insert( QStringLiteral( "format" ), 2 );
+    // a newer program wrote a newer schema version with a new key
+    QJsonObject obj = QJsonDocument::fromJson( readFile( store.metaPath( rev.id_ ) ) ).object();
+    obj.insert( QStringLiteral( "schema_version" ), 2 );
     obj.insert( QStringLiteral( "future_key" ), QJsonObject{ { QStringLiteral( "a" ), 1 } } );
-    QVERIFY( writeFile( store.metaPath( rev.id ), QJsonDocument( obj ).toJson() ) );
+    QVERIFY( writeFile( store.metaPath( rev.id_ ), QJsonDocument( obj ).toJson() ) );
 
-    const std::optional< FormationRevision > read = store.find( rev.id );
+    const std::optional< FormationRevision > read = store.find( rev.id_ );
     QVERIFY( read );
-    QCOMPARE( read->memo, QStringLiteral( "before" ) );
-    QVERIFY( read->unknown.contains( QStringLiteral( "future_key" ) ) );
+    QCOMPARE( read->memo_, QStringLiteral( "before" ) );
+    QVERIFY( read->unknown_.contains( QStringLiteral( "future_key" ) ) );
 
     QString error;
-    QVERIFY2( store.updateMemo( rev.id, QStringLiteral( "after" ), utc( "2026-11-30T05:00:00.000Z" ), &error ),
+    QVERIFY2( store.updateMemo( rev.id_, QStringLiteral( "after" ), utc( "2026-11-30T05:00:00.000Z" ), &error ),
               qPrintable( error ) );
 
-    const QJsonObject updated = QJsonDocument::fromJson( readFile( store.metaPath( rev.id ) ) ).object();
+    const QJsonObject updated = QJsonDocument::fromJson( readFile( store.metaPath( rev.id_ ) ) ).object();
     QCOMPARE( updated.value( QStringLiteral( "memo" ) ).toString(), QStringLiteral( "after" ) );
-    QCOMPARE( updated.value( QStringLiteral( "memo_updated" ) ).toString(),
+    QCOMPARE( updated.value( QStringLiteral( "memo_updated_at" ) ).toString(),
               QStringLiteral( "2026-11-30T05:00:00.000Z" ) );
-    QCOMPARE( updated.value( QStringLiteral( "format" ) ).toInt(), 2 );
+    QCOMPARE( updated.value( QStringLiteral( "schema_version" ) ).toInt(), 2 );
     QCOMPARE( updated.value( QStringLiteral( "future_key" ) ).toObject().value( QStringLiteral( "a" ) ).toInt(), 1 );
-    QCOMPARE( updated.value( QStringLiteral( "id" ) ).toString(), rev.id );
+    QCOMPARE( updated.value( QStringLiteral( "id" ) ).toString(), rev.id_ );
 
     QVERIFY( ! store.updateMemo( QStringLiteral( "20261130T000000Z-00000000" ), QStringLiteral( "x" ) ) );
 }
@@ -408,52 +413,52 @@ TestFormationRevisionStore::notes()
     QVERIFY( store.add( &rev, "conf" ) );
 
     FormationRevisionNote later;
-    later.revision = rev.id;
-    later.author = QStringLiteral( "tester" );
-    later.created = utc( "2026-12-01T10:00:00.000Z" );
-    later.text = QStringLiteral( "効果: 3-0 で勝った" );
+    later.revision_ = rev.id_;
+    later.author_ = QStringLiteral( "tester" );
+    later.created_at_ = utc( "2026-12-01T10:00:00.000Z" );
+    later.text_ = QStringLiteral( "効果: 3-0 で勝った" );
     QString error;
     QVERIFY2( store.addNote( &later, &error ), qPrintable( error ) );
-    QVERIFY( FormationRevisionStore::isValidId( later.id ) );
+    QVERIFY( FormationRevisionStore::is_valid_id( later.id_ ) );
 
     FormationRevisionNote earlier = later;
-    earlier.id.clear();
-    earlier.created = utc( "2026-12-01T09:00:00.000Z" );
-    earlier.text = QStringLiteral( "first note" );
+    earlier.id_.clear();
+    earlier.created_at_ = utc( "2026-12-01T09:00:00.000Z" );
+    earlier.text_ = QStringLiteral( "first note" );
     QVERIFY( store.addNote( &earlier ) );
 
     // one file for each note (S4)
-    QVERIFY( QFileInfo::exists( store.notePath( rev.id, later.id ) ) );
-    QVERIFY( QFileInfo::exists( store.notePath( rev.id, earlier.id ) ) );
-    QVERIFY( readFile( store.metaPath( rev.id ) ).indexOf( "first note" ) < 0 );
+    QVERIFY( QFileInfo::exists( store.notePath( rev.id_, later.id_ ) ) );
+    QVERIFY( QFileInfo::exists( store.notePath( rev.id_, earlier.id_ ) ) );
+    QVERIFY( readFile( store.metaPath( rev.id_ ) ).indexOf( "first note" ) < 0 );
 
-    std::vector< FormationRevisionNote > notes = store.notes( rev.id );
+    std::vector< FormationRevisionNote > notes = store.notes( rev.id_ );
     QCOMPARE( notes.size(), std::size_t( 2 ) );
-    QCOMPARE( notes[0].id, earlier.id );
-    QCOMPARE( notes[1].id, later.id );
-    QCOMPARE( notes[1].text, QStringLiteral( "効果: 3-0 で勝った" ) );
-    QCOMPARE( notes[1].author, QStringLiteral( "tester" ) );
-    QVERIFY( ! notes[1].updated.isValid() );
+    QCOMPARE( notes[0].id_, earlier.id_ );
+    QCOMPARE( notes[1].id_, later.id_ );
+    QCOMPARE( notes[1].text_, QStringLiteral( "効果: 3-0 で勝った" ) );
+    QCOMPARE( notes[1].author_, QStringLiteral( "tester" ) );
+    QVERIFY( ! notes[1].updated_at_.isValid() );
 
-    QVERIFY( store.updateNote( rev.id, later.id, QStringLiteral( "changed" ), utc( "2026-12-02T00:00:00.000Z" ) ) );
-    notes = store.notes( rev.id );
-    QCOMPARE( notes[1].text, QStringLiteral( "changed" ) );
-    QCOMPARE( notes[1].updated, utc( "2026-12-02T00:00:00.000Z" ) );
-    QCOMPARE( notes[1].created, later.created );
+    QVERIFY( store.updateNote( rev.id_, later.id_, QStringLiteral( "changed" ), utc( "2026-12-02T00:00:00.000Z" ) ) );
+    notes = store.notes( rev.id_ );
+    QCOMPARE( notes[1].text_, QStringLiteral( "changed" ) );
+    QCOMPARE( notes[1].updated_at_, utc( "2026-12-02T00:00:00.000Z" ) );
+    QCOMPARE( notes[1].created_at_, later.created_at_ );
 
-    QVERIFY( store.removeNote( rev.id, earlier.id ) );
-    QVERIFY( ! QFileInfo::exists( store.notePath( rev.id, earlier.id ) ) );
-    notes = store.notes( rev.id );
+    QVERIFY( store.removeNote( rev.id_, earlier.id_ ) );
+    QVERIFY( ! QFileInfo::exists( store.notePath( rev.id_, earlier.id_ ) ) );
+    notes = store.notes( rev.id_ );
     QCOMPARE( notes.size(), std::size_t( 1 ) );
-    QCOMPARE( notes[0].id, later.id );
+    QCOMPARE( notes[0].id_, later.id_ );
 
-    QVERIFY( ! store.removeNote( rev.id, earlier.id ) );
-    QVERIFY( ! store.updateNote( rev.id, earlier.id, QStringLiteral( "x" ) ) );
+    QVERIFY( ! store.removeNote( rev.id_, earlier.id_ ) );
+    QVERIFY( ! store.updateNote( rev.id_, earlier.id_, QStringLiteral( "x" ) ) );
 
     // a note needs its revision
     FormationRevisionNote orphan;
-    orphan.revision = QStringLiteral( "20261130T000000Z-00000000" );
-    orphan.text = QStringLiteral( "x" );
+    orphan.revision_ = QStringLiteral( "20261130T000000Z-00000000" );
+    orphan.text_ = QStringLiteral( "x" );
     QVERIFY( ! store.addNote( &orphan, &error ) );
     QVERIFY( ! error.isEmpty() );
 }
@@ -467,35 +472,67 @@ TestFormationRevisionStore::remove()
     FormationRevision a = saveRevision( "2026-11-30T01:00:00.000Z" );
     QVERIFY( store.add( &a, "a" ) );
     FormationRevision b = saveRevision( "2026-11-30T02:00:00.000Z" );
-    b.parent = a.id;
+    b.parent_ = a.id_;
     QVERIFY( store.add( &b, "b" ) );
 
     FormationRevisionNote note;
-    note.revision = a.id;
-    note.text = QStringLiteral( "note" );
+    note.revision_ = a.id_;
+    note.text_ = QStringLiteral( "note" );
     QVERIFY( store.addNote( &note ) );
 
     FormationRevisionNote note_b;
-    note_b.revision = b.id;
-    note_b.text = QStringLiteral( "note of b" );
+    note_b.revision_ = b.id_;
+    note_b.text_ = QStringLiteral( "note of b" );
     QVERIFY( store.addNote( &note_b ) );
 
     QString error;
-    QVERIFY2( store.remove( a.id, &error ), qPrintable( error ) );
-    QVERIFY( ! QFileInfo::exists( store.metaPath( a.id ) ) );
-    QVERIFY( ! QFileInfo::exists( store.confPath( a.id ) ) );
-    QVERIFY( ! QFileInfo::exists( store.notePath( a.id, note.id ) ) );
+    QVERIFY2( store.remove( a.id_, &error ), qPrintable( error ) );
+    QVERIFY( ! QFileInfo::exists( store.metaPath( a.id_ ) ) );
+    QVERIFY( ! QFileInfo::exists( store.confPath( a.id_ ) ) );
+    QVERIFY( ! QFileInfo::exists( store.notePath( a.id_, note.id_ ) ) );
 
     // the other revision is not changed
-    QCOMPARE( readFile( store.confPath( b.id ) ), QByteArray( "b" ) );
-    QVERIFY( QFileInfo::exists( store.notePath( b.id, note_b.id ) ) );
-    std::vector< FormationRevisionProblem > problems;
+    QCOMPARE( readFile( store.confPath( b.id_ ) ), QByteArray( "b" ) );
+    QVERIFY( QFileInfo::exists( store.notePath( b.id_, note_b.id_ ) ) );
+    std::vector< FormationRevisionStore::Problem > problems;
     const std::vector< FormationRevision > revisions = store.list( &problems );
     QVERIFY( problems.empty() );
-    QCOMPARE( idsOf( revisions ), QStringList() << b.id );
-    QCOMPARE( revisions[0].parent, a.id ); // not rewritten (S17)
+    QCOMPARE( idsOf( revisions ), QStringList() << b.id_ );
+    QCOMPARE( revisions[0].parent_, a.id_ ); // not rewritten (S17)
 
-    QVERIFY( ! store.remove( a.id ) );
+    QVERIFY( ! store.remove( a.id_ ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestFormationRevisionStore::sameTimeParentFirst()
+{
+    // the external revision and the save after it can be recorded in the
+    // same millisecond: the parent comes first, whatever the IDs are
+    FormationRevisionStore store( newRoot() );
+
+    FormationRevision parent = saveRevision( "2026-11-30T01:00:00.000Z" );
+    parent.id_ = QStringLiteral( "20261130T010000Z-ffffffff" );
+    QVERIFY( store.add( &parent, "parent" ) );
+
+    FormationRevision child = saveRevision( "2026-11-30T01:00:00.000Z" );
+    child.id_ = QStringLiteral( "20261130T010000Z-00000001" );
+    child.parent_ = parent.id_;
+    QVERIFY( store.add( &child, "child" ) );
+
+    FormationRevision grandchild = saveRevision( "2026-11-30T01:00:00.000Z" );
+    grandchild.id_ = QStringLiteral( "20261130T010000Z-00000000" );
+    grandchild.parent_ = child.id_;
+    QVERIFY( store.add( &grandchild, "grandchild" ) );
+
+    // the time first
+    FormationRevision earlier = saveRevision( "2026-11-30T00:59:59.999Z" );
+    earlier.id_ = QStringLiteral( "20261130T005959Z-fffffffe" );
+    earlier.parent_ = grandchild.id_;
+    QVERIFY( store.add( &earlier, "earlier" ) );
+
+    QCOMPARE( idsOf( store.list() ),
+              QStringList() << earlier.id_ << parent.id_ << child.id_ << grandchild.id_ );
 }
 
 /*-------------------------------------------------------------------*/
@@ -511,12 +548,12 @@ TestFormationRevisionStore::problems()
     // broken JSON
     const QString broken = QStringLiteral( "20261130T020000Z-00000002" );
     QVERIFY( writeFile( store.confPath( broken ), "conf" ) );
-    QVERIFY( writeFile( store.metaPath( broken ), "{ \"format\" : 1, " ) );
+    QVERIFY( writeFile( store.metaPath( broken ), "{ \"schema_version\" : 1, " ) );
 
     // the ID differs from the file name (e.g. copied by hand)
     const QString copied = QStringLiteral( "20261130T030000Z-00000003" );
     QVERIFY( writeFile( store.confPath( copied ), "conf" ) );
-    QVERIFY( QFile::copy( store.metaPath( good.id ), store.metaPath( copied ) ) );
+    QVERIFY( QFile::copy( store.metaPath( good.id_ ), store.metaPath( copied ) ) );
 
     // no metadata
     const QString no_meta = QStringLiteral( "20261130T040000Z-00000004" );
@@ -525,40 +562,40 @@ TestFormationRevisionStore::problems()
     // no formation file
     FormationRevision no_conf = saveRevision( "2026-11-30T05:00:00.000Z" );
     QVERIFY( store.add( &no_conf, "conf" ) );
-    QVERIFY( QFile::remove( store.confPath( no_conf.id ) ) );
+    QVERIFY( QFile::remove( store.confPath( no_conf.id_ ) ) );
 
     // a note without its revision
-    const QString orphan_note = no_meta + QStringLiteral( ".note-20261130T060000Z-00000006.json" );
+    const QString orphan_note = no_meta + QStringLiteral( ".note_-20261130T060000Z-00000006.json" );
     QVERIFY( writeFile( QDir( root ).filePath( orphan_note ), "{}" ) );
 
     // unknown files are ignored
     QVERIFY( writeFile( QDir( root ).filePath( QStringLiteral( "README.txt" ) ), "readme" ) );
     QVERIFY( writeFile( QDir( root ).filePath( QStringLiteral( "other.json" ) ), "{" ) );
-    QVERIFY( writeFile( QDir( root ).filePath( good.id + QStringLiteral( ".conf~" ) ), "backup" ) );
+    QVERIFY( writeFile( QDir( root ).filePath( good.id_ + QStringLiteral( ".conf~" ) ), "backup" ) );
 
-    std::vector< FormationRevisionProblem > problems;
+    std::vector< FormationRevisionStore::Problem > problems;
     const std::vector< FormationRevision > revisions = store.list( &problems );
-    QCOMPARE( idsOf( revisions ), QStringList() << good.id );
+    QCOMPARE( idsOf( revisions ), QStringList() << good.id_ );
 
     QStringList files;
-    for ( const FormationRevisionProblem & p : problems )
+    for ( const FormationRevisionStore::Problem & p : problems )
     {
-        QVERIFY( ! p.reason.isEmpty() );
-        files.push_back( p.file );
+        QVERIFY( ! p.reason_.isEmpty() );
+        files.push_back( p.file_ );
     }
     files.sort();
     QStringList expected;
     expected << broken + QStringLiteral( ".json" )
              << copied + QStringLiteral( ".json" )
              << no_meta + QStringLiteral( ".conf" )
-             << no_conf.id + QStringLiteral( ".json" )
+             << no_conf.id_ + QStringLiteral( ".json" )
              << orphan_note;
     expected.sort();
     QCOMPARE( files, expected );
 
     QVERIFY( ! store.find( broken ) );
     QVERIFY( ! store.find( copied ) );
-    QVERIFY( ! store.find( no_conf.id ) );
+    QVERIFY( ! store.find( no_conf.id_ ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -568,21 +605,21 @@ TestFormationRevisionStore::explicitDuplicateId()
     FormationRevisionStore store( newRoot() );
 
     FormationRevision rev = saveRevision( "2026-11-30T01:00:00.000Z" );
-    rev.id = QStringLiteral( "20261130T010000Z-00000001" );
-    rev.memo = QStringLiteral( "first" );
+    rev.id_ = QStringLiteral( "20261130T010000Z-00000001" );
+    rev.memo_ = QStringLiteral( "first" );
     QVERIFY( store.add( &rev, "first" ) );
-    const QByteArray meta = readFile( store.metaPath( rev.id ) );
+    const QByteArray meta = readFile( store.metaPath( rev.id_ ) );
 
     FormationRevision again = rev;
-    again.memo = QStringLiteral( "second" );
+    again.memo_ = QStringLiteral( "second" );
     QString error;
     QVERIFY( ! store.add( &again, "second", &error ) );
     QVERIFY( ! error.isEmpty() );
-    QCOMPARE( readFile( store.confPath( rev.id ) ), QByteArray( "first" ) );
-    QCOMPARE( readFile( store.metaPath( rev.id ) ), meta );
+    QCOMPARE( readFile( store.confPath( rev.id_ ) ), QByteArray( "first" ) );
+    QCOMPARE( readFile( store.metaPath( rev.id_ ) ), meta );
 
     FormationRevision illegal = rev;
-    illegal.id = QStringLiteral( "../x" );
+    illegal.id_ = QStringLiteral( "../x" );
     QVERIFY( ! store.add( &illegal, "x" ) );
 }
 
@@ -607,8 +644,8 @@ TestFormationRevisionStore::mergeTwoStores()
     QVERIFY( b.add( &b2, "b2" ) );
 
     FormationRevisionNote note;
-    note.revision = b1.id;
-    note.text = QStringLiteral( "note of b1" );
+    note.revision_ = b1.id_;
+    note.text_ = QStringLiteral( "note of b1" );
     QVERIFY( b.addNote( &note ) );
 
     for ( const QString & name : filesIn( root_b ) )
@@ -617,20 +654,20 @@ TestFormationRevisionStore::mergeTwoStores()
         QVERIFY( QFile::copy( QDir( root_b ).filePath( name ), QDir( root_a ).filePath( name ) ) );
     }
 
-    std::vector< FormationRevisionProblem > problems;
+    std::vector< FormationRevisionStore::Problem > problems;
     const std::vector< FormationRevision > revisions = a.list( &problems );
     QVERIFY( problems.empty() );
     QCOMPARE( revisions.size(), std::size_t( 4 ) );
 
-    const std::set< QString > ids = { a1.id, a2.id, b1.id, b2.id };
+    const std::set< QString > ids = { a1.id_, a2.id_, b1.id_, b2.id_ };
     QCOMPARE( ids.size(), std::size_t( 4 ) );
     for ( const FormationRevision & rev : revisions )
     {
-        QVERIFY( ids.count( rev.id ) == 1 );
+        QVERIFY( ids.count( rev.id_ ) == 1 );
     }
-    QCOMPARE( revisions[3].id, a2.id );
-    QCOMPARE( revisions[2].id, b2.id );
-    QCOMPARE( a.notes( b1.id ).size(), std::size_t( 1 ) );
+    QCOMPARE( revisions[3].id_, a2.id_ );
+    QCOMPARE( revisions[2].id_, b2.id_ );
+    QCOMPARE( a.notes( b1.id_ ).size(), std::size_t( 1 ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -646,7 +683,7 @@ TestFormationRevisionStore::exportConf()
     const QString target = M_tmp_dir.filePath( QStringLiteral( "exported.conf" ) );
     QVERIFY( writeFile( target, "old contents" ) );
     QString error;
-    QVERIFY2( store.exportConf( rev.id, target, &error ), qPrintable( error ) );
+    QVERIFY2( store.exportConf( rev.id_, target, &error ), qPrintable( error ) );
     QCOMPARE( readFile( target ), conf );
 
     QVERIFY( ! store.exportConf( QStringLiteral( "20261130T000000Z-00000000" ), target, &error ) );
@@ -662,18 +699,18 @@ TestFormationRevisionStore::noTemporaryFiles()
 
     FormationRevision rev = saveRevision( "2026-11-30T01:00:00.000Z" );
     QVERIFY( store.add( &rev, "conf" ) );
-    QVERIFY( store.updateMemo( rev.id, QStringLiteral( "memo" ) ) );
+    QVERIFY( store.updateMemo( rev.id_, QStringLiteral( "memo" ) ) );
 
     FormationRevisionNote note;
-    note.revision = rev.id;
-    note.text = QStringLiteral( "note" );
+    note.revision_ = rev.id_;
+    note.text_ = QStringLiteral( "note" );
     QVERIFY( store.addNote( &note ) );
-    QVERIFY( store.updateNote( rev.id, note.id, QStringLiteral( "changed" ) ) );
+    QVERIFY( store.updateNote( rev.id_, note.id_, QStringLiteral( "changed" ) ) );
 
     QCOMPARE( filesIn( root ),
-              QStringList() << rev.id + QStringLiteral( ".conf" )
-              << rev.id + QStringLiteral( ".json" )
-              << rev.id + QStringLiteral( ".note-" ) + note.id + QStringLiteral( ".json" ) );
+              QStringList() << rev.id_ + QStringLiteral( ".conf" )
+              << rev.id_ + QStringLiteral( ".json" )
+              << rev.id_ + QStringLiteral( ".note_-" ) + note.id_ + QStringLiteral( ".json" ) );
 }
 
 QTEST_GUILESS_MAIN( TestFormationRevisionStore )

@@ -17,6 +17,7 @@ by moving the players on the field.
 - [Undo and Redo](#undo-and-redo)
 - [View](#view)
 - [Files](#files)
+  - [Files of the Revision History](#files-of-the-revision-history)
 - [An Example of the Work](#an-example-of-the-work)
 - [Keys and Mouse](#keys-and-mouse)
 - [Troubleshooting](#troubleshooting)
@@ -333,15 +334,101 @@ The background formation is drawn with blue lines of the triangulation and small
 | Close | Ctrl+W | Closes the window of the editor |
 
 - **Format**: the formation is always saved in the JSON format. `version` has the date and time of saving (`YYYYmmdd-HHMMSS`).
-- **Automatic backup**: saving a formation copies the file before overwriting it to `<file>_<version read>` (if no file has that name),
-  and the file saved to `<file>_<date and time of saving>`. E.g. `normal-formation.conf_20261130-123456`.
-  Training data files are not copied.
+- **Revision history**: saving a formation with changed contents records a copy of the file saved and a memo as a revision
+  in the hidden directory `.formation-history/<file name>/` next to the `.conf` (independently of Git).
+  Saving shows a dialog to write the memo with the summary of the changes (it can be empty; Cancel cancels the save).
+  A save without a change of the contents (only `version` changes) shows no dialog and records no revision.
+  The contents changed outside the editor are kept as a revision before they are overwritten.
+  The old automatic backup (copies named `<file>_<date and time>`) is no longer made. Training data files are not recorded.
+  See [Files of the Revision History](#files-of-the-revision-history) to read the files.
 - **Asking to save**: if the training data or the roles differ from those opened or saved,
   New formation, Clear All, Open formation, Close, and quitting soccerwindow2 ask "Data is changed. Save?".
-  - Yes: saves, then continues. If the file dialog of saving is cancelled, it is the same as Cancel.
+  - Yes: saves, then continues. If the file dialog of saving or the memo dialog is cancelled, it is the same as Cancel.
   - No: continues without saving.
   - Cancel: stops the operation.
   - A difference only in the state of the field is not regarded as a change.
+
+### Files of the Revision History
+
+The revision history is kept as text files in a directory next to the formation file.
+They can be read without soccerwindow2, with a text editor, `diff`, `jq`, and so on.
+
+For example, the history of `formations-dt/normal-formation.conf` is kept as follows.
+
+```
+formations-dt/
+  normal-formation.conf
+  .formation-history/
+    normal-formation.conf/
+      20261130T020000Z-91ab22cd.conf
+      20261130T020000Z-91ab22cd.json
+      20261130T033456Z-3f9a2c7e.conf
+      20261130T033456Z-3f9a2c7e.json
+```
+
+- **Revision ID** (`20261130T033456Z-3f9a2c7e`): the time recorded (in UTC, to the second) and 8 random hexadecimal digits.
+  The order of the file names is the order of the records.
+  Thanks to the random digits, the files of the histories of several people can be put together without the same names.
+- **`<ID>.conf`**: a copy of the formation file of the revision as it is.
+  Two revisions can be compared by `diff`, or by opening one as the background with Open background formation.
+- **`<ID>.json`**: the information of the revision. For example:
+
+```json
+{
+    "author": "user",
+    "conf_version": "20261130-123456",
+    "contents_hash": "c1:50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c",
+    "continues": false,
+    "created_at": "2026-11-30T03:34:56.789Z",
+    "file": "normal-formation.conf",
+    "id": "20261130T033456Z-3f9a2c7e",
+    "kind": "save",
+    "memo": "Lower the defense line when the ball is in our half",
+    "method": "DelaunayTriangulation",
+    "parent": "20261130T020000Z-91ab22cd",
+    "schema_version": 1,
+    "summary": {
+        "against": "20261130T020000Z-91ab22cd",
+        "text": "Data 32: 5 changed"
+    }
+}
+```
+
+| Key | Contents |
+|---|---|
+| `id` | The revision ID. The same as the file name |
+| `kind` | The kind of the revision. `save`: a save of the editor. `external`: the contents changed outside the editor (by Git, by hand, etc.), recorded when a file with a history is opened, or before they are overwritten by a save |
+| `created_at` | The time recorded (in UTC, to the millisecond) |
+| `author` | Who recorded it (the login name) |
+| `file` | The name of the formation file |
+| `conf_version` | `version` of the formation file (the local date and time of the save). Comparing it with `version` of a `.conf` in Git tells which revision it is |
+| `method` | The method of the formation |
+| `contents_hash` | The hash of the contents (the method, the roles, and the training data). It does not include `version`, so revisions of the same contents have the same value. It starts with `raw:` for a file that could not be read as a formation |
+| `parent` | The ID of the parent revision: the revision of the contents on the disk that this revision overwrote. Empty for the first revision |
+| `summary` | The summary of the changes (`text`) from the parent revision (`against`). The numbers are the data added (`+`), removed (`-`), with players moved (`changed`), reordered (`moved`), and with only the ball moved (`ball moved`). The changes of the roles show the name (`name`), the type (`type`), the side (`side`), and the pair (`pair`) before and after, for each number |
+| `memo` | The memo written at the save |
+| `memo_updated_at` | The time the memo was changed later (only if it was changed) |
+| `continues` | `true` if it belongs to the same "change" as the parent revision (Continue the change of the previous revision at the save) |
+| `origin` | For Save As, the file saved as this file (`file`, relative to this directory) and its revision (`revision`). Only for Save As |
+| `schema_version` | The version of the schema of this JSON file itself (its keys and their meanings), `1` now. It is not the format of the formation file, nor `version` of the `.conf`. A future soccerwindow2 raises it when it changes the schema, so that a reader can tell which schema a file follows |
+
+Following the revisions:
+
+- **Order of the records**: the order of the file names (the revision IDs) or of `created_at`.
+  The order of the revisions recorded at the same time (e.g. an external revision and the save after it) is shown by `parent`.
+- **Previous contents**: the `parent` revision. An `external` revision between them shows that the contents were changed outside the editor
+  (e.g. a file opened after `git pull` or `git checkout`).
+- **Changes**: a revision with `continues` of `false` (or without a parent) and its children with `continues` of `true`, followed one by one,
+  make one change. The memo of the change is the memos of its revisions joined in order.
+- **List**: with `jq`, the revisions can be listed as follows (`????????T??????Z-????????.json` matches only the information of the revisions).
+
+  ```
+  cd formations-dt/.formation-history/normal-formation.conf
+  jq -r '[.id, .kind, .parent, .summary.text, .memo] | @tsv' ????????T??????Z-????????.json
+  ```
+
+Broken JSON, a file without its pair (`.conf` or `.json` missing), and a file whose `id` differs from its name are not used as revisions.
+Unknown files are ignored. The memo can be changed by hand, but a revision whose JSON is broken is no longer used.
 
 ## An Example of the Work
 
@@ -358,7 +445,7 @@ An example of modifying HELIOS-Base's `normal-formation.conf`.
    drag the players, then press Replace Data.
 5. To add a new data, place the ball 0.5 m or more away from the other data, arrange the players, then press Add Data.
    If the ball is off the center line, Pair Mode also adds the reversed data.
-6. Save formation (Ctrl+S) saves it. The previous file is kept by the automatic backup.
+6. Save formation (Ctrl+S) saves it, and the memo dialog takes the intent of the change. The previous contents are kept in the revision history.
 
 ## Keys and Mouse
 

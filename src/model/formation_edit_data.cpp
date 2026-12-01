@@ -43,7 +43,6 @@
 #include <rcsc/math_util.h>
 
 //#include <chronoe>
-#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -139,7 +138,6 @@ public:
 /*-------------------------------------------------------------------*/
 FormationEditData::FormationEditData()
     : M_filepath(),
-      M_saved_datetime(), // == duration::zero()
       M_current_index( -1 ),
       M_select_type( NO_SELECT ),
       M_select_index( 0 ),
@@ -230,46 +228,9 @@ FormationEditData::saveConfAs( const std::string & filepath )
         return false;
     }
 
-    if ( Options::instance().feditAutoBackup() )
-    {
-        std::filesystem::path backup_filepath = filepath;
-        backup_filepath += "_";
-        if ( ! M_formation->version().empty() )
-        {
-            backup_filepath += M_formation->version();
-        }
-        else if ( ! M_saved_datetime.empty() )
-        {
-            backup_filepath += M_saved_datetime;
-        }
-        else
-        {
-            backup_filepath += make_current_datetime_string();
-        }
-
-        if ( ! std::filesystem::exists( backup_filepath ) )
-        {
-            std::error_code ec;
-            std::filesystem::copy( filepath, backup_filepath,
-                                   std::filesystem::copy_options::none,
-                                   ec );
-            if ( ec )
-            {
-                std::cerr << "Failed to backup. [" << filepath  << "]\n"
-                          << "           backup=[" << backup_filepath << "] "
-                    // << "  category : " << ec.category().name() << '\n'
-                    // << "  value : " << ec.value() << '\n'
-                          << ec.message() << std::endl;
-            }
-            else
-            {
-                std::cerr << "Copied to [" << backup_filepath << "]" << std::endl;
-            }
-        }
-    }
-
-    M_saved_datetime = make_current_datetime_string();
-    M_formation->setVersion( M_saved_datetime );
+    // the old automatic backup (copies of the file) is replaced by the
+    // revision history (docs/plan/2026-11-30-00_formation-revision-history.md D6, S20)
+    M_formation->setVersion( make_current_datetime_string() );
 
     std::ofstream fout( filepath );
     if ( ! fout.is_open() )
@@ -287,30 +248,6 @@ FormationEditData::saveConfAs( const std::string & filepath )
     fout.close();
 
     std::cerr << "Saved as  [" << filepath << "]" << std::endl;
-
-    if ( Options::instance().feditAutoBackup() )
-    {
-        std::filesystem::path backup_filepath = filepath;
-        backup_filepath += "_";
-        backup_filepath += M_saved_datetime;
-
-        std::error_code ec;
-        std::filesystem::copy( filepath, backup_filepath,
-                               std::filesystem::copy_options::none,
-                               ec );
-        if ( ec )
-        {
-            std::cerr << "Failed to backup. [" << filepath  << "]\n"
-                      << "           backup=[" << backup_filepath << "] "
-                // << "  category : " << ec.category().name() << '\n'
-                // << "  value : " << ec.value() << '\n'
-                      << ec.message() << std::endl;
-        }
-        else
-        {
-            std::cerr << "Saved a copy as [" << backup_filepath.string() << "]" << std::endl;
-        }
-    }
 
     M_saved_state = makeState();
     M_has_saved_state = true;

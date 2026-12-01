@@ -58,42 +58,27 @@ struct FormationContents {
     FormationEditState state_;
 
     /*!
+      \brief read a formation file and create its contents
+      \param filepath the path of the formation file
+      \return the contents, or nullopt if the file could not be read
+    */
+    static std::optional< FormationContents > create_from_file( const std::string & filepath );
+
+    /*!
       \brief check if the contents are the same: the method and
       FormationEditState::hasSameContents()
     */
     bool hasSameContents( const FormationContents & other ) const;
-};
 
-/*!
-  \brief make the canonical text of the contents. The texts of two contents
-  are the same if and only if FormationContents::hasSameContents() is true:
-  the version and the serial numbers of the data (index_) are not written,
-  and the coordinates are written at the precision saved in a file
-  (FormationData::PRECISION), without the sign of zero. (S5)
-  \param contents the contents
-  \return the canonical text (ASCII, except the role names)
-*/
-std::string formation_contents_text( const FormationContents & contents );
-
-/*!
-  \brief read the contents of a formation file
-  \param filepath the path of the formation file
-  \return the contents, or nullopt if the file could not be read
-*/
-std::optional< FormationContents > read_formation_contents( const std::string & filepath );
-
-/*!
-  \struct FormationRoleChange
-  \brief the change of the role of a player
-*/
-struct FormationRoleChange {
-    int number_ = 0; //!< the player number [1, 11]
-    std::string name_before_;
-    std::string name_after_;
-    rcsc::RoleType type_before_; //!< the role type and the side
-    rcsc::RoleType type_after_;
-    int pair_before_ = 0; //!< the paired number
-    int pair_after_ = 0;
+    /*!
+      \brief make the canonical text of the contents. The texts of two
+      contents are the same if and only if hasSameContents() is true: the
+      version and the serial numbers of the data (index_) are not written,
+      and the coordinates are written at the precision saved in a file
+      (FormationData::PRECISION), without the sign of zero. (S5)
+      \return the canonical text (ASCII, except the role names)
+    */
+    std::string makeCanonicalText() const;
 };
 
 /*!
@@ -103,6 +88,20 @@ struct FormationRoleChange {
   file.
 */
 struct FormationContentsDiff {
+    /*!
+      \struct FormationContentsDiff::RoleChange
+      \brief the change of the role of a player
+    */
+    struct RoleChange {
+        int number_ = 0; //!< the player number [1, 11]
+        std::string name_before_;
+        std::string name_after_;
+        rcsc::RoleType type_before_; //!< the role type and the side
+        rcsc::RoleType type_after_;
+        int pair_before_ = 0; //!< the paired number
+        int pair_after_ = 0;
+    };
+
     bool has_before_ = false; //!< false if there is no contents before (the first revision)
 
     std::string method_before_;
@@ -116,34 +115,33 @@ struct FormationContentsDiff {
     int moved_ = 0; //!< the least number of the data moved to reorder the data of the same ball positions
     int ball_moved_ = 0; //!< the pairs of a removed and an added data with the same players: only the ball moved
 
-    std::vector< FormationRoleChange > roles_; //!< the changed roles, in the order of the numbers
+    std::vector< RoleChange > roles_; //!< the changed roles, in the order of the numbers
+
+    /*!
+      \brief compare two contents and make the summary of the changes
+      \param before the contents before, or nullptr for the first revision
+      \param after the contents after
+      \return the summary of the changes
+    */
+    static FormationContentsDiff compare( const FormationContents * before,
+                                          const FormationContents & after );
 
     //! true if the method is changed
-    bool methodChanged() const
+    bool isMethodChanged() const
       {
           return has_before_ && method_before_ != method_after_;
       }
 
     //! true if there is a contents before and nothing is changed
-    bool empty() const;
+    bool isEmpty() const;
+
+    /*!
+      \brief make the text of the summary of the changes, in English (the UI
+      is in English only), e.g. "Data 32 -> 34: +3, -1, 5 changed, 2 moved.
+      Roles: #7 name OffensiveHalf -> SideHalf; #4 pair 5 -> 0"
+      \return the text
+    */
+    std::string makeText() const;
 };
-
-/*!
-  \brief make the summary of the changes
-  \param before the contents before, or nullptr for the first revision
-  \param after the contents after
-  \return the summary of the changes
-*/
-FormationContentsDiff diff_formation_contents( const FormationContents * before,
-                                               const FormationContents & after );
-
-/*!
-  \brief make the text of the summary of the changes, in English (the UI is
-  in English only), e.g. "Data 32 -> 34: +3, -1, 5 changed, 2 moved. Roles:
-  #7 name OffensiveHalf -> SideHalf; #4 pair 5 -> 0"
-  \param diff the summary of the changes
-  \return the text
-*/
-std::string formation_diff_text( const FormationContentsDiff & diff );
 
 #endif

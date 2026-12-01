@@ -34,7 +34,9 @@ add_library(soccerwindow2_gui STATIC
   formation_data_view.cpp
   formation_editor_painter.cpp
   formation_editor_window.cpp
+  formation_memo_dialog.cpp
   formation_revision_store.cpp
+  formation_revision_tracker.cpp
   frame_image.cpp
   frame_scope.cpp
   frame_sink.cpp

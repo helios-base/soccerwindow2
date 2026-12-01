@@ -44,11 +44,13 @@
 #include "main_data.h"
 #include "formation_edit_data.h"
 #include "formation_data_view.h"
+#include "formation_memo_dialog.h"
 
 #include <rcsc/formation/formation_dt.h>
 
 #include <array>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -196,11 +198,13 @@ FormationEditorWindow::createActionsFile()
     M_save_act->setShortcut( Qt::CTRL | Qt::Key_S );
     M_save_act->setToolTip( tr( "Save the current model." ) );
     M_save_act->setStatusTip( tr( "Save the current model." ) );
+    M_save_act->setObjectName( "formation_editor_save" );
     connect( M_save_act, SIGNAL( triggered() ), this, SLOT( saveConf() ) );
     //
     M_save_as_act = new QAction( tr( "Save formation as..." ),
                                  this );
     M_save_as_act->setStatusTip( tr( "Save the current model to a new file." ) );
+    M_save_as_act->setObjectName( "formation_editor_save_as" );
     connect( M_save_as_act, SIGNAL( triggered() ), this, SLOT( saveConfAs() ) );
     //
     M_save_data_as_act = new QAction( tr( "Save training data as..." ),
@@ -1107,7 +1111,26 @@ FormationEditorWindow::openConfFile( const QString & filepath )
 
     M_main_data.setFormationEditData( new_data );
 
-    this->statusBar()->showMessage( tr( "Opened %1" ).arg( filepath ), 2000 );
+    // the revision of the contents opened (docs/plan/2026-11-30-00_formation-revision-history.md S7)
+    QString status = tr( "Opened %1" ).arg( filepath );
+    if ( const std::optional< FormationContents > contents = new_data->savedContents() )
+    {
+        const FormationRevisionTracker::OpenResult result = M_revision_tracker.open( filepath, *contents );
+        if ( result.recorded_ )
+        {
+            status += tr( ". The contents changed outside the editor were recorded in the history" );
+        }
+        else if ( ! result.error_.isEmpty() )
+        {
+            status += tr( ". Could not record the contents in the history: %1" ).arg( result.error_ );
+        }
+    }
+    else
+    {
+        M_revision_tracker.reset();
+    }
+
+    this->statusBar()->showMessage( status, 5000 );
     this->setWindowTitle( tr( "Formation Editor - " )
                           + fileinfo.fileName()
                           + tr( " -") );
@@ -1430,6 +1453,7 @@ FormationEditorWindow::newFile()
     }
 
     M_main_data.setFormationEditData( new_data );
+    M_revision_tracker.reset();
 
     this->statusBar()->showMessage( tr( "New Formation" ), 2000 );
     this->setWindowTitle( tr( "Formation Editor - New Formation -" ) );
@@ -1454,6 +1478,7 @@ FormationEditorWindow::clearAll()
     }
 
     M_main_data.clearFormationEditData();
+    M_revision_tracker.reset();
 
     M_index_spin_box->setRange( 0, 0 );
     M_index_spin_box->setValue( 0 );
@@ -1525,18 +1550,36 @@ FormationEditorWindow::saveConf()
         return false;
     }
 
-    if ( ptr->saveConf() )
+    if ( ptr->filePath().empty() )
     {
-        this->statusBar()->showMessage( tr( "Saved %1" ).arg( QString::fromStdString( ptr->filePath() ) ), 2000 );
-        return true;
+        return saveConfAs();
     }
 
-    return saveConfAs();
+    QString memo;
+    switch ( saveConfTo( QString::fromStdString( ptr->filePath() ), QString(), &memo ) ) {
+    case SaveResult::Saved:
+        return true;
+    case SaveResult::Cancelled:
+        return false;
+    case SaveResult::Failed:
+        break;
+    }
+
+    // the file could not be written: Save As, as before (docs/todo.md),
+    // with the memo written
+    return saveConfAsWithMemo( memo );
 }
 
 /*-------------------------------------------------------------------*/
 bool
 FormationEditorWindow::saveConfAs()
+{
+    return saveConfAsWithMemo( QString() );
+}
+
+/*-------------------------------------------------------------------*/
+bool
+FormationEditorWindow::saveConfAsWithMemo( const QString & memo_prefill )
 {
     std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
     if ( ! ptr
@@ -1562,14 +1605,16 @@ FormationEditorWindow::saveConfAs()
         filepath += tr( ".conf" );
     }
 
-    if ( ptr->saveConfAs( filepath.toStdString() ) )
-    {
-        QFileInfo fileinfo( filepath );
+    switch ( saveConfTo( filepath, memo_prefill, nullptr ) ) {
+    case SaveResult::Saved:
         this->setWindowTitle( tr( "Formation Editor - " )
-                              + fileinfo.fileName()
+                              + QFileInfo( filepath ).fileName()
                               + tr( " -") );
-        this->statusBar()->showMessage( tr( "Saved %1" ).arg( filepath ), 2000 );
         return true;
+    case SaveResult::Cancelled:
+        return false;
+    case SaveResult::Failed:
+        break;
     }
 
     QMessageBox::critical( this,
@@ -1578,6 +1623,127 @@ FormationEditorWindow::saveConfAs()
                            QMessageBox::Ok,
                            QMessageBox::NoButton );
     return false;
+}
+
+/*-------------------------------------------------------------------*/
+FormationEditorWindow::SaveResult
+FormationEditorWindow::saveConfTo( const QString & filepath,
+                                   const QString & memo_prefill,
+                                   QString * memo_out )
+{
+    std::shared_ptr< FormationEditData > ptr = M_main_data.formationEditData();
+    const std::optional< FormationContents > contents = ( ptr ? ptr->contents() : std::nullopt );
+    if ( ! contents )
+    {
+        return SaveResult::Failed;
+    }
+
+    // (docs/plan/2026-11-30-00_formation-revision-history.md S8-S11)
+    FormationRevisionTracker::SaveDecision decision = M_revision_tracker.decideRevisions( filepath, *contents, ptr->savedContents() );
+
+    QString memo = memo_prefill;
+    bool continues = false;
+    if ( decision.record_ )
+    {
+        FormationMemoDialog dialog( this );
+        dialog.setFileName( QFileInfo( decision.save_path_ ).fileName() );
+        if ( decision.disk_unknown_
+             && ! decision.history_is_new_ )
+        {
+            dialog.setNote( tr( "The file was changed outside the formation editor."
+                                " Its contents are kept in the history before they are overwritten." ) );
+        }
+        else if ( decision.history_is_new_ )
+        {
+            dialog.setNote( tr( "The history of this file starts in %1" )
+                            .arg( QDir::toNativeSeparators( decision.history_dir_ ) ) );
+        }
+        dialog.setSummary( decision.summary_ );
+        dialog.setChange( decision.can_continue_, decision.continue_by_default_,
+                          decision.change_summary_, decision.change_memos_ );
+        dialog.setMemo( memo_prefill );
+
+        if ( dialog.exec() != QDialog::Accepted )
+        {
+            return SaveResult::Cancelled;
+        }
+
+        memo = dialog.memo();
+        continues = dialog.isContinuingChange();
+        if ( memo_out )
+        {
+            *memo_out = memo;
+        }
+
+        // the contents on the disk are kept before they are overwritten
+        if ( decision.disk_unknown_ )
+        {
+            QString error;
+            if ( ! M_revision_tracker.recordExternal( &decision, &error ) )
+            {
+                const QMessageBox::StandardButton answer
+                    = QMessageBox::warning( this,
+                                            tr( "Revision History" ),
+                                            tr( "Could not keep the contents of the file in the history"
+                                                " before overwriting it:\n%1\n\nSave anyway?" ).arg( error ),
+                                            QMessageBox::Yes | QMessageBox::No,
+                                            QMessageBox::No );
+                if ( answer != QMessageBox::Yes )
+                {
+                    return SaveResult::Cancelled;
+                }
+            }
+        }
+    }
+
+    if ( ! ptr->saveConfAs( filepath.toStdString() ) )
+    {
+        return SaveResult::Failed;
+    }
+
+    QString status = tr( "Saved %1" ).arg( filepath );
+    if ( ! decision.record_ )
+    {
+        M_revision_tracker.setSavedWithoutRevision( decision );
+        status += tr( ". The contents are not changed: no revision is recorded" );
+    }
+    else
+    {
+        // the revision of the bytes written (S11)
+        QString error;
+        QString id;
+        QFile file( decision.save_path_ );
+        bool recorded = false;
+        if ( file.open( QIODevice::ReadOnly ) )
+        {
+            const QByteArray bytes = file.readAll();
+            file.close();
+            recorded = M_revision_tracker.recordSave( decision, memo, continues, bytes,
+                                                      QString::fromStdString( ptr->formation()->methodName() ),
+                                                      &id, &error );
+        }
+        else
+        {
+            error = tr( "Could not read %1: %2" ).arg( decision.save_path_, file.errorString() );
+            M_revision_tracker.setSavedWithoutRevision( decision );
+        }
+
+        if ( recorded )
+        {
+            status += tr( ". Recorded the revision %1" ).arg( id );
+        }
+        else
+        {
+            // the formation is saved even if the revision is not recorded
+            QMessageBox::warning( this,
+                                  tr( "Revision History" ),
+                                  tr( "Saved the formation, but could not record the revision in the history:\n%1" )
+                                  .arg( error ) );
+        }
+    }
+
+    this->statusBar()->showMessage( status, 5000 );
+    return SaveResult::Saved;
 }
 
 /*-------------------------------------------------------------------*/

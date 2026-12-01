@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 作成日 | 2026-11-30 |
-| 最終更新日 | 2026-11-30 |
+| 最終更新日 | 2026-12-01 |
 | 対象 | `develop` (`eca502b`)。librcsc は `develop` の `8684789` 以降 (この計画では librcsc を変えない) |
 | ブランチ | `feature/formation-history`。`develop` の `eca502b` から、ユーザが GitHub で作った |
 | 計画 ID | SW2-03 |
@@ -15,7 +15,7 @@
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
 | 1 | 内容の正規形、変更の要約、版の置き場 (§4.1。D1、D2、S1〜S6、S13、S21) | 4.1.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/115 |
-| 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27) | — | https://github.com/helios-base/soccerwindow2/issues/116 |
+| 2 | 保存のときの版の記録、メモのダイアログ、保存のときのまとめ、外部の版、自動のバックアップの廃止 (§4.2。D3〜D6、D8〜D10、S7〜S12、S20、S22、S23、S25〜S27、D11〜D13) | 4.2.2 (2026-11-30) | https://github.com/helios-base/soccerwindow2/issues/116 |
 | 3 | 履歴の一覧: 変更ごとの一覧、詳細、メモの修正、追記、まとめ直し、削除、書き出し (§4.3。D7、D9、S14、S17、S18、S28、S29) | — | https://github.com/helios-base/soccerwindow2/issues/117 |
 | 4 | 見比べ、版に戻す、既存のバックアップの取り込み (§4.4。D7、S15、S16、S19) | — | https://github.com/helios-base/soccerwindow2/issues/118 |
 | 5 | 操作マニュアル (日本語と英語、スクリーンショット) (§4.5。S24) | — | https://github.com/helios-base/soccerwindow2/issues/119 |
@@ -104,6 +104,9 @@
 | D8 | 同じ意図の編集の中で繰り返した保存は、保存ごとの版を残したまま、1 つの「変更」にまとめる。メモは変更ごとに 1 つとして見せ、一覧は変更ごとに 1 行にし、開くと途中の保存が見える。前の版を上書きして 1 つの版にする案 (途中の状態が残らない) と比べて選んだ (Claude の案のとおり)。表し方は S25、S26 | 2026-11-30 (計画書を確かめたとき) |
 | D9 | まとめるかどうかは、保存のときのメモのダイアログで選べ、後から一覧でもまとめ直せる (まとめる、解く) (Claude の案のとおり)。細部は S27、S29 | 2026-11-30 (計画書を確かめたとき) |
 | D10 | 保存のときの既定は、同じ窓で、開き直さずに続けて保存したときはまとめる。それ以外は新しい変更にする。後からまとめ直せるようにする (D9) | 2026-11-30 (計画書を確かめたとき) |
+| D11 | 版の情報 (`<ID>.json`) とノートの各項目の意味を、コードのコメントに書き、版の履歴のファイルの読み方をマニュアルに書く。マニュアルの節は Phase 2 で書き、ノートのファイルと、取り込みと版に戻すことの項目 (`imported`、`source`、`restored_from`) は、その機能を入れる Phase 3、4 で書き足す (マニュアルを実装に合わせるため。Claude の案) | 2026-12-01 (Phase 2 の確認のとき) |
+| D12 | 版の情報とノートの JSON のキー `format` を `schema_version` にする。`format` だけでは、フォーメーションのファイルの形式や `.conf` の `version` と取り違えやすいため。`metadata_format` と比べ、`schema_version` を選んだ | 2026-12-01 (Phase 2 の確認のとき) |
+| D13 | 版の情報とノートの JSON で、日時を記録する項目の名前に `_at` を付ける: `created` を `created_at`、`memo_updated` を `memo_updated_at`、ノートの `updated` を `updated_at`。日時の項目に `_at` を付ける書き方 (Ruby on Rails の項目、GitHub の REST API など) に合わせ、名前で日時と分かるようにする。構造体のメンバも合わせる。`conf_version` は、フォーメーションのファイルの `version` を写したものなので変えない | 2026-12-01 (Phase 2 の確認のとき) |
 
 ### 3.2 設計上の判断 (Claude)
 
@@ -113,10 +116,10 @@
 |---|---|---|
 | S1 | 置き場は `<.conf のディレクトリ>/.formation-history/<.conf のファイル名>/` (例: `formations-dt/.formation-history/normal-formation.conf/`)。1 つの版は、2 つのファイルの組にする: 保存したファイルをバイトのまま写した `<ID>.conf` と、メタデータの `<ID>.json`。全体の索引のファイルは置かず、一覧はディレクトリを走査して作る。置き場の根は引数で受け取る (D2) | 履歴を Git に入れたとき (D1)、版ごとのファイルなら、複数人の履歴を合わせても衝突しない。索引のファイルは必ず衝突する。`.conf` のままなら、Git での差分も読め、背景と書き出しにそのまま使える (2.2、2.3) |
 | S2 | 版の ID は、UTC の秒までの時刻と、8 桁の乱数の 16 進にする (`20261130T033456Z-3f9a2c7e`)。画面には地方時で出す。内容のハッシュは ID にしない | 名前の順が時刻の順になる。複数人の履歴を合わせても重ならない。`:` を含まない。同じ内容を 2 回記録することがある (A→B→A、版に戻してから保存) ので、内容から ID を作らない |
-| S3 | メタデータ (`format: 1`) の項目は、`id`、`kind` (`save`、`external`、`imported`)、`created` (UTC、ミリ秒まで)、`author`、`file` (ファイル名だけ)、`conf_version` (ファイルの `version`)、`method`、`contents_hash`、`parent`、`memo`、`memo_updated`、`summary` (S13 の変更の要約の写しと、比べた版)、`continues` (S25)。`restored_from` (S15)、`origin` (S10)、`source` (S19) は、必要なときだけ書く。<br>浮動小数点数は書かない。キーは決まった順 (`QJsonObject` の順) に書く。新しい `format` の知らないキーは、書き直すときに残す | 絶対パスを書かないので、リポジトリの置き場が変わっても、人に見せても困らない。Qt5 と Qt6 で同じバイトになる。`conf_version` で、コミットした `.conf` の `version` と版を照らし合わせられる |
-| S4 | 後からの追記 (ノート) は、1 つずつ別のファイル `<版の ID>.note-<ノートの ID>.json` にする。項目は `id`、`revision`、`author`、`created`、`updated`、`text`。保存のときのメモ (意図) は、版のメタデータに持つ。メモもノートも後から直せ、ノートは消せる | 複数人が同じ版に追記しても、Git で衝突しない。衝突するのは、同じメモを同時に直したときだけになる |
+| S3 | メタデータ (`format: 1`) の項目は、`id`、`kind` (`save`、`external`、`imported`)、`created` (UTC、ミリ秒まで)、`author`、`file` (ファイル名だけ)、`conf_version` (ファイルの `version`)、`method`、`contents_hash`、`parent`、`memo`、`memo_updated`、`summary` (S13 の変更の要約の写しと、比べた版)、`continues` (S25)。`restored_from` (S15)、`origin` (S10)、`source` (S19) は、必要なときだけ書く。<br>浮動小数点数は書かない。キーは決まった順 (`QJsonObject` の順) に書く。新しい `format` の知らないキーは、書き直すときに残す。<br>2026-12-01 (Phase 2 の確認): キー `format` を `schema_version` にした (D12)。この JSON ファイル自体の書き方の版で、書き方を変えたときに番号を上げる。ノートも同じ。<br>2026-12-01 (Phase 2 の確認): 日時の項目に `_at` を付けた: `created` を `created_at`、`memo_updated` を `memo_updated_at` (D13) | 絶対パスを書かないので、リポジトリの置き場が変わっても、人に見せても困らない。Qt5 と Qt6 で同じバイトになる。`conf_version` で、コミットした `.conf` の `version` と版を照らし合わせられる |
+| S4 | 後からの追記 (ノート) は、1 つずつ別のファイル `<版の ID>.note-<ノートの ID>.json` にする。項目は `id`、`revision`、`author`、`created`、`updated`、`text` (2026-12-01 に、日時の項目を `created_at`、`updated_at` にした。D13)。保存のときのメモ (意図) は、版のメタデータに持つ。メモもノートも後から直せ、ノートは消せる | 複数人が同じ版に追記しても、Git で衝突しない。衝突するのは、同じメモを同時に直したときだけになる |
 | S5 | 内容が同じかどうかは、内容の正規形のテキストの SHA-256 で決める (`c1:<16 進>`)。<br>正規形のテキスト: メソッドの名前、ロール、データ。`version` と `index_` は含めない。座標はファイルの精度 (0.01) で書き、`-0.00` は `0.00` にする。<br>正規形は model (Qt を使わない) で作り、ハッシュは Qt (`QCryptographicHash`) で取る。読めないファイルのハッシュは、バイトの SHA-256 (`raw:<16 進>`) にする | 保存のたびに `version` が変わるので、バイトでは比べられない。基準を `hasSameContents()` (2.4) と同じにし、それにメソッドを加える。一覧を作るときと開くときに、版の `.conf` を読み直さずに比べられる (読むたびに DT の学習が走る) |
-| S6 | 書き込みには `QSaveFile` を使い、`.conf` を先に、`.json` を後に書く (`.json` が版の完成の印になる)。消すときは逆の順にする。<br>次のものは、一覧の下に「読めないファイル」として数を出し、ほかの版は使えるようにする: 読めない JSON、ID とファイル名の食い違い、片方だけのファイル、版のないノート。知らないファイルは無視する | 途中で落ちても、半端な版が一覧に出ない。Git のマージの誤りなどで一部が壊れても、残りを使える |
+| S6 | 書き込みには `QSaveFile` を使い、`.conf` を先に、`.json` を後に書く (`.json` が版の完成の印になる)。消すときは逆の順にする。<br>次のものは、一覧の下に「読めないファイル」として数を出し、ほかの版は使えるようにする: 読めない JSON、ID とファイル名の食い違い、片方だけのファイル、版のないノート。知らないファイルは無視する。<br>2026-11-30 (Phase 2): 一覧は記録の時刻の順に並べ、同じ時刻の版は、親をたどった数 (祖先の数) の少ない順、次に ID の順に並べる (親が子より先に来る) | 途中で落ちても、半端な版が一覧に出ない。Git のマージの誤りなどで一部が壊れても、残りを使える。外部の版とその後の保存の版は、同じミリ秒に記録されることがあり、ID (乱数) の順では子が先に来ることがある |
 | S7 | 開いたときは、その `.conf` の履歴のディレクトリがあるかで分ける。<br>(1) ディレクトリがあり、開いた内容と同じハッシュの版がある: その版 (同じものが複数あれば最も新しい版) を「基の版」にする。<br>(2) ディレクトリがあり、同じハッシュの版がない: 開いた内容を `external` の版として記録し (親は最も新しい版)、基の版にする。記録したことはステータスバーで知らせる。<br>(3) ディレクトリがない: 何も書かない (最初の保存でディレクトリを作る。S8) | 見るだけでは、チームのリポジトリにディレクトリを作らない。テストとスクリーンショットの撮るプログラムは、ソースの中の `.conf` を開く。外からの変更は、最初の保存のときに記録するので失わない (D3)。Git で古い版に戻した (checkout) ときは、記録済みの版が基の版になり、版は増えない |
 | S8 | 保存のとき、版の親は「上書きされるディスクの上の内容」とする。<br>(1) ファイルがない (新規、Save As で新しいファイル): 親はない。<br>(2) ディスクの内容が、基の版か記録済みの版と同じ: その版を親にする。<br>(3) ディスクの内容が知らないもの (外から変わった。履歴がまだないファイルの最初の保存も含む): 書く前に、ディスクの内容を `external` の版として記録し (親は基の版か最も新しい版)、それを親にする。<br>新しい内容が親と同じなら、版を作らない (S9) | ディスクの上で 1 本の流れになり、変更の要約が「その保存でファイルの何が変わったか」を表す。外からの変更を上書きしても失わない (D3) |
 | S9 | 内容の変わらない保存 (`version` だけが変わる保存) では、メモのダイアログを出さず、版も作らない。ファイルは今までどおり書く。変更がないので版を作らなかったことを、ステータスバーで知らせる | 癖で Save を押すたびにダイアログが出るのを防ぐ。開いたときはハッシュで比べるので、`version` が違っても基の版が見つかる |
@@ -129,7 +132,7 @@
 | S16 | 見比べ (Compare) では、版の `.conf` を背景のフォーメーションとして読み、Background Data の表示をオンにする。もう一度押すと、背景を消す (`clearBackgroundConf()`、新規)。<br>`openBackgroundConf()` は、読むのに失敗したら、今の背景を残すように直す | 既存の背景の表示 (2.3) で、今の配置と重ねて見比べられる |
 | S17 | 削除では、確かめてから、その版のファイル (`.json`、ノート、`.conf`) だけを消す。変更の行で消すと、その変更のすべての版を消す (確かめるときに版の数を出す)。<br>子の版の `parent` は書き換えない (詳細では、親を「消した版」と出す)。基の版を消したら、基の版をなしにする | ほかの版のファイルを書き換えると、Git での差分と衝突が増える |
 | S18 | 書き出し (Export...) では、版の `.conf` を、バイトのまま選んだ場所に写す | 記録したとおりのファイルが得られる |
-| S19 | 既存のバックアップの取り込み (Import Backups...):<br>`.conf` と同じディレクトリにある `<ファイル名>_YYYYmmdd-HHMMSS` を、日時の順に読み、`imported` の版にする。`created` はその日時、`source` は写しのファイル名、親は時刻の順で前の版にする。<br>読めないファイルは、知らせて飛ばす。すでに取り込んだもの (`source` が同じ) と、時刻の順で前の版と同じ内容のものも飛ばす。元のファイルは消さない。<br>取り込める写しがあれば、一覧にそのことを出す (開くときには尋ねない) | 今までのバックアップを、日時とともに履歴に残せる (D7)。何度取り込んでも増えない |
+| S19 | 既存のバックアップの取り込み (Import Backups...):<br>`.conf` と同じディレクトリにある `<ファイル名>_YYYYmmdd-HHMMSS` を、日時の順に読み、`imported` の版にする。`created_at` はその日時、`source` は写しのファイル名、親は時刻の順で前の版にする。<br>読めないファイルは、知らせて飛ばす。すでに取り込んだもの (`source` が同じ) と、時刻の順で前の版と同じ内容のものも飛ばす。元のファイルは消さない。<br>取り込める写しがあれば、一覧にそのことを出す (開くときには尋ねない) | 今までのバックアップを、日時とともに履歴に残せる (D7)。何度取り込んでも増えない |
 | S20 | 自動のバックアップ (`Options::M_fedit_auto_backup` と、`saveConfAs()` の中の写し) は、保存のときの記録を入れる Phase 2 で消す | 履歴もバックアップもない Phase を作らない |
 | S21 | クラスの置き場所:<br>内容の正規形と変更の要約: model の `src/model/formation_contents.{h,cpp}` (新規。Qt を使わない)。<br>版の置き場 (`FormationRevisionStore`) と、基の版と記録の計画 (`FormationRevisionTracker`): `src/qt/` の、QtCore だけを使うクラス (QObject にしない)。<br>ダイアログ (`FormationMemoDialog`) と一覧 (`FormationRevisionView`): `src/qt/` | model は Qt を使わない (2.5)。JSON、ハッシュ、原子的な書き込みは QtCore にある。`src/qt/` には、QtCore だけでテストしているクラス (`export_range` など) がすでにある |
 | S22 | テストでダイアログに答える仕組み (`ModalCloser`) を、`test/modal_closer.h` (新規) に移す。`objectName` ごとに、答え方 (メモのダイアログ、ファイルのダイアログ) を決められるようにする。保存するテストは、`QTemporaryDir` に写した `.conf` で行う | 窓のテストが増えるため。ソースの中に履歴を作らない |
@@ -161,6 +164,7 @@
   - `read_formation_contents( path )`: `.conf` を `FormationParser::parse()` で読む。読めなければ空を返す。
   - `diff_formation_contents( before (なしでもよい)、after )` と `formation_diff_text()`: 変更の要約を作る (S13)。
   - 座標の比べ方は、`formation_edit_history.cpp` の `same_position()` と同じにする (共通の場所に移す)。
+  - 2026-12-01 (Phase 2 の確認): ヘッダのグローバル関数をやめ、構造体のメンバ関数と static 関数にした。static 関数の名前は snake_case にし、単純なアクセサ以外の関数の名前は動詞で始めた (4.1.2)。
 - `FormationEditData` に `contents()` (今の内容) と `savedContents()` (開いたとき、保存したときの内容) を足す。
 - `src/qt/formation_revision_store.{h,cpp}` (新規。S1〜S6):
   - `FormationRevisionStore( 根 )` と `defaultRoot( .conf のパス )`
@@ -174,26 +178,27 @@
 
 4.1.1 のとおり実装した。計画から決めたことも書く。
 
-- 座標の比べ方: `formation_edit_history.cpp` の無名の名前空間にあった `same_position()` と `same_data()` を、`same_formation_position()` と `same_formation_data()` として `formation_edit_history.h` に出した (中身は変えていない)。
+- 座標の比べ方: `formation_edit_history.cpp` の無名の名前空間にあった `same_position()` と `same_data()` を、`FormationEditState` の static 関数 `is_same_position()` と `is_same_data()` にした (中身は変えていない)。
 - `src/model/formation_contents.{h,cpp}` (新規):
   - `FormationContents` は、メソッドの名前 (`method_`) と `FormationEditState` (`state_`。フィールドの 1 組と番号は使わない) を持つ。`hasSameContents()` は、メソッドと `FormationEditState::hasSameContents()` を比べる。
-  - 正規形のテキスト (S5): 1 行目が `formation-contents 1`、続いて `method`、11 行の `role 番号 "名前" 種類 左右 対`、`data-size 数`、データごとに `data ボールの x y 選手 1 の x y …` を書く。座標は、`rint( 値 / PRECISION )` の整数から小数 2 桁で書く。この整数は `FormationData::round_xy()` で丸めた値と 1 対 1 に対応し、符号つきのゼロを持たないので、`-0.00` は出ない。名前の `"`、`\`、制御文字はエスケープする。
-  - `read_formation_contents()` は、`FormationParser::parse()` と `toData()` で読み、読めなければ空を返す (例外も捕まえる)。
-  - 変更の要約 (S13): データの対応づけは、ボールの位置を正規形と同じ整数の組にして行う。並べ替えの数は、対応したデータの前の番号を後の順に並べた列の、最長増加部分列 (狭義) の長さを引いて求める。ボールだけの移動は、対応しなかった前のデータと後のデータのうち、選手がすべて同じものの組を前から順に取る。テキストは、メソッド、データ (数が変わらなければ `Data 5: …`)、ロールの順に `. ` でつなぐ。変化がなければ `No changes`、前がなければ `First revision: N data` にする。
+  - 正規形のテキスト (S5。`FormationContents::makeCanonicalText()`): 1 行目が `formation-contents 1`、続いて `method`、11 行の `role 番号 "名前" 種類 左右 対`、`data-size 数`、データごとに `data ボールの x y 選手 1 の x y …` を書く。座標は、`rint( 値 / PRECISION )` の整数から小数 2 桁で書く。この整数は `FormationData::round_xy()` で丸めた値と 1 対 1 に対応し、符号つきのゼロを持たないので、`-0.00` は出ない。名前の `"`、`\`、制御文字はエスケープする。
+  - `FormationContents::create_from_file()` (static) は、`FormationParser::parse()` と `toData()` で読み、読めなければ空を返す (例外も捕まえる)。
+  - 変更の要約 (S13。`FormationContentsDiff::compare()` (static) と `makeText()`): データの対応づけは、ボールの位置を正規形と同じ整数の組にして行う。並べ替えの数は、対応したデータの前の番号を後の順に並べた列の、最長増加部分列 (狭義) の長さを引いて求める。ボールだけの移動は、対応しなかった前のデータと後のデータのうち、選手がすべて同じものの組を前から順に取る。テキストは、メソッド、データ (数が変わらなければ `Data 5: …`)、ロールの順に `. ` でつなぐ。変化がなければ `No changes`、前がなければ `First revision: N data` にする。
+- 名前 (2026-12-01、Phase 2 の確認でユーザの指摘を受けて): Phase 1 では、ヘッダにグローバル関数として置いていたものを、構造体のメンバ関数と static 関数にした。また、static 関数の名前を snake_case にし、単純なアクセサ以外の関数の名前を動詞で始めた (bool を返す関数は `is` で始める)。この節は今の名前で書いた。旧 → 新: `formation_contents_text()` → `FormationContents::makeCanonicalText()`、`read_formation_contents()` → `FormationContents::create_from_file()`、`diff_formation_contents()` → `FormationContentsDiff::compare()`、`formation_diff_text()` → `FormationContentsDiff::makeText()`、`same_formation_position()` → `FormationEditState::is_same_position()`、`same_formation_data()` → `FormationEditState::is_same_data()`、`FormationRevisionStore` の `historyDirName()` → `history_dir_name()`、`defaultRoot()` → `make_default_root()`、`makeId()` → `make_id()`、`newId()` → `make_random_id()`、`isValidId()` → `is_valid_id()`、`contentsHash()` → `make_contents_hash()`、`rawHash()` → `make_raw_hash()`、`FormationRevisionTracker` の `currentAuthor()` → `get_current_author()`、`versionOf()` → `read_version()`、`FormationContentsDiff` の `empty()` → `isEmpty()`、`methodChanged()` → `isMethodChanged()`、`FormationMemoDialog::continuesChange()` → `isContinuingChange()`。
 - `FormationEditData` に `contents()` (形がなければ空) と `savedContents()` (開いていないか、新規で保存していなければ空) を足した。メソッドの名前は、エディタで変わらないので、今の形のものを使う。
 - `src/qt/formation_revision_store.{h,cpp}` (新規。S1〜S6):
-  - `FormationRevision` (メタデータ。S3 の項目と、知らないキーの `unknown`)、`FormationRevisionNote` (ノート。S4)、`FormationRevisionProblem` (使えないファイルの名前と理由。S6)。
-  - `FormationRevisionStore` は根のディレクトリを受け取る (D2)。関数は 4.1.1 のとおり。`historyDirName()`、`exists()`、`metaPath()`、`notePath()`、`isValidId()`、`newId()`、`rawHash()` も足した。版を足すまでディレクトリを作らない (一覧、`find()`、`notes()` は作らない)。
+  - `FormationRevision` (メタデータ。S3 の項目と、知らないキーの `unknown_`)、`FormationRevisionNote` (ノート。S4)、`FormationRevisionStore::Problem` (使えないファイルの名前と理由。S6。2026-12-01 に入れ子にした)。
+  - `FormationRevisionStore` は根のディレクトリを受け取る (D2)。関数は 4.1.1 のとおり。`history_dir_name()`、`exists()`、`metaPath()`、`notePath()`、`is_valid_id()`、`make_random_id()`、`make_raw_hash()` も足した (static 関数は snake_case)。関数は `make_default_root()`、`make_id()`、`make_contents_hash()` などの名前にした。版を足すまでディレクトリを作らない (一覧、`find()`、`notes()` は作らない)。
   - ID は `yyyyMMddTHHmmssZ-` と 8 桁の小文字の 16 進。`add()` と `addNote()` は、ID が空なら時刻と乱数 (`QRandomGenerator`) で作り、使われていれば 5 回まで作り直す。ID が与えられていれば、形を確かめ、使われていれば誤りにする。
-  - JSON は `QJsonDocument::toJson( Indented )` で書く (キーは名前の順)。時刻は UTC でミリ秒までの ISO 8601。省ける項目 (`memo_updated`、`restored_from`、`origin`、`source`、ノートの `updated`) は、空なら書かない。
-  - 計画から決めたこと: 書き直すときは、知らないキーに加えて、この版より新しい `format` も残す (新しいプログラムが書いたメタデータを、古い `format` にしない。S3)。
+  - JSON は `QJsonDocument::toJson( Indented )` で書く (キーは名前の順)。時刻は UTC でミリ秒までの ISO 8601。省ける項目 (`memo_updated_at`、`restored_from`、`origin`、`source`、ノートの `updated_at`) は、空なら書かない (日時の項目の `_at` は 2026-12-01 に付けた。D13)。
+  - 計画から決めたこと: 書き直すときは、知らないキーに加えて、この版より新しい `format` (2026-12-01 に `schema_version` にした。D12) も残す (新しいプログラムが書いたメタデータを、古い `format` にしない。S3)。
   - `list()` は、ファイル名の形で版、`.conf`、ノートを分け、S6 の使えないファイル (読めない JSON、`id` がファイル名と違う、片方だけのファイル、版のないノート) を理由とともに返す。並びは記録の時刻、同じ時刻なら ID の順。`find()` は、使えない版には空を返す。
   - `remove()` は、メタデータ、ノート、`.conf` の順に消す。`exportConf()` は `QSaveFile` で書く (あるファイルは置き換える)。
   - `continues` の書き換え (S29) は Phase 3 で足す。
 - テストのビルド: `test/CMakeLists.txt` に 2 つのテストを足した。ルートの `Makefile.am` の `EXTRA_DIST` にテストのソースを足した。`docs/build.md` のテストの一覧に、2 つのテストを書いた。
 - テスト:
   - `formation_contents` (新規、11 の試験): 読み込み (読めないファイルは空)、`version` と `index` の違いを無視する正規形とその形、符号つきのゼロ、正規形と `hasSameContents()` の一致 (精度より小さい違い、次の値に丸まる違い、グリッドへの吸着の下の桁、ボール、順、ロールの名前・種類・左右・対、メソッド)、変更の要約 (同じ内容、最初の版、追加、削除、選手の変更、並べ替え (1 つと逆順)、ボールだけの移動、ボールと選手の移動、すべての組み合わせ、ロール、対の入れ替え、メソッド、テキスト)、`FormationEditData` の `contents()` と `savedContents()`。
-  - `formation_revision_store` (新規、13 の試験): ID の形と、同じ秒の 1000 個の ID が重ならないこと、`defaultRoot()`、ハッシュ、足して一覧に出る (すべての項目、順、省ける項目は書かない、足すまでディレクトリを作らない)、JSON のバイト列 (版とノート、日本語のメモ)、メモの修正で知らないキーと新しい `format` が残る、ノートの追加・修正・削除 (別のファイル)、削除はその版のファイルだけを消し、子の `parent` を書き換えない、使えないファイル (5 種類) と知らないファイルの無視、明示した ID の重なり、2 つの置き場のファイルを合わせた一覧、書き出し (バイトのまま)、一時ファイルが残らない。
+  - `formation_revision_store` (新規、13 の試験): ID の形と、同じ秒の ID が乱数で変わること (2026-12-01 に直した。下の記録)、`make_default_root()`、ハッシュ、足して一覧に出る (すべての項目、順、省ける項目は書かない、足すまでディレクトリを作らない)、JSON のバイト列 (版とノート、日本語のメモ)、メモの修正で知らないキーと新しい `format` が残る、ノートの追加・修正・削除 (別のファイル)、削除はその版のファイルだけを消し、子の `parent` を書き換えない、使えないファイル (5 種類) と知らないファイルの無視、明示した ID の重なり、2 つの置き場のファイルを合わせた一覧、書き出し (バイトのまま)、一時ファイルが残らない。
 - 確かめたこと (2026-11-30):
   - CMake の Qt 6.4.2 と Qt 5.15.13 のビルド (scratchpad に一から作った。librcsc は `~/.local` の `8684789` 以降) で、警告なしにビルドでき、`ctest` のテスト 24 個 (新しい 2 つを含む。`monitor_client_live` は飛ばす) がすべて通った。JSON のバイト列の試験が Qt5 と Qt6 の両方で通り、同じバイト列になることを確かめた。
   - 一時ディレクトリを ext4 に置いても (`TMPDIR`。CI と同じ。手元の `/tmp` は tmpfs)、新しい 2 つのテストが通った。
@@ -207,7 +212,7 @@
 - `src/qt/formation_revision_tracker.{h,cpp}` (新規) が受け持つもの:
   - 基の版
   - 開いたときの判定 (S7)
-  - 保存の計画 (`planSave()`。S8〜S10)。まとめられるかと、まとめるかの既定 (S27)
+  - 保存で記録する版の決定 (`decideRevisions()`。S8〜S10)。まとめられるかと、まとめるかの既定 (S27)。名前は、Phase 2 の確認で `planSave()` から変えた (2026-12-01)
   - 記録 (`recordExternal()`、`recordSave()`)
 - `src/qt/formation_memo_dialog.{h,cpp}` (新規。S12、S27)。
 - `FormationEditorWindow`:
@@ -223,6 +228,47 @@
   - `RELEASE_NOTES.md` に書くこと: 版の記録、メモのダイアログ、バックアップの廃止、`.formation-history/` を Git に入れるか `.gitignore` に足すか、HELIOS-Base の CMake の写しに含まれること。
   - マニュアルの自動のバックアップの記述を、最小限直す (詳しくは Phase 5)。
   - `docs/todo.md` の自動のバックアップの項目に、この計画を書き添える。
+
+#### 4.2.2 実装 (2026-11-30)
+
+4.2.1 のとおり実装した。計画から決めたことも書く。
+
+- `src/qt/formation_revision_tracker.{h,cpp}` (新規。QtCore だけ):
+  - `FormationRevisionTracker` は、開いたファイルの絶対パス、基の版とそのハッシュ、この窓が直前の保存で記録した版 (S27 の既定に使う) を持つ。
+  - `open()` (S7): 履歴のディレクトリがなければ何も書かない。あれば、同じハッシュの最も新しい版を基の版にし、なければ開いた内容を `external` の版として記録する (親は最も新しい版)。結果は `FormationRevisionTracker::OpenResult` (記録したか、基の版、誤り) で返す。
+  - `decideRevisions()` (S8〜S10、S27) は、上書きされるファイルと履歴を調べて記録する版を決め、何も書かずに `FormationRevisionTracker::SaveDecision` を返す。ディスクの内容を、同じファイルなら基の版と、そうでなければ同じハッシュの最も新しい版と照らし合わせる。どちらでもなければ外部の版にする (親は、同じファイルなら基の版、ほかは最も新しい版)。新しい内容がディスクと同じなら記録しない (S9)。
+  - 変更 (S25、S27): 親から `continues` をたどって変更の版を集め、メモ (空でないもの) と、変更の始まりの親からの変更の要約を作る。親が外部の版になるときは、その外部の版だけの変更として要約を作る。まとめの既定は、同じファイルで、親がこの窓の直前の保存の版のときだけ真にする。開き直し、外部の版の記録、Save As では偽になる。
+  - Save As (S10): 元のファイルへの相対パスと元の基の版を `origin` にする。変更の要約は、元のファイルを開いたとき (か保存したとき) の内容と比べ、`summary` の `against` は空にする (比べた相手はほかの履歴にあるため)。
+  - `recordExternal()` は外部の版を記録して、保存の版の親にする。`recordSave()` は、書いたファイルのバイト列で保存の版を記録して、基の版と直前の保存の版にする。失敗したら基の版をなしにする。`setSavedWithoutRevision()` は、記録しない保存 (S9) なら基の版をディスクの版にし、記録できなかった保存なら基の版をなしにする。
+  - 読めないファイル: ディスクの内容がフォーメーションとして読めなければ、バイト列のハッシュ (`raw:`) で外部の版にし、要約は "Could not be read as a formation" にする。保存の版の要約は "The previous contents could not be read: N data" にする。
+  - 書き手 (S23) は `get_current_author()` (`USER`、`USERNAME`、`unknown` の順)。`read_version()` は、JSON の `version` を読む (保存の版と外部の版の `conf_version`)。
+- `src/qt/formation_memo_dialog.{h,cpp}` (新規。S12、S27): ファイル名、注意の行、この保存の変更の要約、まとめのチェック ("Continue the change of the previous revision")、まとめるときの変更の全体の要約とそれまでのメモ (空行でつなぐ。読むだけ)、メモの入力欄、Save と Cancel を置いた。メモの見出しは、まとめるかどうかで変える。注意の行は、外で変わったときに出し、計画から足して、履歴が始まるときには履歴のディレクトリの場所を出す (どこに記録されるかが分かるように)。
+- `FormationEditorWindow`:
+  - `saveConfTo()` (S11) は、保存した、取り消した (メモのダイアログの Cancel、外部の版を記録できないときの "Save anyway?" の No)、書けなかった、の 3 つを返す。`saveConf()` は書けなかったときに今までどおり Save As に進み、計画から決めたこととして、書いたメモを Save As のメモのダイアログに入れておく (`saveConfAsWithMemo()`)。
+  - 版を記録できなかったとき (書いたファイルを読み戻せないときを含む) は、保存は成功とし、警告 ("Saved the formation, but could not record the revision in the history") を出す。
+  - 開いたとき、New、Clear All で、トラッカーを更新する。ステータスバーに、外部の版を記録したこと、記録した版の ID、変更がなく版を作らなかったことを出す。
+  - テストのための `objectName`: Save (`formation_editor_save`)、Save As (`formation_editor_save_as`)。
+- 自動のバックアップを消した (S20): `saveConfAs()` の写し、`M_saved_datetime`、`Options` の `M_fedit_auto_backup`、テストの `setFeditAutoBackup( false )`。
+- 版の置き場: 同じ時刻の版の並びを決めた (S6 に書き足した)。テストで、外部の版と保存の版が同じミリ秒に記録され、子が先に並ぶことがあると分かったため。
+- 名前 (2026-12-01、ユーザの指摘): `planSave()` は、名前から働きが分かりにくいので、`decideRevisions()` にした (返す構造体は `FormationSaveDecision`、`savedWithoutRecord()` は `setSavedWithoutRevision()`)。「plan」は、計画と実行を分ける場面 (Terraform の plan と apply など) では使われるが、実行する関数と対にならないこの形では「保存を予定する」とも読める。`inspectSave()` と `prepareSave()` の案と比べて、ユーザが選んだ。
+- コーディングスタイル (ユーザの指摘): 構造体のメンバ変数は、snake_case で末尾に `_` をつける。Phase 1 の `FormationRevision`、`FormationRevisionNote`、`FormationRevisionProblem` と、この Phase の `FormationOpenResult`、`FormationSavePlan` (後に `FormationSaveDecision`)、テストの中の構造体のメンバの名前を直した (例: `confVersion` を `conf_version_`)。テストの中のクラス `Editor` の public のメンバは、クラスのメンバと同じく `M_` をつけた。JSON のキーは変えていない。
+- テスト:
+  - `test/modal_closer.h` (新規。S22): `formation_editor_window` の `ModalCloser` を移し、`objectName` かクラスの名前ごとに答える関数を決められるようにし、メッセージボックスの文を記録するようにした。
+  - `formation_revision_store` に 1 つの試験を足した (計 14): 同じ時刻の版の並び。
+  - `formation_revision_tracker` (新規、12 の試験): 開くだけでは書かない、最初の保存 (外部の版と保存の版、バイト列、ハッシュ、`<file>_<日時>` を作らない)、変更のない保存、続けた保存のまとめ (既定、それまでのメモ、変更の全体の要約、開き直した後)、古い版に戻したファイルを開く、外で変わったファイルを開く、開いている間に外で変わったファイルの保存、読めないファイル、Save As、新規のフォーメーション、記録できないとき。窓と同じ順で保存する小さな仕組みをテストの中に置いた。
+  - `formation_revision_window` (新規、9 の試験): Save で版が記録される (メモのダイアログの内容を含む)、メモの Cancel、変更のない保存ではダイアログが出ない、続けた保存のまとめとチェックを外したとき、閉じるときの Yes とメモ、閉じるときのメモの Cancel、外で変わったときの注意、履歴に書けないときの "Save anyway?" と警告、Save As (ファイルのダイアログ) とその後の Save。保存するテストは、一時ディレクトリに写した `.conf` を開く。ファイルのダイアログは、今のファイルを選んだ状態で開き、`selectFile()` がディレクトリの読み込みで上書きされることがあるので、ファイル名の入力欄 (`fileNameEdit`) にパスを入れてから受け入れる。
+- 構造体の置き場所 (2026-12-01、ユーザの指摘): 1 つのクラスだけが返したり受け取ったりする構造体は、そのクラスの中に置く (どこで宣言されているかが分かるように)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。`FormationRevision` と `FormationRevisionNote` は、トラッカーや Phase 3 の一覧でも中心に使う型なので、独立した型のままにした (ユーザが選んだ)。
+- 保存先の名前 (2026-12-01、ユーザの指摘): `FormationSaveDecision` の `target_` (保存先のファイルの絶対パス) を `save_path_`、`root_` (その履歴のディレクトリ) を `history_dir_` にし、`decideRevisions()` の引数も `save_path` にした。`conf_path_` (Save As ではトラッカーの `confPath()` と違うファイルを指し、取り違えやすい)、`target_conf_path_` (長い) と比べて選んだ。`FormationRevisionStore::root()` は、そのクラスの中では置き場の根と分かるので、そのままにした。
+- 日時の項目の名前 (D13、2026-12-01): 版の情報の `created` を `created_at`、`memo_updated` を `memo_updated_at`、ノートの `created` を `created_at`、`updated` を `updated_at` にした。構造体 `FormationRevision` と `FormationRevisionNote` のメンバも、`created_at_`、`memo_updated_at_`、`updated_at_` にした。キーの並びは変わらない。
+- キーの名前 (D12、2026-12-01): 版の情報とノートの JSON のキー `format` を `schema_version` にし、定数 `FormationRevisionStore::FORMAT` を `SCHEMA_VERSION`、補助の関数を `insert_schema_version()` と `unknown_keys_and_schema_version()` にした。キーは名前の順に並ぶので、JSON の中の位置が `parent` の後に変わる。JSON のバイト列の試験と、新しい版を残す試験を直した。
+- 版の情報の項目 (D11、2026-12-01): `formation_revision_store.cpp` の `REVISION_KEYS` と `NOTE_KEYS` の各項目に、意味と決定事項の番号をコメントで書いた。マニュアルの「ファイル」の章に「版の履歴のファイル」の節を足した (日本語と英語。目次にも載せた): 置き場とファイル名、版の ID、`<ID>.conf`、`<ID>.json` の例と各項目の意味、版のたどり方 (記録した順、前の内容、変更のまとまり、`jq` での一覧)、使われないファイル。ノートのファイルと Phase 4 の項目は、その Phase で書き足す。`RELEASE_NOTES.md` からこの節を案内した。
+- 文書: `RELEASE_NOTES.md` (2026-11-30)。マニュアルの「ファイル」の章の自動のバックアップの記述を版の履歴の記述に替え、保存の確認と作業の流れの例を直した (詳しい章は Phase 5)。`docs/todo.md` の自動のバックアップの項目に、この計画を書き添えた。`docs/build.md` のテストの一覧に 2 つのテストを足した。
+- 確かめたこと (2026-11-30):
+  - CMake の Qt 6.4.2 と Qt 5.15.13 のビルド (scratchpad に一から作った。librcsc は `~/.local`) で、警告なしにビルドでき、`ctest` のテスト 26 個 (`monitor_client_live` は飛ばす) がすべて通った。新しい 3 つのテストを 5 回続けて走らせ、毎回通った。
+  - フォントを DejaVu だけにしても、一時ディレクトリを ext4 に置いても、FormationEditor のテスト 7 個が通った。
+  - 実装の要点を外すとテストが失敗することを確かめた: 履歴がなくても開いたときに記録する (`openWithoutHistory`、`firstSave`)、変更のない保存も記録する (`saveWithoutChange`、`openOlderRevision`)、まとめを既定にしない (`continueChange`、`saveAs`)、メモの Cancel で保存をやめない (`memoCancelled`、`closeCancelledByMemo`)、保存の前に外部の版を記録しない (窓のテストの 7 つ)、同じ時刻の版の親を先にしない (`sameTimeParentFirst`)。
+  - メモのダイアログを offscreen で撮り、履歴が始まるとき、続けた保存をまとめるとき、外で変わったときの表示を確かめた。
+  - Autotools (Qt 6) で、作業ツリーの写しからビルドでき (コンパイルの警告なし)、`make check` の 4 つと `make distcheck` が通った。配布物に、新しいソースとテストが入る。
 
 ### 4.3 Phase 3: 履歴の一覧
 
@@ -241,6 +287,7 @@
   - ドックと View の項目を足し、表示の状態を保存する。
   - 保存、開く、New、Clear All の後に、一覧を更新する。
 - テストのための `objectName`。
+- マニュアルの「版の履歴のファイル」に、ノートのファイル (`<版の ID>.note-<ノートの ID>.json`) とその項目を書き足す (D11)。
 - `RELEASE_NOTES.md`。
 
 ### 4.4 Phase 4: 見比べ、版に戻す、既存のバックアップの取り込み
@@ -254,6 +301,7 @@
   - Import Backups... (S19)
 - 窓: 見比べの状態を、開く、New、Clear All で戻す。
 - `FormationRevisionTracker::importBackups()` と、写しを探す純粋な関数。
+- マニュアルの「版の履歴のファイル」に、`kind` の `imported` と、`source`、`restored_from` を書き足す (D11)。
 - `RELEASE_NOTES.md`。
 
 ### 4.5 Phase 5: 操作マニュアル
@@ -262,7 +310,7 @@
 
 - `docs/formation-editor.md` と `docs/formation-editor.en.md`:
   - 「版の履歴とメモ」の章を足す。書くこと: 置き場、保存とメモ、一覧、追記、見比べ、版に戻す、削除と書き出し、取り込み、Git に入れるとき (`.gitignore` の例、ビルドのときの写し)、困ったとき。
-  - 「ファイル」の章の、自動のバックアップの記述を直す。
+  - 「ファイル」の章の、自動のバックアップの記述を直す。Phase 2 で「ファイル」の章に書いた「版の履歴のファイル」の節 (D11) を、新しい章に移す。
   - 目次とキーの一覧を直す。
 - スクリーンショット (S24): `docs/images/formation-editor-history.png` と `docs/images/formation-editor-memo.png`。
 - `README.md` (必要なら)、ルートの `Makefile.am` の `EXTRA_DIST`、`RELEASE_NOTES.md`。
@@ -288,7 +336,7 @@
 | テスト | Phase | 内容 |
 |---|---|---|
 | `formation_contents` (新規) | 1 | 正規形のテキストは `version` と `index_` を含まない。`-0.00` は `0.00` になる。テキストが同じになるのは、`hasSameContents()` が真でメソッドも同じときだけ (グリッドへの吸着の下の桁の違いを含む)。`.conf` の読み込み (読めないファイルは空)。<br>変更の要約: 同じ内容は空、データの追加・削除・選手の変更、並べ替え、ボールだけの移動、ロールの名前・種類・左右・対 (対の入れ替えを含む)、メソッド、最初の版、テキストの形 |
-| `formation_revision_store` (新規) | 1 | ID の形と、多数の ID が重ならないこと。`defaultRoot`。足して一覧に出る (時刻の順)。JSON のバイトが決まっている (日本語のメモを含む)。メモの修正で知らないキーが残る。ノートの追加・修正・削除 (別のファイル)。削除はその版のファイルだけを消す。読めないファイル (壊れた JSON、片方だけのファイル、版のないノート) は数えられ、ほかの版は一覧に出る。明示した ID の重なりは拒む。別々に作った 2 つの置き場のファイルを合わせると、両方の版が一覧に出る。書き出しはバイトのまま写す。一時ファイルが残らない。`continues` の読み書き |
+| `formation_revision_store` (新規) | 1 | ID の形と、同じ秒の ID が乱数で変わること。`make_default_root()`。足して一覧に出る (時刻の順)。JSON のバイトが決まっている (日本語のメモを含む)。メモの修正で知らないキーが残る。ノートの追加・修正・削除 (別のファイル)。削除はその版のファイルだけを消す。読めないファイル (壊れた JSON、片方だけのファイル、版のないノート) は数えられ、ほかの版は一覧に出る。明示した ID の重なりは拒む。別々に作った 2 つの置き場のファイルを合わせると、両方の版が一覧に出る。書き出しはバイトのまま写す。一時ファイルが残らない。`continues` の読み書き |
 | `formation_revision_store` に足す | 3 | 変更へのまとめ方 (S25): `continues` のつながり、親を消した版から始まる、同じ親から続く 2 つの版、`origin` だけの版。Merge with Previous と Split Here (S29) は、その版のメタデータだけを書き換え、逆の操作で元に戻る |
 | `formation_revision_tracker` (新規) | 2、4 | 履歴のないファイルを開いても何も書かない。履歴のあるファイルを開くと、同じ内容の版が基の版になる (古い版でも)。知らない内容なら `external` を記録する。保存の計画: ファイルがない、基の版と同じ、`version` だけが変わる (記録しない)、外から変わった (`external` の後に保存。親は `external`)、読めないファイル (`raw:` のハッシュ)、Save As の `origin`、記録の後の基の版。まとめの既定 (S27): 同じ窓での続けた保存はまとめる、開き直し・外部の版・版に戻すこと・Save As の後はまとめない、親がないときは使えない。<br>Phase 4: 取り込み (日時の順、重なりと再取り込みを飛ばす、読めないファイルを知らせる、親と `source`、元のファイルを変えない) |
 | `formation_revision_window` (新規) | 2、3、4 | Phase 2: Save でメモのダイアログが出て、メモが版に残る。続けて保存すると、まとめるのチェックが入り、それまでのメモが出て、版が `continues` で記録される。チェックを外すと新しい変更になる。版のバイトがファイルと同じ。メモの Cancel では、ファイルが変わらず、変更ありのまま。閉じるときの Yes とメモの OK で閉じ、Cancel では閉じない。変更のない保存ではダイアログが出ない。外から変えたときに注意の行が出る。履歴のディレクトリに書けないときも保存は成功し、警告が出る。Save As。`<file>_<日時>` を作らない。<br>Phase 3: ドックは最初は隠れていて、View で切り替わる。変更の行の数と順、開くと版の行、基の版。変更の行を選ぶと、変更の全体の要約とつないだメモが出る。Merge with Previous と Split Here で行が変わり、逆の操作で戻る。変更の行の Delete で、その変更の版がすべて消える。選ぶと詳細が出る。メモの保存、ノートの追加。Delete で No なら残り、Yes なら消える。保存の後に一覧が更新される。<br>Phase 4: Compare で背景が付き、もう一度で消える。Restore でデータが変わり、Undo で戻る |
@@ -305,7 +353,7 @@
 |---|---|
 | `src/model/formation_contents.{h,cpp}` (新規) | 内容の正規形、`.conf` の読み込み、変更の要約 |
 | `src/model/formation_edit_data.{h,cpp}` | `contents()`、`savedContents()`、`restoreContents()`、`clearBackgroundConf()`、背景の読み込みの修正、自動のバックアップの削除 |
-| `src/model/formation_edit_history.{h,cpp}` | `same_position()` を共通の場所へ |
+| `src/model/formation_edit_history.{h,cpp}` | `same_position()` を共通の場所へ (`FormationEditState::is_same_position()`) |
 | `src/model/options.{h,cpp}` | `M_fedit_auto_backup` の削除 |
 | `src/qt/formation_revision_store.{h,cpp}` (新規) | 版の置き場 |
 | `src/qt/formation_revision_tracker.{h,cpp}` (新規) | 基の版、記録の計画、取り込み |
@@ -375,3 +423,26 @@
 - 4.1.2 のとおり実装した。計画から決めたこと: 座標の比べ方の関数の名前 (`same_formation_position()`、`same_formation_data()`)、正規形のテキストの形と座標の書き方、書き直すときに新しい `format` を残すこと、`docs/build.md` のテストの一覧に書くこと。
 - 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 24 個が通った (`formation_contents` は 11 の試験、`formation_revision_store` は 13 の試験)。一時ディレクトリが ext4 でも通る。実装の要点を外すとテストが失敗する。Autotools の `make check` と `make distcheck` が通った (4.1.2)。
 - この後: ユーザが変更を確かめる (§5 の完了条件。画面は変わらない)。コミットしてプッシュし、CI を見る。
+
+### 2026-11-30: Phase 2 の実装
+
+- ユーザが Phase 1 の完了を確かめた。作業の環境が変わった (scratchpad が ext4 になった) ので、Phase 1 の状態でビルドとテストが通ることを確かめてから、ユーザの確認を受けて Phase 2 を始めた (Phase 2 には §3.3 で決めることはない)。
+- 4.2.2 のとおり実装した。ユーザの確認の中で、構造体のメンバ変数の名前がコーディングスタイル (snake_case と末尾の `_`) に合っていないとの指摘を受け、Phase 1 の構造体を含めて直した。計画から決めたこと: 書けなかったときの Save As にメモを引き継ぐ、履歴が始まるときにメモのダイアログで場所を出す、Save As の要約の `against` を空にする、読めないファイルの要約の文、同じ時刻の版の並び (S6 に書き足した)、`ModalCloser` を共通のヘッダに移す。
+- 確かめたこと: CMake の Qt6 と Qt5 で `ctest` の 26 個が通った (`formation_revision_store` は 14 の試験、`formation_revision_tracker` は 12 の試験、`formation_revision_window` は 9 の試験)。実装の要点を外すとテストが失敗する。Autotools の `make check` と `make distcheck` が通った (4.2.2)。
+- この後: ユーザが、編集、保存 (続けた保存のまとめを含む)、外での変更をして、`.formation-history/` の版とメモのファイルを確かめる (§5 の完了条件)。コミットしてプッシュし、CI を見る。
+
+### 2026-12-01: Phase 2 の確認による名前の変更
+
+- ユーザの確認の中で、`FormationRevisionTracker::planSave()` の名前から働きが分かりにくいとの指摘を受けた。`decideRevisions()`、`inspectSave()`、`prepareSave()` の案を示し、ユーザが `decideRevisions()` を選んだ。返す構造体を `FormationSaveDecision`、`savedWithoutRecord()` を `setSavedWithoutRevision()` にし、変数とコメントも合わせて直した (4.2.1、4.2.2)。
+- 名前の変更でずれた、引数の続きの行の字下げを直した。
+- 作業の環境が変わった。写したファイルが前の環境の最後の状態と同じであることと、ビルドとテストが通ることを確かめた。リポジトリの直下にある `.formation-history/` は、ユーザが画面で試したときのもので、コミットしない。
+- ユーザの指摘を受けて、Phase 1 でヘッダに置いたグローバル関数を、構造体のメンバ関数と static 関数にした (4.1.2)。呼ぶ側 (トラッカー、版の置き場、テスト) も直した。`.cpp` の中の無名の名前空間の関数は、ファイルの外から見えないので、そのままにした。
+- 続けて、ユーザがコーディングスタイルを示した: static 関数の名前は snake_case にする。単純なアクセサ以外の関数の名前は、なるべく動詞で始める (bool を返す関数は `is` や `check` で始める)。ファイルを読んでインスタンスを作る関数は、そのことが分かる名前にする。名前の案を示し、ユーザが選んだ (`create_from_file()` を `create()`、`load_from_file()` と、`is_same_position()` を `check_same_position()` と比べた)。ほかの関数も、ユーザの選んだ範囲 (bool を返す関数、テキストを作る関数、値を作る static 関数) で直した。旧 → 新: `formation_contents_text()` → `FormationContents::makeCanonicalText()`、`read_formation_contents()` → `FormationContents::create_from_file()`、`diff_formation_contents()` → `FormationContentsDiff::compare()`、`formation_diff_text()` → `FormationContentsDiff::makeText()`、`same_formation_position()` → `FormationEditState::is_same_position()`、`same_formation_data()` → `FormationEditState::is_same_data()`、`FormationRevisionStore` の `historyDirName()` → `history_dir_name()`、`defaultRoot()` → `make_default_root()`、`makeId()` → `make_id()`、`newId()` → `make_random_id()`、`isValidId()` → `is_valid_id()`、`contentsHash()` → `make_contents_hash()`、`rawHash()` → `make_raw_hash()`、`FormationRevisionTracker` の `currentAuthor()` → `get_current_author()`、`versionOf()` → `read_version()`、`FormationContentsDiff` の `empty()` → `isEmpty()`、`methodChanged()` → `isMethodChanged()`、`FormationMemoDialog::continuesChange()` → `isContinuingChange()`。名前が長くなってずれた、引数の続きの行の字下げを直した。
+- 確かめる中で、`formation_revision_store` の `ids()` が 1 回失敗した。同じ秒の 1000 個の乱数の ID がすべて違うことを確かめていたが、32 ビットの乱数が偶然重なった (1 回あたり約 1 万分の 1)。実際の使い方では、同じファイルを同じ秒に保存し、乱数まで重なることはまずなく、`add()` は使われている ID を作り直す。テストを、10 個の ID がすべて同じではない (乱数を使っている) ことを確かめる形にした。また、一括の置き換えで、テストのスロットの名前 `defaultRoot()` まで変わっていたので戻した。
+- 確かめたこと: CMake の Qt6 と Qt5 で警告なしにビルドでき、`ctest` の 26 個が通った。Autotools でビルドでき、`make check` の 4 つと `make distcheck` が通った。
+- ユーザの指摘を受けて、`REVISION_KEYS` と `NOTE_KEYS` の各項目にコメントを書き、マニュアルに「版の履歴のファイル」の節を足した (D11、4.2.2)。書いた `jq` のコマンドが、ユーザが画面で試したときの履歴のファイルで動くこと、目次と文中のリンク (日英とも 30 個) が行き先を持つこと、日本語版と英語版の見出しと表の行が揃うことを確かめた。
+- ユーザが、`REVISION_KEYS` の `format` が何を表すのかを尋ねた。この JSON ファイル自体の書き方の版番号であると説明し、名前の案を示した。ユーザが、キーを `schema_version` にすることを選んだ (D12)。コード、テスト、マニュアルの例と表を直し、マニュアルの説明に、何のための番号かと、フォーメーションのファイルの形式や `version` とは別であることを書いた。ユーザが画面で試したときの `.formation-history/` は、古いキーのままなので読めなくなる (コミットしない)。
+- ユーザの指示で、日時を記録する項目の名前に `_at` を付けた (D13)。コード、テスト、マニュアルの例と表と本文、構造体のメンバを直した。
+- ユーザの指摘を受けて、`FormationSaveDecision` の `target_` を `save_path_`、`root_` を `history_dir_` にした (4.2.2)。
+- ユーザの指摘を受けて、1 つのクラスだけが使う構造体を、そのクラスの中に置いた (4.2.2)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。名前の長さが変わってずれた、引数の続きの行の字下げを直した。
+- この後: ユーザが画面で確かめる (§5 の完了条件)。コミットしてプッシュし、CI を見る。

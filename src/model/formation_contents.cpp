@@ -117,7 +117,7 @@ write_quoted( std::ostream & os,
     os << '"';
 }
 
-//! the players are the same, as same_formation_position()
+//! the players are the same, as FormationEditState::is_same_position()
 bool
 same_players( const FormationData::Data & a,
               const FormationData::Data & b )
@@ -129,7 +129,7 @@ same_players( const FormationData::Data & a,
 
     for ( std::size_t i = 0; i < a.players_.size(); ++i )
     {
-        if ( ! same_formation_position( a.players_[i], b.players_[i] ) )
+        if ( ! FormationEditState::is_same_position( a.players_[i], b.players_[i] ) )
         {
             return false;
         }
@@ -211,14 +211,14 @@ FormationContents::hasSameContents( const FormationContents & other ) const
 
 /*-------------------------------------------------------------------*/
 std::string
-formation_contents_text( const FormationContents & contents )
+FormationContents::makeCanonicalText() const
 {
-    const FormationEditState & state = contents.state_;
+    const FormationEditState & state = state_;
 
     std::ostringstream os;
 
     os << "formation-contents 1\n";
-    os << "method " << contents.method_ << '\n';
+    os << "method " << method_ << '\n';
 
     for ( std::size_t i = 0; i < state.role_names_.size(); ++i )
     {
@@ -229,7 +229,7 @@ formation_contents_text( const FormationContents & contents )
            << ' ' << state.position_pairs_[i] << '\n';
     }
 
-    const std::vector< const FormationData::Data * > data = data_of( contents );
+    const std::vector< const FormationData::Data * > data = data_of( *this );
     os << "data-size " << data.size() << '\n';
     for ( const FormationData::Data * d : data )
     {
@@ -252,7 +252,7 @@ formation_contents_text( const FormationContents & contents )
 
 /*-------------------------------------------------------------------*/
 std::optional< FormationContents >
-read_formation_contents( const std::string & filepath )
+FormationContents::create_from_file( const std::string & filepath )
 {
     try
     {
@@ -278,7 +278,7 @@ read_formation_contents( const std::string & filepath )
     }
     catch ( std::exception & e )
     {
-        std::cerr << "(read_formation_contents) " << e.what()
+        std::cerr << "(FormationContents::create_from_file) " << e.what()
                   << " [" << filepath << "]" << std::endl;
     }
 
@@ -287,10 +287,10 @@ read_formation_contents( const std::string & filepath )
 
 /*-------------------------------------------------------------------*/
 bool
-FormationContentsDiff::empty() const
+FormationContentsDiff::isEmpty() const
 {
     return has_before_
-        && ! methodChanged()
+        && ! isMethodChanged()
         && added_ == 0
         && removed_ == 0
         && changed_ == 0
@@ -301,8 +301,8 @@ FormationContentsDiff::empty() const
 
 /*-------------------------------------------------------------------*/
 FormationContentsDiff
-diff_formation_contents( const FormationContents * before,
-                         const FormationContents & after )
+FormationContentsDiff::compare( const FormationContents * before,
+                                const FormationContents & after )
 {
     FormationContentsDiff diff;
 
@@ -414,7 +414,7 @@ diff_formation_contents( const FormationContents * before,
             continue;
         }
 
-        FormationRoleChange change;
+        RoleChange change;
         change.number_ = static_cast< int >( i ) + 1;
         change.name_before_ = b.role_names_[i];
         change.name_after_ = a.role_names_[i];
@@ -430,44 +430,44 @@ diff_formation_contents( const FormationContents * before,
 
 /*-------------------------------------------------------------------*/
 std::string
-formation_diff_text( const FormationContentsDiff & diff )
+FormationContentsDiff::makeText() const
 {
-    if ( ! diff.has_before_ )
+    if ( ! has_before_ )
     {
-        return "First revision: " + std::to_string( diff.data_after_ ) + " data";
+        return "First revision: " + std::to_string( data_after_ ) + " data";
     }
 
-    if ( diff.empty() )
+    if ( isEmpty() )
     {
         return "No changes";
     }
 
     std::vector< std::string > parts;
 
-    if ( diff.methodChanged() )
+    if ( isMethodChanged() )
     {
-        parts.push_back( "Method " + arrow( diff.method_before_, diff.method_after_ ) );
+        parts.push_back( "Method " + arrow( method_before_, method_after_ ) );
     }
 
     std::vector< std::string > counts;
-    if ( diff.added_ > 0 ) counts.push_back( "+" + std::to_string( diff.added_ ) );
-    if ( diff.removed_ > 0 ) counts.push_back( "-" + std::to_string( diff.removed_ ) );
-    if ( diff.changed_ > 0 ) counts.push_back( std::to_string( diff.changed_ ) + " changed" );
-    if ( diff.moved_ > 0 ) counts.push_back( std::to_string( diff.moved_ ) + " moved" );
-    if ( diff.ball_moved_ > 0 ) counts.push_back( std::to_string( diff.ball_moved_ ) + " ball moved" );
+    if ( added_ > 0 ) counts.push_back( "+" + std::to_string( added_ ) );
+    if ( removed_ > 0 ) counts.push_back( "-" + std::to_string( removed_ ) );
+    if ( changed_ > 0 ) counts.push_back( std::to_string( changed_ ) + " changed" );
+    if ( moved_ > 0 ) counts.push_back( std::to_string( moved_ ) + " moved" );
+    if ( ball_moved_ > 0 ) counts.push_back( std::to_string( ball_moved_ ) + " ball moved" );
     if ( ! counts.empty() )
     {
-        const std::string sizes = ( diff.data_before_ == diff.data_after_
-                                    ? std::to_string( diff.data_after_ )
-                                    : arrow( std::to_string( diff.data_before_ ),
-                                             std::to_string( diff.data_after_ ) ) );
+        const std::string sizes = ( data_before_ == data_after_
+                                    ? std::to_string( data_after_ )
+                                    : arrow( std::to_string( data_before_ ),
+                                             std::to_string( data_after_ ) ) );
         parts.push_back( "Data " + sizes + ": " + join( counts, ", " ) );
     }
 
-    if ( ! diff.roles_.empty() )
+    if ( ! roles_.empty() )
     {
         std::vector< std::string > roles;
-        for ( const FormationRoleChange & r : diff.roles_ )
+        for ( const RoleChange & r : roles_ )
         {
             std::vector< std::string > items;
             if ( r.name_before_ != r.name_after_ )

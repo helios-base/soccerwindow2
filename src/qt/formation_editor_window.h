@@ -32,6 +32,8 @@
 #ifndef SOCCERWINDOW2_FORMATION_EDITOR_WINDOW_H
 #define SOCCERWINDOW2_FORMATION_EDITOR_WINDOW_H
 
+#include "formation_revision_tracker.h"
+
 #include <QMainWindow>
 
 #include <memory>
@@ -128,6 +130,17 @@ private:
     //
     QString M_last_filepath;
 
+    //! the revision of the file opened, and the revisions to record at the saves
+    //! (docs/plan/2026-11-30-00_formation-revision-history.md S11)
+    FormationRevisionTracker M_revision_tracker;
+
+    //! the result of saveConfTo()
+    enum class SaveResult {
+        Saved, //!< saved
+        Cancelled, //!< cancelled by the user (the memo dialog)
+        Failed, //!< the file could not be written
+    };
+
     // not used
     FormationEditorWindow() = delete;
     FormationEditorWindow( const FormationEditorWindow & ) = delete;
@@ -171,6 +184,23 @@ public:
     bool saveChanges();
 
 private:
+    /*!
+      \brief save the formation to a file and record the revision: the memo
+      dialog, the external revision of the contents on the disk, the save,
+      and the revision of the save (S11)
+      \param filepath the file to save
+      \param memo_prefill the memo shown at first in the memo dialog
+      \param memo the memo written, if not null (kept for Save As when the
+      file could not be written)
+      \return the result
+    */
+    SaveResult saveConfTo( const QString & filepath,
+                           const QString & memo_prefill,
+                           QString * memo );
+
+    //! Save As with the memo shown at first in the memo dialog
+    bool saveConfAsWithMemo( const QString & memo_prefill );
+
     bool openConfFile( const QString & filepath );
     bool openBackgroundConfFile( const QString & filepath );
     bool openDataFile( const QString & filepath );
