@@ -179,7 +179,11 @@ private:
               qFatal( "could not make %s", qPrintable( dir ) );
           }
           const QString path = dir + QLatin1Char( '/' ) + name;
-          if ( ! QFile::copy( CONF, path ) )
+          // the bytes are written to a new file: QFile::copy() would copy
+          // the permissions, and the test data is read-only in distcheck
+          const QByteArray bytes = readFile( CONF );
+          if ( bytes.isEmpty()
+               || ! writeFile( path, bytes ) )
           {
               qFatal( "could not copy the test formation" );
           }

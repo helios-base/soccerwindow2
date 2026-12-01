@@ -235,7 +235,11 @@ private slots:
           const QString dir = M_tmp_dir.filePath( QStringLiteral( "dir-%1" ).arg( M_count ) );
           QVERIFY( QDir().mkpath( dir ) );
           M_path = dir + QStringLiteral( "/normal.conf" );
-          QVERIFY( QFile::copy( CONF, M_path ) );
+          // the bytes are written to a new file: QFile::copy() would copy
+          // the permissions, and the test data is read-only in distcheck
+          const QByteArray bytes = readFile( CONF );
+          QVERIFY( ! bytes.isEmpty() );
+          QVERIFY( writeFile( M_path, bytes ) );
 
           M_main_data.reset( new MainData() );
           M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );

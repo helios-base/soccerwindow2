@@ -256,6 +256,7 @@
   - `test/modal_closer.h` (新規。S22): `formation_editor_window` の `ModalCloser` を移し、`objectName` かクラスの名前ごとに答える関数を決められるようにし、メッセージボックスの文を記録するようにした。
   - `formation_revision_store` に 1 つの試験を足した (計 14): 同じ時刻の版の並び。
   - `formation_revision_tracker` (新規、12 の試験): 開くだけでは書かない、最初の保存 (外部の版と保存の版、バイト列、ハッシュ、`<file>_<日時>` を作らない)、変更のない保存、続けた保存のまとめ (既定、それまでのメモ、変更の全体の要約、開き直した後)、古い版に戻したファイルを開く、外で変わったファイルを開く、開いている間に外で変わったファイルの保存、読めないファイル、Save As、新規のフォーメーション、記録できないとき。窓と同じ順で保存する小さな仕組みをテストの中に置いた。
+  - 2 つのテストは、`test/data/formation_undo.conf` を一時ディレクトリに写して保存する。distcheck では、展開したソースのファイルが読むだけになり、`QFile::copy()` は権限も写すので、写したファイルに保存できない。中身を読んで新しいファイルに書く形で写す (2026-12-01 に直した)。
   - `formation_revision_window` (新規、9 の試験): Save で版が記録される (メモのダイアログの内容を含む)、メモの Cancel、変更のない保存ではダイアログが出ない、続けた保存のまとめとチェックを外したとき、閉じるときの Yes とメモ、閉じるときのメモの Cancel、外で変わったときの注意、履歴に書けないときの "Save anyway?" と警告、Save As (ファイルのダイアログ) とその後の Save。保存するテストは、一時ディレクトリに写した `.conf` を開く。ファイルのダイアログは、今のファイルを選んだ状態で開き、`selectFile()` がディレクトリの読み込みで上書きされることがあるので、ファイル名の入力欄 (`fileNameEdit`) にパスを入れてから受け入れる。
 - 構造体の置き場所 (2026-12-01、ユーザの指摘): 1 つのクラスだけが返したり受け取ったりする構造体は、そのクラスの中に置く (どこで宣言されているかが分かるように)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。`FormationRevision` と `FormationRevisionNote` は、トラッカーや Phase 3 の一覧でも中心に使う型なので、独立した型のままにした (ユーザが選んだ)。
 - 保存先の名前 (2026-12-01、ユーザの指摘): `FormationSaveDecision` の `target_` (保存先のファイルの絶対パス) を `save_path_`、`root_` (その履歴のディレクトリ) を `history_dir_` にし、`decideRevisions()` の引数も `save_path` にした。`conf_path_` (Save As ではトラッカーの `confPath()` と違うファイルを指し、取り違えやすい)、`target_conf_path_` (長い) と比べて選んだ。`FormationRevisionStore::root()` は、そのクラスの中では置き場の根と分かるので、そのままにした。
@@ -445,4 +446,5 @@
 - ユーザの指示で、日時を記録する項目の名前に `_at` を付けた (D13)。コード、テスト、マニュアルの例と表と本文、構造体のメンバを直した。
 - ユーザの指摘を受けて、`FormationSaveDecision` の `target_` を `save_path_`、`root_` を `history_dir_` にした (4.2.2)。
 - ユーザの指摘を受けて、1 つのクラスだけが使う構造体を、そのクラスの中に置いた (4.2.2)。旧 → 新: `FormationOpenResult` → `FormationRevisionTracker::OpenResult`、`FormationSaveDecision` → `FormationRevisionTracker::SaveDecision`、`FormationRoleChange` → `FormationContentsDiff::RoleChange`、`FormationRevisionProblem` → `FormationRevisionStore::Problem`。名前の長さが変わってずれた、引数の続きの行の字下げを直した。
+- テストのデータを写す形を直した。CMake の distcheck では展開したソースのファイルが読むだけになり、`QFile::copy()` で写したファイルに保存できなかったため (4.2.2)。手元で、テストのデータを読むだけにして再現し、直した後に通ることを確かめた。この場合は、Autotools の distcheck (Qt のテストをビルドしない) では見つからない。
 - この後: ユーザが画面で確かめる (§5 の完了条件)。コミットしてプッシュし、CI を見る。
