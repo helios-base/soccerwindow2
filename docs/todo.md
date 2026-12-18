@@ -70,3 +70,11 @@
 - (2026-11-30) 学習データの 1 組ごとのメモ。(§8)
 - (2026-11-30) 試合の結果 (ゲームログ、得点など) を、構造のある形で版に紐付けること。今回は、メモとノートの文で書く。(§8)
 - (2026-11-30) 複数の `.conf` をまとめた 1 つの変更 (1 つのメモで、複数のファイルの版を作ること)。(§8)
+
+## C++20 への移行 (`docs/plan/2026-12-18-00_cxx20-migration.md`)
+
+- (2026-12-18) 文字列の解析と書式の置き換え。`sscanf` (約 82 行)、`std::strtod`・`std::strcmp` など (約 69 行) を `std::from_chars`・`std::string_view` に、`snprintf` など (約 97 行) を `std::format`・`QString` にする。解析の結果や表示の書式が変わりやすいため、回帰テストを用意してから別の計画で行う。librcsc の C++20 への移行 (LIB-01) の D5 と同じ判断。(D4、§8)
+- (2026-12-18) `src/model/formation_edit_data.cpp` の `std::time()`・`std::localtime()` を、C++20 の chrono のタイムゾーン (`std::chrono::current_zone()`、`std::chrono::zoned_time`) にすること。GCC 14 から使え、CI の Ubuntu 24.04 の GCC 13.3 にはない。(§2.4、§8)
+- (2026-12-18) `std::sort( v.begin(), v.end() )` などのアルゴリズムの呼び出しを、`std::ranges` のアルゴリズムにすること。LIB-01 と同じく扱わなかった。(§8)
+- (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
+- (2026-12-18) C++ の機能に関わらない古いコードの整理。たとえば `src/qt/connect_dialog.cpp` の `QT_VERSION_CHECK(5, 0, 0)` の分岐 (今は Qt 5.15 以上が要るため、常に真)。(§8)
