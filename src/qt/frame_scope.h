@@ -52,11 +52,10 @@ private:
     const std::size_t M_saved_index;
     const Options::ViewState M_saved_view_state;
 
-    // not used
+public:
+
     FrameScope( const FrameScope & ) = delete;
     FrameScope & operator=( const FrameScope & ) = delete;
-
-public:
 
     /*!
       \param main_data the frames and the current index

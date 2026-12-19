@@ -69,12 +69,11 @@ private:
 
     bool M_item_changed;
 
-    // not used
+public:
+
     LabelEditorWindow() = delete;
     LabelEditorWindow( const LabelEditorWindow & ) = delete;
     LabelEditorWindow & operator=( const LabelEditorWindow & ) = delete;
-
-public:
 
     LabelEditorWindow( MainData & main_data,
                        QWidget * parent );

@@ -83,11 +83,11 @@ private:
 
     const MainData & M_main_data;
 
-    // not used
-    PlayerPainter();
-    PlayerPainter( const PlayerPainter & );
-    const PlayerPainter operator=( const PlayerPainter & );
 public:
+
+    PlayerPainter() = delete;
+    PlayerPainter( const PlayerPainter & ) = delete;
+    PlayerPainter & operator=( const PlayerPainter & ) = delete;
 
     explicit
     PlayerPainter( const MainData & main_data );

@@ -60,12 +60,11 @@ private:
 
     QAction * M_save_csv_act;
 
-    // not used
+public:
+
     SimpleLabelSelector() = delete;
     SimpleLabelSelector( const SimpleLabelSelector & ) = delete;
     SimpleLabelSelector & operator=( const SimpleLabelSelector & ) = delete;
-
-public:
 
     SimpleLabelSelector( MainData & main_data,
                          QWidget * parent );

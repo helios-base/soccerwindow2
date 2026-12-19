@@ -43,11 +43,11 @@ class BallPainter
 private:
     const MainData & M_main_data;
 
-    // not used
-    BallPainter();
-    BallPainter( const BallPainter & );
-    const BallPainter & operator=( const BallPainter & );
 public:
+    BallPainter() = delete;
+    BallPainter( const BallPainter & ) = delete;
+    BallPainter & operator=( const BallPainter & ) = delete;
+
     //! constructor with data referance
     explicit
     BallPainter( const MainData & main_data )

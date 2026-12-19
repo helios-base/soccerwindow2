@@ -49,10 +49,10 @@ private:
 
     std::shared_ptr< QPixmap > M_pixmap;
 
-    // not used
-    FieldPainter( const FieldPainter & );
-    const FieldPainter & operator=( const FieldPainter & );
 public:
+
+    FieldPainter( const FieldPainter & ) = delete;
+    FieldPainter & operator=( const FieldPainter & ) = delete;
 
     FieldPainter();
 

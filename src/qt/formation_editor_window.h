@@ -165,12 +165,11 @@ private:
         Failed, //!< the file could not be written
     };
 
-    // not used
+public:
+
     FormationEditorWindow() = delete;
     FormationEditorWindow( const FormationEditorWindow & ) = delete;
     FormationEditorWindow & operator=( const FormationEditorWindow & ) = delete;
-
-public:
 
     FormationEditorWindow( MainData & main_data,
                            QWidget * parent );

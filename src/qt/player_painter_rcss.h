@@ -105,11 +105,11 @@ private:
 
     const MainData & M_main_data;
 
-    // not used
-    PlayerPainterRCSS();
-    PlayerPainterRCSS( const PlayerPainterRCSS & );
-    const PlayerPainterRCSS & operator=( const PlayerPainterRCSS & );
 public:
+
+    PlayerPainterRCSS() = delete;
+    PlayerPainterRCSS( const PlayerPainterRCSS & ) = delete;
+    PlayerPainterRCSS & operator=( const PlayerPainterRCSS & ) = delete;
 
     explicit
     PlayerPainterRCSS( const MainData & main_data );

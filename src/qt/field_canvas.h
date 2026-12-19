@@ -88,11 +88,10 @@ private:
 
     std::shared_ptr< FormationEditorPainter > M_formation_editor_painter;
 
-    // not used
-    FieldCanvas( const FieldCanvas & );
-    const FieldCanvas & operator=( const FieldCanvas & );
-
 public:
+
+    FieldCanvas( const FieldCanvas & ) = delete;
+    FieldCanvas & operator=( const FieldCanvas & ) = delete;
 
     explicit
     FieldCanvas( MainData & main_data );

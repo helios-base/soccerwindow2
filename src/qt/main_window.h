@@ -217,11 +217,10 @@ private:
     QAction * M_about_act;
     QAction * M_shortcut_keys_act;
 
-    // not used
-    MainWindow( const MainWindow & );
-    const MainWindow & operator=( const MainWindow & );
-
 public:
+
+    MainWindow( const MainWindow & ) = delete;
+    MainWindow & operator=( const MainWindow & ) = delete;
 
     MainWindow();
     ~MainWindow();

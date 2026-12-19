@@ -42,9 +42,9 @@ private:
     //! const reference to the main data
     const MainData & M_main_data;
 
-    // not used
-    OffsideLinePainter();
 public:
+    OffsideLinePainter() = delete;
+
     //! constructor with data referance
     explicit
     OffsideLinePainter( const MainData & main_data )

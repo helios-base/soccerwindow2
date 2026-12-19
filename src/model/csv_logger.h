@@ -54,12 +54,11 @@ private:
     std::vector< std::string > M_header;
     std::vector< std::string > M_data;
 
-    // not used
-    CSVLogger();
-    CSVLogger( const CSVLogger & );
-    CSVLogger & operator=( const CSVLogger & );
-
 public:
+
+    CSVLogger() = delete;
+    CSVLogger( const CSVLogger & ) = delete;
+    CSVLogger & operator=( const CSVLogger & ) = delete;
 
     /*!
       \brief open or create csv file without header

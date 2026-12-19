@@ -55,9 +55,9 @@ private:
     std::set< rcsc::TeamGraphic::Index > M_team_graphic_right_set;
     QPixmap M_team_graphic_pixmap_right;
 
-    // not used
-    TeamGraphicPainter();
 public:
+
+    TeamGraphicPainter() = delete;
 
     //! constructor with data referance
     explicit

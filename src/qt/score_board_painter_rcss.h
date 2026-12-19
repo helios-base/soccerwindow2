@@ -41,9 +41,9 @@ class ScoreBoardPainterRCSS
 private:
     const MainData & M_main_data;
 
-    // not used
-    ScoreBoardPainterRCSS();
 public:
+
+    ScoreBoardPainterRCSS() = delete;
 
     //! constructor with data referance
     explicit

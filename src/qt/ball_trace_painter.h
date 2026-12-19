@@ -54,9 +54,9 @@ private:
     double M_center_y;
     double M_field_scale;
 
-    // not used
-    BallTracePainter();
 public:
+    BallTracePainter() = delete;
+
     //! constructor with data referance
     explicit
     BallTracePainter( const MainData & main_data );

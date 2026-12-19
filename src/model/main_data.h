@@ -71,11 +71,10 @@ private:
 
     MarkAssignmentData M_mark_assignment_data;
 
-    // not used
-    MainData( const MainData & );
-    const MainData & operator=( const MainData & );
-
 public:
+
+    MainData( const MainData & ) = delete;
+    MainData & operator=( const MainData & ) = delete;
 
     MainData();
     ~MainData();

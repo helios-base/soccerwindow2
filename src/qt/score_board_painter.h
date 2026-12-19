@@ -42,9 +42,9 @@ class ScoreBoardPainter
 private:
     const MainData & M_main_data;
 
-    // not used
-    ScoreBoardPainter();
 public:
+
+    ScoreBoardPainter() = delete;
 
     //! constructor with data referance
     explicit

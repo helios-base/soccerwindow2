@@ -113,12 +113,11 @@ private:
     QLabel * M_player_ball_rel_polar;
     QLabel * M_player_ball_rel_vel;
 
-    // not used
-    DetailDialog();
-    DetailDialog( const DetailDialog & );
-    const DetailDialog & operator=( const DetailDialog & );
-
 public:
+    DetailDialog() = delete;
+    DetailDialog( const DetailDialog & ) = delete;
+    DetailDialog & operator=( const DetailDialog & ) = delete;
+
     //! constructor
     DetailDialog( QWidget * parent,
                   const MainData & data );

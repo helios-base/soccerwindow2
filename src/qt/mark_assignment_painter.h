@@ -40,11 +40,10 @@ class MarkAssignmentPainter
 private:
     const MainData & M_main_data;
 
-    // not used
+public:
     MarkAssignmentPainter( const MarkAssignmentPainter & ) = delete;
     MarkAssignmentPainter & operator=( const MarkAssignmentPainter & ) = delete;
 
-public:
     explicit
     MarkAssignmentPainter( const MainData & main_data );
 

@@ -73,12 +73,11 @@ private:
 
     QString M_log_dir_path;
 
-    // not used
+public:
+
     MarkAssignmentEditor() = delete;
     MarkAssignmentEditor( const MarkAssignmentEditor & ) = delete;
     MarkAssignmentEditor & operator=( const MarkAssignmentEditor & ) = delete;
-
-public:
 
     MarkAssignmentEditor( MainData & main_data,
                           QWidget * parent );
