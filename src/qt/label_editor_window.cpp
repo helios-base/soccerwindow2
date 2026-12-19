@@ -304,7 +304,7 @@ LabelEditorWindow::createActions()
     M_open_act = new QAction( UIIcon::fromName( "open" ),
                               tr( "Open FeaturesLog file" ),
                               this );
-    M_open_act->setShortcut( Qt::CTRL | Qt::Key_O );
+    M_open_act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::Key_O ) );
     M_open_act->setToolTip( tr( "Open a FeaturesLog file." ) );
     M_open_act->setStatusTip( tr( "Open a FeaturesLog file." ) );
     connect( M_open_act, SIGNAL( triggered() ), this, SLOT( openFile() ) );
@@ -346,7 +346,7 @@ LabelEditorWindow::createMenuFile()
 
     {
         QAction * act = menu->addAction( tr( "Close" ) );
-        act->setShortcut( Qt::CTRL | Qt::Key_W );
+        act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::Key_W ) );
         connect( act, SIGNAL( triggered() ), this, SLOT( close() ) );
     }
 }
