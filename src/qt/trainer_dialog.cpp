@@ -119,7 +119,7 @@ TrainerDialog::createWidgets()
         QPushButton * open_btn = new QPushButton( tr( "Open" ) );
         open_btn->setAutoDefault( false );
         connect( open_btn, SIGNAL( clicked() ),
-                 this, SLOT( open() ) );
+                 this, SLOT( openFile() ) );
         layout->addWidget( open_btn, 0, Qt::AlignVCenter );
         //
         QPushButton * save_btn = new QPushButton( tr( "Save" ) );
@@ -700,7 +700,7 @@ TrainerDialog::readFieldStatus()
 
  */
 void
-TrainerDialog::open()
+TrainerDialog::openFile()
 {
     QString file_path
         = QFileDialog::getOpenFileName( this,

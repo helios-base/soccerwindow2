@@ -105,7 +105,7 @@ private:
 private slots:
 
     void readFieldStatus();
-    void open();
+    void openFile();
     void save();
 
     void toggleBallCheck( bool on );
