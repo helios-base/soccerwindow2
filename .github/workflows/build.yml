@@ -194,6 +194,12 @@ jobs:
         if: matrix.build == 'cmake'
         run: ./test/check_websocket.sh build-qt${{ matrix.qt }}/config.h "$SW2_EXPECT_WEBSOCKET"
 
+      # config.h defines the macros used by the sources (except the optional
+      # features) (docs/plan/2026-12-18-00_cxx20-migration.md S18).
+      - name: Check the macros of config.h (CMake)
+        if: matrix.build == 'cmake'
+        run: test/check_config_macros.sh . build-qt${{ matrix.qt }}/config.h
+
       - name: Test (CMake)
         if: matrix.build == 'cmake'
         run: ./cmake-helper.sh test qt${{ matrix.qt }}
@@ -233,6 +239,10 @@ jobs:
       - name: Check the WebSocket connection (Autotools)
         if: matrix.build == 'autotools'
         run: ./test/check_websocket.sh config.h "$SW2_EXPECT_WEBSOCKET"
+
+      - name: Check the macros of config.h (Autotools)
+        if: matrix.build == 'autotools'
+        run: test/check_config_macros.sh . config.h
 
       - name: Test (Autotools)
         if: matrix.build == 'autotools'
