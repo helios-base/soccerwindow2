@@ -10,7 +10,6 @@ AC_CONFIG_AUX_DIR([config])
 AC_CONFIG_MACRO_DIR([m4])
 
 # ----------------------------------------------------------
-#AM_INIT_AUTOMAKE([gnu check-news])
 AM_INIT_AUTOMAKE([gnu])
 
 # it is necessary to check c++ header files.
@@ -18,22 +17,12 @@ AC_LANG([C++])
 
 # ----------------------------------------------------------
 # Checks for programs.
-#AC_PROG_AWK
-AC_PROG_CC
+# There are no C sources and libtool is not used, so the C compiler is not
+# checked. INSTALL is checked by AM_INIT_AUTOMAKE. RANLIB is for the static
+# library of src/model (noinst_LIBRARIES).
+# (docs/plan/2026-12-18-00_cxx20-migration.md S16)
 AC_PROG_CXX
 AC_PROG_RANLIB
-AC_PROG_INSTALL
-
-# ----------------------------------------------------------
-# Checks for configure options
-#AC_ARG_ENABLE(static,
-#              [  --enable-static         statically linked],
-#              [ enable_static=$enableval ],
-#              [ enable_static=no ])
-#if test "$enable_static" == "yes"; then
-#  CFLAGS="-static $CFLAGS"
-#  CXXFLAGS="-static $CXXFLAGS"
-#fi
 
 # ----------------------------------------------------------
 # check C++
@@ -115,9 +104,13 @@ fi
 
 # ----------------------------------------------------------
 # Checks for libraries.
+# libm for the mathematical functions. The C++ compiler driver links it
+# anyway, but it is kept, as librcsc does.
 AC_CHECK_LIB([m], [cos],
              [LIBS="-lm $LIBS"],
              [AC_MSG_ERROR([*** -lm not found! ***])])
+# zlib defines HAVE_LIBZ, with which the gzip game logs are read and written
+# (src/model/main_data.cpp, src/qt/main_window.cpp).
 AC_CHECK_LIB([z], [deflate])
 
 AC_CHECK_LIB([rcsc], [main],
@@ -148,43 +141,6 @@ else
   esac
 fi
 AM_CONDITIONAL([USE_RPATH], [test -n "$LIBRCSC_RPATH"])
-
-# ----------------------------------------------------------
-# Checks for header files.
-AC_CHECK_HEADERS([netinet/in.h],
-                 break,
-                 [AC_MSG_ERROR([*** netinet/in.h not found ***])])
-
-# ----------------------------------------------------------
-# Checks for typedefs, structures, and compiler characteristics.
-AC_HEADER_STDBOOL
-AC_C_CONST
-AC_C_INLINE
-AC_TYPE_SIZE_T
-AC_TYPE_PID_T
-AC_STRUCT_TM
-
-# ----------------------------------------------------------
-# Checks for library functions.
-AC_HEADER_STDC
-AC_FUNC_STRFTIME
-AC_FUNC_VPRINTF
-#AC_CHECK_FUNCS([atexit],
-#               break,
-#               [AC_MSG_ERROR([*** atexit function not found!])])
-AC_CHECK_FUNCS([floor memset pow rint sqrt strtol])
-AC_CHECK_FUNC([rint],
-              break,
-              [AC_CHECK_LIB(m, rint, break,
-                            [AC_MSG_ERROR([*** rint function not found!])]
-                           )
-              ]
-            )
-
-# ----------------------------------------------------------
-#CFLAGS="$CFLAGS $SDL_CFLAGS"
-#CXXFLAGS="$CXXFLAGS $SDL_CFLAGS"
-#LIBS="$LIBS $SDL_LIBS"
 
 # ----------------------------------------------------------
 AC_CONFIG_FILES([Doxyfile

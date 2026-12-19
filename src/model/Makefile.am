@@ -66,12 +66,10 @@ noinst_HEADERS = \
 	view_holder.h
 
 libsoccerwindow2_model_a_CPPFLAGS =
-libsoccerwindow2_model_a_CFLAGS = -Wall -W
 libsoccerwindow2_model_a_CXXFLAGS = -Wall -W
 #libsoccerwindow2_model_a_LDFLAGS =
 
 AM_CPPFLAGS =
-AM_CFLAGS = -Wall -W
 AM_CXXFLAGS = -Wall -W
 AM_LDFLAGS =
 ##AM_LDADD =
