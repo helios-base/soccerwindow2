@@ -50,11 +50,11 @@ private:
 
     MainData & M_main_data;
 
-    //! not used
-    DebugServer();
-    DebugServer( const DebugServer & );
-    DebugServer & operator=( const DebugServer & );
 public:
+
+    DebugServer() = delete;
+    DebugServer( const DebugServer & ) = delete;
+    DebugServer & operator=( const DebugServer & ) = delete;
 
     DebugServer( QObject * parent,
                  MainData & main_data,

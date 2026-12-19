@@ -77,11 +77,10 @@ private:
 
     DataEntity M_data_entity[12];
 
-    // noncopyable
-    DebugLogHolder( const DebugLogHolder & );
-    DebugLogHolder & operator=( const DebugLogHolder & );
-
 public:
+
+    DebugLogHolder( const DebugLogHolder & ) = delete;
+    DebugLogHolder & operator=( const DebugLogHolder & ) = delete;
 
     DebugLogHolder()
         : M_level( 0xffffffff )

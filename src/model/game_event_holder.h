@@ -40,11 +40,10 @@ private:
 
     GameEvent::Cont M_events;
 
-    // noncopyable
-    GameEventHolder( const GameEventHolder & );
-    GameEventHolder & operator=( const GameEventHolder & );
-
 public:
+
+    GameEventHolder( const GameEventHolder & ) = delete;
+    GameEventHolder & operator=( const GameEventHolder & ) = delete;
 
     GameEventHolder()
       { }

@@ -105,14 +105,11 @@ private:
     // QAction * M_pass_request_move_ok_act;
     // QAction * M_pass_request_move_ng_act;
 
-    //! not used
-    DebugMessageWindow();
-    //! noncopyable
-    DebugMessageWindow( const DebugMessageWindow & );
-    //! noncopyable
-    DebugMessageWindow & operator=( const DebugMessageWindow & );
-
 public:
+
+    DebugMessageWindow() = delete;
+    DebugMessageWindow( const DebugMessageWindow & ) = delete;
+    DebugMessageWindow & operator=( const DebugMessageWindow & ) = delete;
 
     DebugMessageWindow( QWidget * parent,
                         MainData & main_data );

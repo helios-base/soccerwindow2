@@ -54,13 +54,11 @@ private:
     std::vector< rcsc::rcg::PlayerT > M_players;
     rcsc::GameTime M_time;
 
-    //! not used
-    MonitorViewData();
-    //! not used
-    MonitorViewData( const MonitorViewData & );
-    //! not used
-    MonitorViewData & operator=( const MonitorViewData & );
 public:
+
+    MonitorViewData() = delete;
+    MonitorViewData( const MonitorViewData & ) = delete;
+    MonitorViewData & operator=( const MonitorViewData & ) = delete;
 
     //! construct from rcg v4 data (only for rcg v4)
     MonitorViewData( const rcsc::rcg::ShowInfoT & show,

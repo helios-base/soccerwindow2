@@ -86,6 +86,8 @@ private:
         const rcsc::rcg::BallT & ball_;
         const rcsc::PlayerType & player_type_;
 
+        Param() = delete;
+
         /*!
           \brief constructor
           \param p reference to parent class
@@ -96,10 +98,6 @@ private:
         Param( const rcsc::rcg::PlayerT & player,
                const rcsc::rcg::BallT & ball,
                const rcsc::PlayerType & ptype );
-
-    private:
-        //! not used
-        Param();
     };
 
 
