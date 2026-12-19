@@ -80,9 +80,9 @@ private:
     };
 
 public:
-    typedef std::shared_ptr< T > Ptr;
-    typedef std::shared_ptr< const T > ConstPtr;
-    typedef std::map< std::pair< rcsc::GameTime, AgentID >, Ptr, Less > MapType;
+    using Ptr = std::shared_ptr< T >;
+    using ConstPtr = std::shared_ptr< const T >;
+    using MapType = std::map< std::pair< rcsc::GameTime, AgentID >, Ptr, Less >;
 
 private:
     MapType M_map;

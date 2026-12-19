@@ -42,9 +42,9 @@
 class GameEvent {
 public:
 
-    typedef std::shared_ptr< GameEvent > Ptr;
-    typedef std::shared_ptr< const GameEvent > ConstPtr;
-    typedef std::vector< ConstPtr > Cont;
+    using Ptr = std::shared_ptr< GameEvent >;
+    using ConstPtr = std::shared_ptr< const GameEvent >;
+    using Cont = std::vector< ConstPtr >;
 
     enum Type {
         HOLD,

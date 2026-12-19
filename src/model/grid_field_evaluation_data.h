@@ -46,7 +46,7 @@
 class GridFieldEvaluationData {
 
 public:
-    typedef std::multimap< double, const rcsc::Vector2D, std::greater< double > > MapType;
+    using MapType = std::multimap< double, const rcsc::Vector2D, std::greater< double > >;
 
 private:
     double M_grid_size;

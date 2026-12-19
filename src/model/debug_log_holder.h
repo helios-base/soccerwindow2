@@ -49,7 +49,7 @@ class DebugLogData;
 class DebugLogHolder {
 
     // key: game time, value: streampos at cycle is changed
-    typedef std::map< rcsc::GameTime, std::streampos, rcsc::GameTime::Less > TimeMap;
+    using TimeMap = std::map< rcsc::GameTime, std::streampos, rcsc::GameTime::Less >;
 
 private:
     static const std::string DEFAULT_EXTENSION;

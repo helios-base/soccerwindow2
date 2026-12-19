@@ -51,7 +51,7 @@ class FontButton
 
 public:
 
-    typedef std::function< void ( const QFont & ) > Setter;
+    using Setter = std::function< void ( const QFont & ) >;
 
 private:
     QString M_name;

@@ -42,9 +42,9 @@
 class MonitorViewData {
 public:
 
-    typedef std::shared_ptr< MonitorViewData > Ptr;
-    typedef std::shared_ptr< const MonitorViewData > ConstPtr;
-    typedef std::vector< ConstPtr > Cont;
+    using Ptr = std::shared_ptr< MonitorViewData >;
+    using ConstPtr = std::shared_ptr< const MonitorViewData >;
+    using Cont = std::vector< ConstPtr >;
 
 
 private:
