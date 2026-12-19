@@ -276,6 +276,9 @@ This file summarizes new features and major changes as they are merged.
     instead of `Qt::CTRL | Qt::Key_O`, a bitwise operation between different enumeration types with Qt5, which is deprecated in C++20
     and was warned. The shortcut keys are not changed.
   - `test/check_cxx_standard.sh` checks that soccerwindow2 is compiled with `-std=c++20`. The CI runs it.
+  - The code uses the features of C++20 instead of the older code: `starts_with()`, `ends_with()`, `contains()`, `std::numbers::pi`,
+    and the defaulted comparison operators (`AgentID`, `ExportRangeSpec`). The behavior is not changed, except that saving a game log
+    whose name is shorter than 3 characters no longer throws an exception. New test: `agent_id`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

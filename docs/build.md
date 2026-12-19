@@ -275,6 +275,8 @@ The tests are:
   the files that cannot be used, two histories merged, the export), the revisions recorded when a file is opened and saved
   (the contents changed outside, the saves without a change, the changes continued, Save As), and the saves of the window
   with the memo dialog (cancelled, at close, the history that cannot be written).
+- `agent_id` (CMake only, with Qt Test): checks the order of `AgentID` (the side, then the number) by all its comparison operators
+  and in `std::map`.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
