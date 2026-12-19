@@ -279,6 +279,14 @@ This file summarizes new features and major changes as they are merged.
   - The code uses the features of C++20 instead of the older code: `starts_with()`, `ends_with()`, `contains()`, `std::numbers::pi`,
     and the defaulted comparison operators (`AgentID`, `ExportRangeSpec`). The behavior is not changed, except that saving a game log
     whose name is shorter than 3 characters no longer throws an exception. New test: `agent_id`.
+  - The code uses the ways of C++11 to C++17 instead of the older code (2026-12-20): `nullptr`, `using` instead of `typedef`,
+    deleted functions instead of the private copy functions without definitions, `std::make_shared` and `std::make_unique`,
+    lambdas instead of `std::bind`, range-based for instead of `Q_FOREACH` and the loops with iterators, `override`,
+    `static constexpr`, and `std::vector` instead of a variable length array (a GNU extension). The behavior is not changed.
+  - The lines of the XPM tiles of the team graphics are held in standard containers (2026-12-20). This removes a possible write
+    beyond a buffer for an XPM with more than one character per pixel.
+  - Fixed "Save CLICK Rank" of the action sequence selector with "1:nRandom" (2026-12-20), which read beyond an array
+    when a clicked item was drawn at random. New test: `action_sequence_selector`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

@@ -277,6 +277,8 @@ The tests are:
   with the memo dialog (cancelled, at close, the history that cannot be written).
 - `agent_id` (CMake only, with Qt Test): checks the order of `AgentID` (the side, then the number) by all its comparison operators
   and in `std::map`.
+- `action_sequence_selector` (CMake only, with Qt Test): checks "Save CLICK Rank" of the action sequence selector with "1:nRandom":
+  for each clicked item, the given number of the items not clicked are written.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
