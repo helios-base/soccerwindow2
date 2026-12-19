@@ -212,7 +212,7 @@ TestActionSequenceSelector::saveClickRankRandom()
     QTreeWidget * tree = selector.findChild< QTreeWidget * >();
     QVERIFY( tree );
     std::set< int > clicked;
-    for ( const auto & [ id, seq ] : holder->data() )
+    for ( const auto & [id, seq] : holder->data() )
     {
         const bool click = ( id < n_clicked );
         QTreeWidgetItem * item = new QTreeWidgetItem();
