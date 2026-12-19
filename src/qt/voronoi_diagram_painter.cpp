@@ -268,8 +268,8 @@ VoronoiDiagramPainter::drawOld( QPainter & painter )
                                                           - rcsc::ServerParam::i().pitchHalfWidth() ),
                                           rcsc::Size2D( rcsc::ServerParam::i().pitchLength(),
                                                         rcsc::ServerParam::i().pitchWidth() ) );
-    static const double max_x_abs = 5000.0;
-    static const double max_y_abs = 5000.0;
+    constexpr double max_x_abs = 5000.0;
+    constexpr double max_y_abs = 5000.0;
     static const rcsc::Rect2D MAX_RECT( rcsc::Vector2D( - max_x_abs,
                                                         - max_y_abs ),
                                         rcsc::Size2D( max_x_abs * 2.0,

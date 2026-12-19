@@ -44,8 +44,10 @@
 #include "main_data.h"
 
 #include <iostream>
-#include <cstring>
+#include <cstdio>
 #include <ranges>
+#include <string>
+#include <vector>
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -182,43 +184,38 @@ TeamGraphicPainter::copyTeamGraphicXpmTile( QPixmap & dst_pixmap,
                                             const rcsc::TeamGraphic::Index & index,
                                             const rcsc::TeamGraphic::XpmTile & tile )
 {
-    const int array_size = 1 + tile.colors().size() + tile.height();
-
-    char ** xpm;
-    xpm = new char*[ array_size ];
+    // the lines of the XPM image: the header, the colors, and the pixels
+    std::vector< std::string > lines;
+    lines.reserve( 1 + tile.colors().size() + tile.pixelLines().size() );
 
     // header
-    xpm[0] = new char[64];
-    snprintf( xpm[0], 64, "%d %d %d %d",
+    char header[64];
+    snprintf( header, sizeof( header ), "%d %d %d %d",
               tile.width(), tile.height(),
               static_cast< int >( tile.colors().size() ),
               tile.cpp() );
+    lines.emplace_back( header );
 
     // colors
-    std::size_t idx = 1;
     for ( const std::shared_ptr< std::string > & col : tile.colors() )
     {
-        xpm[idx] = new char[ col->length() + 1 ];
-        std::strcpy( xpm[idx], col->c_str() );
-        ++idx;
+        lines.push_back( *col );
     }
 
     // pixels
     for ( const std::string & line : tile.pixelLines() )
     {
-        xpm[idx] = new char[ tile.width() + 1 ];
-        std::strcpy( xpm[idx], line.c_str() );
-        ++idx;
+        lines.push_back( line );
     }
 
-    copyTeamGraphicXpmTile( dst_pixmap, index.first, index.second, xpm );
-
-    // release memories
-    for ( int i = 0; i < array_size; ++i )
+    std::vector< const char * > xpm;
+    xpm.reserve( lines.size() );
+    for ( const std::string & line : lines )
     {
-        delete [] xpm[i];
+        xpm.push_back( line.c_str() );
     }
-    delete [] xpm;
+
+    copyTeamGraphicXpmTile( dst_pixmap, index.first, index.second, xpm.data() );
 }
 
 /*-------------------------------------------------------------------*/

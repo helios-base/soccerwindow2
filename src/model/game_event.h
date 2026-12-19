@@ -55,12 +55,12 @@ public:
         PLAY_STOP,
     };
 
-    static const char HOLD_ID = 'h';
-    static const char PASS_ID = 'p';
-    static const char DRIBBLE_ID = 'd';
-    static const char SHOOT_ID = 's';
-    static const char INTERCEPT_ID = 'i';
-    static const char PLAY_STOP_ID = 'P';
+    static constexpr char HOLD_ID = 'h';
+    static constexpr char PASS_ID = 'p';
+    static constexpr char DRIBBLE_ID = 'd';
+    static constexpr char SHOOT_ID = 's';
+    static constexpr char INTERCEPT_ID = 'i';
+    static constexpr char PLAY_STOP_ID = 'P';
 
 private:
 
