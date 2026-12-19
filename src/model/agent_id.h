@@ -34,6 +34,8 @@
 
 #include <rcsc/types.h>
 
+#include <compare>
+
 /*!
   \class AgentID
   \brief unique key class of agent in a game
@@ -73,17 +75,13 @@ public:
               || M_unum == rcsc::Unum_Unknown;
       }
 
-    bool operator<( const AgentID & a ) const
-      {
-          if ( M_side == a.M_side )
-          {
-              return M_unum < a.M_unum;
-          }
-          else
-          {
-              return ( static_cast< int >( M_side ) < static_cast< int >( a.M_side ) );
-          }
-      }
+    /*!
+      \brief compare the side by its value (RIGHT, NEUTRAL, LEFT), then the
+      number. The defaulted operators compare the members in the order of
+      their declaration (docs/plan/2026-12-18-00_cxx20-migration.md S11).
+    */
+    bool operator==( const AgentID & ) const = default;
+    std::strong_ordering operator<=>( const AgentID & ) const = default;
 };
 
 #endif

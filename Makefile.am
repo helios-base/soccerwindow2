@@ -73,6 +73,7 @@ EXTRA_DIST = \
 	test/modal_closer.h \
 	test/smoke_export.sh \
 	test/smoke_help.sh \
+	test/test_agent_id.cpp \
 	test/test_connect_dialog.cpp \
 	test/test_environment.h \
 	test/test_export_batch.cpp \

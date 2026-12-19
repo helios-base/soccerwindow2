@@ -187,6 +187,14 @@ set_tests_properties(formation_contents formation_revision_store formation_revis
   TIMEOUT 60
   )
 
+# the order of AgentID, the same before and after the comparison operators
+# are defaulted (docs/plan/2026-12-18-00_cxx20-migration.md 4.2, S11)
+soccerwindow2_add_qt_test(agent_id)
+set_tests_properties(agent_id
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a
