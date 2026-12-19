@@ -89,8 +89,8 @@ private:
     QTreeWidget * createTreeView();
 
 protected:
-    void showEvent( QShowEvent * event );
-    void closeEvent( QCloseEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void closeEvent( QCloseEvent * event ) override;
 
 private:
     bool updateSequenceData();

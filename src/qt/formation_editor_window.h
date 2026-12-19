@@ -253,9 +253,9 @@ public:
     bool openFilesByOption();
 
 protected:
-    void showEvent( QShowEvent * event );
-    void hideEvent( QHideEvent * event );
-    void closeEvent( QCloseEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void hideEvent( QHideEvent * event ) override;
+    void closeEvent( QCloseEvent * event ) override;
 
 public slots:
     void updatePanel();

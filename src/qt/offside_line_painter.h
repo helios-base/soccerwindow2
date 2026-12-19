@@ -52,7 +52,7 @@ public:
       { }
 
     //! paint ball object to the canvas
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 };
 

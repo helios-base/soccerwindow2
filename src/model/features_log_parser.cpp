@@ -57,31 +57,31 @@ public:
         : group_( group )
       { }
 
-    bool handleText( const DrawText & text )
+    bool handleText( const DrawText & text ) override
       {
           group_->texts_.push_back( text );
           return true;
       }
 
-    bool handlePoint( const DrawPoint & point )
+    bool handlePoint( const DrawPoint & point ) override
       {
           group_->points_.push_back( point );
           return true;
       }
 
-    bool handleLine( const DrawLine & line )
+    bool handleLine( const DrawLine & line ) override
       {
           group_->lines_.push_back( line );
           return true;
       }
 
-    bool handleRect( const DrawRect & rect )
+    bool handleRect( const DrawRect & rect ) override
       {
           group_->rects_.push_back( rect );
           return true;
       }
 
-    bool handleCircle( const DrawCircle & circle )
+    bool handleCircle( const DrawCircle & circle ) override
       {
           group_->circles_.push_back( circle );
           return true;

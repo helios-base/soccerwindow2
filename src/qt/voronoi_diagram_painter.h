@@ -55,7 +55,7 @@ public:
         : M_main_data( main_data )
       { }
 
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 
 private:

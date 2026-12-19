@@ -65,6 +65,7 @@
 #include <cstdio>
 #include <iomanip>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -121,7 +122,7 @@ public:
 
 protected:
 
-    void closeEvent( QCloseEvent * e )
+    void closeEvent( QCloseEvent * e ) override
       {
           QDialog::closeEvent( e );
           this->deleteLater();
@@ -1059,7 +1060,7 @@ ActionSequenceSelector::saveCurrentClickRank()
         for ( int k = 0; k < j; ++k )
         {
             int p = 0;
-            int q[M_option_window->optionMaxNoClick()];
+            std::vector< int > q( M_option_window->optionMaxNoClick() );
             int t = 0;
             QRandomGenerator gen( QTime::currentTime().msec() );
             for ( int i = 0; l < M_option_window->optionMaxNoClick(); ++i )

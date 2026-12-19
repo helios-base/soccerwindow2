@@ -67,8 +67,7 @@ public:
           this->setFont( font );
       }
 
-    virtual
-    QSize sizeHint() const
+    QSize sizeHint() const override
       {
           QSize size = QLineEdit::sizeHint();
           if ( size.width() > 32 )

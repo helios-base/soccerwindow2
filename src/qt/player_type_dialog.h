@@ -74,8 +74,8 @@ private:
 
 protected:
 
-    void showEvent( QShowEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 
 public slots:
 

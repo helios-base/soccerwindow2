@@ -51,7 +51,7 @@ public:
     ScoreBoardPainter( const MainData & main_data );
 
     //! draw soccer field and stationary objects
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 

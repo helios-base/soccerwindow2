@@ -92,7 +92,7 @@ public:
     explicit
     PlayerPainter( const MainData & main_data );
 
-    void draw( QPainter & dc );
+    void draw( QPainter & dc ) override;
 
 private:
 

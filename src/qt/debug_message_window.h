@@ -121,11 +121,11 @@ public:
 
 protected:
 
-    void showEvent( QShowEvent * event );
-    void closeEvent( QCloseEvent * event );
-    void hideEvent( QHideEvent * event );
-    void keyPressEvent( QKeyEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void closeEvent( QCloseEvent * event ) override;
+    void hideEvent( QHideEvent * event ) override;
+    void keyPressEvent( QKeyEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 private:
 
     void readSettings();

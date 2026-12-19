@@ -137,12 +137,12 @@ private:
 
 protected:
 
-    void mouseDoubleClickEvent( QMouseEvent * event );
-    void mousePressEvent( QMouseEvent * event );
-    void mouseReleaseEvent( QMouseEvent * event );
-    void mouseMoveEvent( QMouseEvent * event );
+    void mouseDoubleClickEvent( QMouseEvent * event ) override;
+    void mousePressEvent( QMouseEvent * event ) override;
+    void mouseReleaseEvent( QMouseEvent * event ) override;
+    void mouseMoveEvent( QMouseEvent * event ) override;
 
-    void paintEvent( QPaintEvent * );
+    void paintEvent( QPaintEvent * ) override;
 
 public slots:
 

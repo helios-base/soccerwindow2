@@ -56,31 +56,31 @@ public:
       { }
 
 
-    bool handleText( const DrawText & text )
+    bool handleText( const DrawText & text ) override
       {
           holder_.addText( time_, text );
           return true;
       }
 
-    bool handlePoint( const DrawPoint & point )
+    bool handlePoint( const DrawPoint & point ) override
       {
           holder_.addPoint( time_, point );
           return true;
       }
 
-    bool handleLine( const DrawLine & line )
+    bool handleLine( const DrawLine & line ) override
       {
           holder_.addLine( time_, line );
           return true;
       }
 
-    bool handleRect( const DrawRect & rect )
+    bool handleRect( const DrawRect & rect ) override
       {
           holder_.addRect( time_, rect );
           return true;
       }
 
-    bool handleCircle( const DrawCircle & circle )
+    bool handleCircle( const DrawCircle & circle ) override
       {
           holder_.addCircle( time_, circle );
           return true;

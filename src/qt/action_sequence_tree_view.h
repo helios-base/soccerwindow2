@@ -63,8 +63,7 @@ public:
 
 protected:
 
-    virtual
-    void dropEvent( QDropEvent * event );
+    void dropEvent( QDropEvent * event ) override;
 
 private slots:
 

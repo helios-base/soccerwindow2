@@ -100,7 +100,7 @@ public:
       \brief draw soccer field and stationary objects
       \param painter reference to the painter object
     */
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 

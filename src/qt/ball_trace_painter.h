@@ -62,7 +62,7 @@ public:
     BallTracePainter( const MainData & main_data );
 
     //! paint ball object to the canvas
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 
