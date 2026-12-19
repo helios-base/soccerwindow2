@@ -1258,7 +1258,7 @@ PlayerPainter::drawKickAccelArea( QPainter & painter,
 
             rcsc::AngleDeg bpos_to_bnext_angle = ( bnext - bpos ).th();
 
-            rcsc::AngleDeg * bpos_start_angle = 0;
+            rcsc::AngleDeg * bpos_start_angle = nullptr;
             double bpos_angle_span = 0.0;
             if ( bpos_to_intersection_1.isLeftOf( bpos_to_bnext_angle ) )
             {
@@ -1302,7 +1302,7 @@ PlayerPainter::drawKickAccelArea( QPainter & painter,
 
             rcsc::AngleDeg bnext_to_bpos_angle = bpos_to_bnext_angle + 180.0;
 
-            rcsc::AngleDeg * bnext_start_angle = 0;
+            rcsc::AngleDeg * bnext_start_angle = nullptr;
             double bnext_angle_span = 0.0;
             if ( bnext_to_intersection_1.isLeftOf( bnext_to_bpos_angle ) )
             {

@@ -57,7 +57,7 @@ private:
 
 public:
 
-    ActionSequenceTreeView( QWidget * parent = 0 );
+    ActionSequenceTreeView( QWidget * parent = nullptr );
 
     ~ActionSequenceTreeView();
 

@@ -1530,7 +1530,7 @@ DebugMessageWindow::openFile( const QString & filepath )
     if ( ! finfo.exists()
          || ! finfo.isWritable() )
     {
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     std::ofstream * fout = new std::ofstream( filepath.toStdString().c_str(), std::ios::app );
@@ -1548,13 +1548,13 @@ DebugMessageWindow::createFile( const QString & filepath )
     std::ofstream * fout = new std::ofstream( filepath.toStdString().c_str() );
     if ( ! fout )
     {
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     if ( ! fout->is_open() )
     {
         delete fout;
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     return fout;

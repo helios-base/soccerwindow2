@@ -50,7 +50,7 @@ public:
 
     CoordinateDelegate( const double & mininum,
                         const double & maximum,
-                        QObject * parent = 0 );
+                        QObject * parent = nullptr );
     ~CoordinateDelegate();
 
     virtual

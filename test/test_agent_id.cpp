@@ -37,6 +37,7 @@
 
 #include "agent_id.h"
 
+#include <compare>
 #include <map>
 #include <tuple>
 #include <vector>
@@ -127,8 +128,8 @@ TestAgentID::otherOperators()
             QVERIFY2( ( a <= b ) == ( less || equal ), qPrintable( pair ) );
             QVERIFY2( ( a > b ) == ( ! less && ! equal ), qPrintable( pair ) );
             QVERIFY2( ( a >= b ) == ! less, qPrintable( pair ) );
-            QVERIFY2( ( order < 0 ) == less, qPrintable( pair ) );
-            QVERIFY2( ( order == 0 ) == equal, qPrintable( pair ) );
+            QVERIFY2( std::is_lt( order ) == less, qPrintable( pair ) );
+            QVERIFY2( std::is_eq( order ) == equal, qPrintable( pair ) );
         }
     }
 }

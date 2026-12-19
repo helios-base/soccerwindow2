@@ -777,8 +777,8 @@ TrainerDialog::open()
             }
             else
             {
-                double x = std::strtod( str_x, NULL );
-                double y = std::strtod( str_y, NULL );
+                double x = std::strtod( str_x, nullptr );
+                double y = std::strtod( str_y, nullptr );
                 if ( x == -HUGE_VAL || x == HUGE_VAL
                      || y == -HUGE_VAL || y == HUGE_VAL )
                 {
@@ -798,8 +798,8 @@ TrainerDialog::open()
                 if ( str_vx[0] != '*'
                      && str_vy[0] != '*' )
                 {
-                    double vx = std::strtod( str_vx, NULL );
-                    double vy = std::strtod( str_vy, NULL );
+                    double vx = std::strtod( str_vx, nullptr );
+                    double vy = std::strtod( str_vy, nullptr );
                     if ( vx == -HUGE_VAL || vx == HUGE_VAL
                          || vy == -HUGE_VAL || vy == HUGE_VAL )
                     {
@@ -857,9 +857,9 @@ TrainerDialog::open()
                 continue;
             }
 
-            double x = std::strtod( str_x, NULL );
-            double y = std::strtod( str_y, NULL );
-            double body = std::strtod( str_body, NULL );
+            double x = std::strtod( str_x, nullptr );
+            double y = std::strtod( str_y, nullptr );
+            double body = std::strtod( str_body, nullptr );
 
             if ( x == -HUGE_VAL || x == HUGE_VAL
                  || y == -HUGE_VAL || y == HUGE_VAL
