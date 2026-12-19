@@ -15,7 +15,10 @@
 #   Librcsc_INCLUDE_DIR
 #
 # Imported target:
-#   librcsc::rcsc  the same name as the imported target of librcscConfig.cmake
+#   librcsc::rcsc  the same name as the imported target of librcscConfig.cmake.
+#                  It requires C++20 like librcscConfig.cmake: the installed
+#                  header files of librcsc require C++20 since the migration
+#                  to C++20 of librcsc (LIB-01).
 
 find_path(Librcsc_INCLUDE_DIR
   NAMES rcsc/types.h
@@ -45,6 +48,6 @@ if(Librcsc_FOUND AND NOT TARGET librcsc::rcsc)
     IMPORTED_LINK_INTERFACE_LANGUAGES "CXX"
     IMPORTED_LOCATION "${Librcsc_LIBRARY}"
     INTERFACE_INCLUDE_DIRECTORIES "${Librcsc_INCLUDE_DIR}"
-    INTERFACE_COMPILE_FEATURES "cxx_std_17"
+    INTERFACE_COMPILE_FEATURES "cxx_std_20"
     )
 endif()

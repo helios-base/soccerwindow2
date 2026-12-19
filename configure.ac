@@ -37,9 +37,13 @@ AC_PROG_INSTALL
 
 # ----------------------------------------------------------
 # check C++
-# Qt6 requires C++17, so check it before Qt.
+# The installed header files of librcsc require C++20 (since the migration
+# to C++20 of librcsc, LIB-01), and Qt6 requires C++17. Check it before Qt.
+# "noext" always adds -std=c++20 (without the GNU extensions) to CXX.
+# m4/sw2_check_qt.m4 removes -std= from the flags of qmake, so that it is
+# not overridden (docs/plan/2026-12-18-00_cxx20-migration.md S2, S3).
 
-AX_CXX_COMPILE_STDCXX_17(noext)
+AX_CXX_COMPILE_STDCXX([20], [noext], [mandatory])
 
 # ----------------------------------------------------------
 # check Qt (Qt5 >= 5.15 or Qt6 >= 6.2)

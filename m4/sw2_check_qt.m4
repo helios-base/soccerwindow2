@@ -45,6 +45,9 @@
 #
 #     QT_CXXFLAGS  QT_LIBS  QT_MOC  QT_RCC  QMAKE  QT_VERSION_STRING
 #
+#   QT_CXXFLAGS does not include the -std= options of qmake: the C++
+#   standard is chosen by configure.ac (CXX).
+#
 #   After the variables have been set, a trial compile and link is
 #   performed to check the correct functioning of the meta object compiler.
 #   If Qt is not found or the check fails, configure stops with an error.
@@ -176,6 +179,18 @@ EOF
   QT_CXXFLAGS=`cd "$sw2_qt_dir" && ${MAKE-make} -s -f Makefile CXXFLAGS INCPATH 2>&AS_MESSAGE_LOG_FD`
   QT_LIBS=`cd "$sw2_qt_dir" && ${MAKE-make} -s -f Makefile LIBS 2>&AS_MESSAGE_LOG_FD`
   rm -rf "$sw2_qt_dir"
+  # Remove the -std= options. QT_CXXFLAGS comes after CXX (with -std=c++20
+  # by AX_CXX_COMPILE_STDCXX) in the command lines, so a -std= option added
+  # by qmake (e.g. -std=gnu++1z when the default standard of the compiler is
+  # old) would override it (docs/plan/2026-12-18-00_cxx20-migration.md S3).
+  sw2_qt_cxxflags=
+  for sw2_qt_flag in $QT_CXXFLAGS; do
+    case $sw2_qt_flag in
+      -std=*) echo "removed $sw2_qt_flag from the compiler flags of Qt" >&AS_MESSAGE_LOG_FD ;;
+      *) sw2_qt_cxxflags="${sw2_qt_cxxflags:+$sw2_qt_cxxflags }$sw2_qt_flag" ;;
+    esac
+  done
+  QT_CXXFLAGS=$sw2_qt_cxxflags
   if test -z "$QT_LIBS"; then
     AC_MSG_RESULT([no])
     AC_MSG_ERROR([Failed to get the flags of the Qt modules ($3) from $QMAKE.])
