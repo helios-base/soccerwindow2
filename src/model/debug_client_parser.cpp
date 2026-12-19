@@ -97,7 +97,7 @@ DebugClientParser::parse( const char * msg,
     int	n_read = 0;
 
     bool result = false;
-    DebugViewData::Ptr ptr( new DebugViewData );
+    DebugViewData::Ptr ptr = std::make_shared< DebugViewData >();
 
     if ( std::sscanf( msg,
                       " ( ( debug ( format-version %d ) ) %n" ,
@@ -461,8 +461,9 @@ DebugClientParser::parseBall( const char * tok,
               << std::endl;
 #endif
     // create new instance
-    std::shared_ptr< DebugViewData::BallT > ball( new DebugViewData::BallT( static_cast< float >( x ),
-                                                                            static_cast< float >( y ) ) );
+    std::shared_ptr< DebugViewData::BallT > ball
+        = std::make_shared< DebugViewData::BallT >( static_cast< float >( x ),
+                                                    static_cast< float >( y ) );
 
     if ( vx != HUGE_VAL )
     {
@@ -514,7 +515,7 @@ DebugClientParser::parseSelf( const char * tok,
         M_side = side;
         M_unum = 12;
 
-        std::shared_ptr< DebugViewData::SelfT > coach( new DebugViewData::SelfT( side ) );
+        std::shared_ptr< DebugViewData::SelfT > coach = std::make_shared< DebugViewData::SelfT >( side );
         debug_view->setSelf( coach );
 
         // skip this token
@@ -594,16 +595,17 @@ DebugClientParser::parseSelf( const char * tok,
     M_side = side;
     M_unum = static_cast< int >( unum );
     // create new instance
-    std::shared_ptr< DebugViewData::SelfT > self( new DebugViewData::SelfT( M_side,
-                                                                            M_unum,
-                                                                            ptype,
-                                                                            static_cast< float >( x ),
-                                                                            static_cast< float >( y ),
-                                                                            static_cast< float >( vx ),
-                                                                            static_cast< float >( vy ),
-                                                                            static_cast< float >( body ),
-                                                                            static_cast< float >( neck ),
-                                                                            comment ) );
+    std::shared_ptr< DebugViewData::SelfT > self
+        = std::make_shared< DebugViewData::SelfT >( M_side,
+                                                    M_unum,
+                                                    ptype,
+                                                    static_cast< float >( x ),
+                                                    static_cast< float >( y ),
+                                                    static_cast< float >( vx ),
+                                                    static_cast< float >( vy ),
+                                                    static_cast< float >( body ),
+                                                    static_cast< float >( neck ),
+                                                    comment );
     debug_view->setSelf( self );
     return tok - start;
 }
@@ -709,13 +711,14 @@ DebugClientParser::parsePlayer( const char * tok,
     // skip this token
     while ( *tok != '\0' && ( *tok == ' ' || *tok == ')' ) ) ++tok;
 
-    std::shared_ptr< DebugViewData::PlayerT > player( new DebugViewData::PlayerT( static_cast< rcsc::rcg::Int16 >( unum ),
-                                                                                  static_cast< rcsc::rcg::Int16 >( ptype ),
-                                                                                  static_cast< float >( x ),
-                                                                                  static_cast< float >( y ),
-                                                                                  body,
-                                                                                  pointto,
-                                                                                  comment ) );
+    std::shared_ptr< DebugViewData::PlayerT > player
+        = std::make_shared< DebugViewData::PlayerT >( static_cast< rcsc::rcg::Int16 >( unum ),
+                                                      static_cast< rcsc::rcg::Int16 >( ptype ),
+                                                      static_cast< float >( x ),
+                                                      static_cast< float >( y ),
+                                                      body,
+                                                      pointto,
+                                                      comment );
 
     switch ( recog_type ) {
     case DebugViewData::TEAMMATE:

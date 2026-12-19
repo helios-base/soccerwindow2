@@ -403,10 +403,10 @@ ViewHolder::handleShow( const rcsc::rcg::ShowInfoT & show )
         return false;
     }
 
-    MonitorViewData::Ptr ptr( new MonitorViewData( show,
-                                                   M_last_playmode,
-                                                   M_last_team_left,
-                                                   M_last_team_right ) );
+    MonitorViewData::Ptr ptr = std::make_shared< MonitorViewData >( show,
+                                                                    M_last_playmode,
+                                                                    M_last_team_left,
+                                                                    M_last_team_right );
     if ( M_last_monitor_view )
     {
         const rcsc::PlayMode pm = ptr->playmode();

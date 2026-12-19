@@ -315,7 +315,7 @@ DebugLogHolder::seekData( const int unum,
         return false;
     }
 
-    std::shared_ptr< DebugLogData > data( new DebugLogData( time ) );
+    std::shared_ptr< DebugLogData > data = std::make_shared< DebugLogData >( time );
     if ( readData( unum, time, data ) )
     {
         de.data_ = data;
@@ -363,7 +363,7 @@ DebugLogHolder::incrementCycle( const int unum )
         TimeMap::iterator it = de.time_map_.find( next );
         if ( it != de.time_map_.end() )
         {
-            std::shared_ptr< DebugLogData > data( new DebugLogData( next ) );
+            std::shared_ptr< DebugLogData > data = std::make_shared< DebugLogData >( next );
             if ( readData( unum, next, data ) )
             {
                 de.data_ = data;
@@ -380,7 +380,7 @@ DebugLogHolder::incrementCycle( const int unum )
         TimeMap::iterator it = de.time_map_.find( next );
         if ( it != de.time_map_.end() )
         {
-            std::shared_ptr< DebugLogData > data( new DebugLogData( next ) );
+            std::shared_ptr< DebugLogData > data = std::make_shared< DebugLogData >( next );
             if ( readData( unum, next, data ) )
             {
                 de.data_ = data;
@@ -432,7 +432,7 @@ DebugLogHolder::decrementCycle( const int unum )
         TimeMap::iterator it = de.time_map_.find( prev );
         if ( it != de.time_map_.end() )
         {
-            std::shared_ptr< DebugLogData > data( new DebugLogData( prev ) );
+            std::shared_ptr< DebugLogData > data = std::make_shared< DebugLogData >( prev );
             if ( readData( unum, prev, data ) )
             {
                 de.data_ = data;
@@ -449,7 +449,7 @@ DebugLogHolder::decrementCycle( const int unum )
         TimeMap::iterator it = de.time_map_.find( prev );
         if ( it != de.time_map_.end() )
         {
-            std::shared_ptr< DebugLogData > data( new DebugLogData( prev ) );
+            std::shared_ptr< DebugLogData > data = std::make_shared< DebugLogData >( prev );
             if ( readData( unum, prev, data ) )
             {
                 de.data_ = data;

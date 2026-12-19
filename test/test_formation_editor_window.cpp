@@ -166,8 +166,8 @@ private slots:
 
     void init()
       {
-          M_main_data.reset( new MainData() );
-          M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );
+          M_main_data = std::make_unique< MainData >();
+          M_window = std::make_unique< FormationEditorWindow >( *M_main_data, nullptr );
 
           // the modes are set after the window is created, because the
           // window reads them from the settings (S13)

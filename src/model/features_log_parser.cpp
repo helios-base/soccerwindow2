@@ -107,7 +107,7 @@ public:
 FeaturesLog::Ptr
 FeaturesLogParser::parse( std::istream & is ) const
 {
-    FeaturesLog::Ptr holder( new FeaturesLog() );
+    FeaturesLog::Ptr holder = std::make_shared< FeaturesLog >();
 
     if ( ! parseHeaderLine( is, holder ) )
     {
@@ -259,7 +259,7 @@ FeaturesLogParser::parseValueLines( std::istream & is,
         features->setIndex( ++index );
         if ( ! group )
         {
-            group = FeaturesGroup::Ptr( new FeaturesGroup() );
+            group = std::make_shared< FeaturesGroup >();
             group->setTime( features->time() );
         }
 
@@ -300,7 +300,7 @@ FeaturesLogParser::parseValueLine( const std::string & line,
     const char * msg = line.c_str();
     int n_read = 0;
 
-    Features::Ptr features( new Features( float_features_size, cat_features_size ) );
+    Features::Ptr features = std::make_shared< Features >( float_features_size, cat_features_size );
 
     // time, label value
     {
@@ -343,7 +343,7 @@ FeaturesLogParser::parseValueLine( const std::string & line,
         else if ( *msg == '(' )
         {
             // draw data
-            std::shared_ptr< DrawGroup > draw_group( new DrawGroup );
+            std::shared_ptr< DrawGroup > draw_group = std::make_shared< DrawGroup >();
             DrawGroupHandler handler( draw_group );
             DrawDataParser draw_data_parser( handler );
             if ( draw_data_parser.parse( msg ) )

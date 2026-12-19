@@ -52,7 +52,7 @@ ActionSequenceLogParser::parse( std::istream & in )
 {
     std::string line;
 
-    ActionSequenceHolder::Ptr data( new ActionSequenceHolder() );
+    ActionSequenceHolder::Ptr data = std::make_shared< ActionSequenceHolder >();
 
     std::shared_ptr< ActionSequenceDescription > seq;
     std::vector< std::string > evaluation_details;
@@ -223,7 +223,7 @@ ActionSequenceLogParser::parse( std::istream & in )
                 {
                     data->add( seq );
                 }
-                seq = std::shared_ptr< ActionSequenceDescription >( new ActionSequenceDescription( id ) );
+                seq = std::make_shared< ActionSequenceDescription >( id );
                 seq->setValue( evaluation );
                 seq->setEvaluationDescription( evaluation_details );
                 seq->setRankingData( ranking_data );

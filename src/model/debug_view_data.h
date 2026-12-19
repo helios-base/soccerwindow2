@@ -373,7 +373,7 @@ public:
     void setTargetPoint( const double & x,
                          const double & y )
       {
-          M_target_point = std::shared_ptr< rcsc::Vector2D >( new rcsc::Vector2D( x, y ) );
+          M_target_point = std::make_shared< rcsc::Vector2D >( x, y );
       }
     void setMessage( const char * message )
       {

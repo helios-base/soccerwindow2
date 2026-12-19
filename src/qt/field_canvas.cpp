@@ -119,8 +119,8 @@ FieldCanvas::FieldCanvas( MainData & main_data )
     // paint directory
     //this->setAttribute( Qt::WA_PaintOnScreen );
 
-    M_field_painter = std::shared_ptr< FieldPainter >( new FieldPainter() );
-    M_formation_editor_painter = std::shared_ptr< FormationEditorPainter >( new FormationEditorPainter( M_main_data ) );
+    M_field_painter = std::make_shared< FieldPainter >();
+    M_formation_editor_painter = std::make_shared< FormationEditorPainter >( M_main_data );
 
     createPainters();
 
@@ -157,20 +157,20 @@ FieldCanvas::createPainters()
     if ( paint_style == Options::PAINT_RCSSMONITOR )
     {
         //M_painters.push_back( std::shared_ptr< PainterInterface >( new FieldEvaluationPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new TeamGraphicPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new BallTracePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new PlayerTracePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new PlayerPainterRCSS( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new BallPainterRCSS( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new OffsideLinePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new PlayerControlPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new VoronoiDiagramPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DebugPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DebugLogPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DrawDataPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new FeaturesLogPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new ScoreBoardPainterRCSS( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new MarkAssignmentPainter( M_main_data ) ) );
+        M_painters.push_back( std::make_shared< TeamGraphicPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< BallTracePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< PlayerTracePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< PlayerPainterRCSS >( M_main_data ) );
+        M_painters.push_back( std::make_shared< BallPainterRCSS >( M_main_data ) );
+        M_painters.push_back( std::make_shared< OffsideLinePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< PlayerControlPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< VoronoiDiagramPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DebugPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DebugLogPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DrawDataPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< FeaturesLogPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< ScoreBoardPainterRCSS >( M_main_data ) );
+        M_painters.push_back( std::make_shared< MarkAssignmentPainter >( M_main_data ) );
     }
     else
     {
@@ -181,19 +181,19 @@ FieldCanvas::createPainters()
         }
 
         //M_painters.push_back( std::shared_ptr< PainterInterface >( new FieldEvaluationPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new TeamGraphicPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new BallTracePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new PlayerTracePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new PlayerPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new BallPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new OffsideLinePainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new VoronoiDiagramPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DebugPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DebugLogPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new DrawDataPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new FeaturesLogPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new ScoreBoardPainter( M_main_data ) ) );
-        M_painters.push_back( std::shared_ptr< PainterInterface >( new MarkAssignmentPainter( M_main_data ) ) );
+        M_painters.push_back( std::make_shared< TeamGraphicPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< BallTracePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< PlayerTracePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< PlayerPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< BallPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< OffsideLinePainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< VoronoiDiagramPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DebugPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DebugLogPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< DrawDataPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< FeaturesLogPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< ScoreBoardPainter >( M_main_data ) );
+        M_painters.push_back( std::make_shared< MarkAssignmentPainter >( M_main_data ) );
     }
 }
 

@@ -397,9 +397,9 @@ VoronoiDiagramPainter::drawOld( QPainter & painter )
 
                 if ( is_draw_segment )
                 {
-                    std::shared_ptr< VoronoiEdge > ptr( new VoronoiEdge( i, j,
-                                                                         it->x, it->y,
-                                                                         it_next->x, it_next->y ) );
+                    std::shared_ptr< VoronoiEdge > ptr = std::make_shared< VoronoiEdge >( i, j,
+                                                                                          it->x, it->y,
+                                                                                          it_next->x, it_next->y );
                     if ( ptr->point1.x < PITCH_RECT.left() )
                     {
                         ptr->point1.x = PITCH_RECT.left();
