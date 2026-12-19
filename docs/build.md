@@ -18,7 +18,7 @@ For a quick start, see [README.md](../README.md).
 
 | Software | Version | Note |
 |---|---|---|
-| C++ compiler | C++17 | GCC or Clang |
+| C++ compiler | C++20 | GCC or Clang. Both CMake and Autotools compile soccerwindow2 with `-std=c++20` (without the GNU extensions; see [Checking the C++ standard](#checking-the-c-standard)). The header files of librcsc require C++20 since its migration to C++20 (2026-12-19) |
 | Qt | 5.15 or later, or 6.2 or later | Core, Gui, Widgets, Network (and Test for the tests) |
 | Qt WebSockets | the same version as Qt | optional, for the WebSocket connection to rcssserver |
 | CMake | 3.16 or later | for the CMake build (recommended) |
@@ -28,7 +28,7 @@ For a quick start, see [README.md](../README.md).
 | libdeflate | | optional, for librcsc to read gzip game logs faster (see [How game logs are read](#how-game-logs-are-read)) |
 | ffmpeg | | optional, at run time: the videos of "File > Export Images / Video" ([export.md](export.md)), run as a program (`ffmpeg` on Ubuntu), with libx264 for H.264. The test of the videos (`ffmpeg_sink`) uses it if it is installed |
 
-soccerwindow2 is tested by GitHub Actions on Ubuntu 24.04 (Qt 5.15.13 / 6.4.2) and Ubuntu 26.04 (Qt 5.15.18 / 6.10.2)
+soccerwindow2 is tested by GitHub Actions on Ubuntu 24.04 (GCC 13.3, Qt 5.15.13 / 6.4.2) and Ubuntu 26.04 (GCC 15.2, Qt 5.15.18 / 6.10.2)
 with both CMake and Autotools. The minimum versions above (e.g. Qt 5.15 and 6.2) are not tested.
 
 ## Installing the dependencies on Ubuntu
@@ -288,6 +288,21 @@ To see the windows of the GUI test, run it directly with the `-platform` option:
 ```
 build/test/test_gui_smoke -platform xcb
 ```
+
+### Checking the C++ standard
+
+`test/check_cxx_standard.sh` checks that soccerwindow2 is compiled with `-std=c++20` (C++20 without the GNU extensions):
+the last `-std=` option in the compiler flags must be `-std=c++20`.
+Give it a CMake build directory, or the top directory of an Autotools build after `configure`.
+The CI runs it after configuring.
+
+```
+test/check_cxx_standard.sh build-qt6   # CMake: CXX_FLAGS in each flags.make
+test/check_cxx_standard.sh .           # Autotools: CXX, QT_CXXFLAGS (from qmake), and CXXFLAGS in src/model/Makefile and src/qt/Makefile
+```
+
+With Autotools, `configure` adds `-std=c++20` to `CXX`, and removes the `-std=` options from the compiler flags of Qt given by qmake,
+which come after `CXX` in the command lines.
 
 ### Testing the connection with rcssserver
 

@@ -267,6 +267,15 @@ This file summarizes new features and major changes as they are merged.
     comparing, restoring, importing the old backups, putting the history in Git, and the files of the history, with screenshots.
     `capture_formation_editor` takes the screenshots of the revision history with an example history made in a temporary directory.
   - New tests: `formation_contents`, `formation_revision_store`, `formation_revision_tracker`, and `formation_revision_window`.
+- C++20 (2026-12-19, `docs/plan/2026-12-18-00_cxx20-migration.md`):
+  - A C++ compiler that supports C++20 is required. Both CMake and Autotools compile soccerwindow2 with `-std=c++20` (without the GNU extensions).
+  - librcsc after its migration to C++20 (2026-12-19, PR https://github.com/helios-base/librcsc/pull/134) requires C++20,
+    and can be used only by soccerwindow2 after this change. librcsc before the migration can also be used.
+  - When librcsc is replaced with the one after the migration, build soccerwindow2 again: the symbols of librcsc have changed.
+  - The key combinations of the shortcuts are written as `QKeySequence( Qt::ControlModifier | Qt::Key_O )`
+    instead of `Qt::CTRL | Qt::Key_O`, a bitwise operation between different enumeration types with Qt5, which is deprecated in C++20
+    and was warned. The shortcut keys are not changed.
+  - `test/check_cxx_standard.sh` checks that soccerwindow2 is compiled with `-std=c++20`. The CI runs it.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.
