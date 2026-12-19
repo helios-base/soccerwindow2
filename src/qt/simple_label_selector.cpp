@@ -153,7 +153,7 @@ SimpleLabelSelector::createMenus()
     menu->addSeparator();
     {
         QAction * act = menu->addAction( tr( "Close" ) );
-        act->setShortcut( Qt::CTRL | Qt::Key_W );
+        act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::Key_W ) );
         connect( act, SIGNAL( triggered() ), this, SLOT( close() ) );
     }
 }

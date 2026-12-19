@@ -240,19 +240,19 @@ MarkAssignmentEditor::createMenus()
     QMenu * file_menu = menuBar()->addMenu( tr( "File" ) );
     {
         QAction * act = file_menu->addAction( tr( "Open Data File" ) );
-        act->setShortcut( Qt::CTRL | Qt::Key_O );
+        act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::Key_O ) );
         connect( act, SIGNAL( triggered() ), this, SLOT( openMarkCostFeaturesLog() ) );
     }
     // file_menu->addAction( tr( "Save Changes" ), this, SLOT( saveChanges() ),
     //                       Qt::CTRL + Qt::Key_S );
     {
         QAction * act = file_menu->addAction( tr( "Save Changes As" ) );
-        act->setShortcut( Qt::CTRL | Qt::SHIFT | Qt::Key_S );
+        act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_S ) );
         connect( act, SIGNAL( triggered() ), this, SLOT( saveChangesAs() ) );
     }
     {
         QAction * act = file_menu->addAction( tr( "Close" ) );
-        act->setShortcut( Qt::CTRL | Qt::Key_W );
+        act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::Key_W ) );
         connect( act, SIGNAL( triggered() ), this, SLOT( close() ) );
     }
 }

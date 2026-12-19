@@ -14,6 +14,7 @@ soccerwindow2 works as not only an alternative monitor/logplayer, but also a pow
 
 ## Requirements
 
+- A C++ compiler that supports C++20 (GCC or Clang)
 - Qt 5.15 or later, or Qt 6.2 or later https://www.qt.io/
   - Qt WebSockets is optional. It is needed to connect to rcssserver over WebSocket.
 - CMake 3.16 or later (or Autotools)

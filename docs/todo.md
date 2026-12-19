@@ -70,3 +70,16 @@
 - (2026-11-30) 学習データの 1 組ごとのメモ。(§8)
 - (2026-11-30) 試合の結果 (ゲームログ、得点など) を、構造のある形で版に紐付けること。今回は、メモとノートの文で書く。(§8)
 - (2026-11-30) 複数の `.conf` をまとめた 1 つの変更 (1 つのメモで、複数のファイルの版を作ること)。(§8)
+
+## C++20 への移行 (`docs/plan/2026-12-18-00_cxx20-migration.md`)
+
+- (2026-12-18) 文字列の解析と書式の置き換え。`sscanf` (約 82 行)、`std::strtod`・`std::strcmp` など (約 69 行) を `std::from_chars`・`std::string_view` に、`snprintf` など (約 97 行) を `std::format`・`QString` にする。解析の結果や表示の書式が変わりやすいため、回帰テストを用意してから別の計画で行う。librcsc の C++20 への移行 (LIB-01) の D5 と同じ判断。(D4、§8)
+- (2026-12-18) `src/model/formation_edit_data.cpp` の `std::time()`・`std::localtime()` を、C++20 の chrono のタイムゾーン (`std::chrono::current_zone()`、`std::chrono::zoned_time`) にすること。GCC 14 から使え、CI の Ubuntu 24.04 の GCC 13.3 にはない。(§2.4、§8)
+- (2026-12-18) `std::sort( v.begin(), v.end() )` などのアルゴリズムの呼び出しを、`std::ranges` のアルゴリズムにすること。LIB-01 と同じく扱わなかった。(§8)
+- (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8) (2026-12-19) ほかに、`#if 0` の中のコードと、呼ぶ所が `#if 0` の中にしかない関数 (`DebugMessageWindow::openFile()`・`createFile()` など) も、置き換えずに残した。消すかどうかは別に決める。(S7)
+- (2026-12-18) C++ の機能に関わらない古いコードの整理。たとえば `src/qt/connect_dialog.cpp` の `QT_VERSION_CHECK(5, 0, 0)` の分岐 (今は Qt 5.15 以上が要るため、常に真)。(§8) (2026-12-19) `player_type_dialog.cpp` のマクロ `HORIZONTAL_ADVANCE` も、Qt 5.15 以上では要らない。
+- (2026-12-19) 既存の `auto` (約 67 行) を、型を書く形にすること。この計画で書くコードだけ、LIB-01 の D18 に合わせて型を書く。多くはラムダを受ける変数など、型を書けないもの。(S8、§8)
+- (2026-12-19) `static constexpr` にしない `static const` のメンバ。調整値 (`Options` の 7 個、`FormationEditHistory::DEFAULT_LIMIT`、`LauncherDialog::MAX_HISTORY`) は、LIB-01 の D19 と同じく `.cpp` に残す。`FormationEditData::MAX_X`・`MAX_Y` は、librcsc の定数式でない値 (`ServerParam::DEFAULT_PITCH_LENGTH` など) から作る。Qt の型 (`QColor`、`QPen`、`QBrush`、`QString` など) と `std::string` のメンバは `constexpr` にできない。(D7、S14、§8)
+- (2026-12-19) 警告のフラグ (`-Wsuggest-override`、`-Wzero-as-null-pointer-constant`、`-Wvla`、`-Wextra-semi`) を、ビルドに常に付けること。Autotools は Qt のヘッダを `-I` で読むため、Qt のヘッダからの警告も出る。この計画では、手元のスクリプトで確かめる。(S15、§8)
+- (2026-12-19) automake の警告 `'%'-style pattern rules are a GNU make extension` (`src/qt/Makefile.am` の moc の規則)。(§8)
+- (2026-12-19) GCC 15 (Ubuntu 26.04) の警告 `'<anonymous>' may be used uninitialized [-Wmaybe-uninitialized]` (libstdc++ の `bits/std_function.h:393`)。`test/test_formation_contents.cpp` の 288 行目 (何も捕まえないラムダを、`replaceAt()` の `std::function` の引数に渡す所) から出る。C++20 への移行の前 (C++17) から出ていて、libstdc++ の中で出る誤検知とみられる。CI の Ubuntu 26.04 の CMake の job で出て、手元の GCC 13.3 では出ない。消すなら、ラムダを変数に受けてから渡すか、その所だけ警告を抑える。(D10、§2.3、§8)

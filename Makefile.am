@@ -62,6 +62,7 @@ EXTRA_DIST = \
 	soccerwindow2.desktop.in \
 	test/CMakeLists.txt \
 	test/capture_formation_editor.cpp \
+	test/check_cxx_standard.sh \
 	test/check_desktop_entry.sh \
 	test/check_icons.sh \
 	test/check_websocket.sh \
