@@ -287,6 +287,11 @@ This file summarizes new features and major changes as they are merged.
     beyond a buffer for an XPM with more than one character per pixel.
   - Fixed "Save CLICK Rank" of the action sequence selector with "1:nRandom" (2026-12-20), which read beyond an array
     when a clicked item was drawn at random. New test: `action_sequence_selector`.
+  - Autotools (2026-12-20): `configure` no longer checks the header files, the types, and the functions for C whose results
+    the sources do not use, and no longer needs a C compiler. `config.h` no longer defines the unused macros (`HAVE_FLOOR` and so on).
+    The build no longer adds `-Wno-deprecated-copy`.
+  - `test/check_config_macros.sh` checks that `config.h` of CMake or Autotools defines the macros used by the sources (2026-12-20).
+    The CI runs it.
 - CI: the compilation of the builds and the source tarball checks is shortened by ccache (2026-12-20,
   `docs/plan/2026-12-18-00_cxx20-migration.md` D16). Each job saves and restores its cache of ccache.
   `docs/build.md` describes how to use ccache in a local build.

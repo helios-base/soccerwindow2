@@ -308,6 +308,23 @@ test/check_cxx_standard.sh .           # Autotools: CXX, QT_CXXFLAGS (from qmake
 With Autotools, `configure` adds `-std=c++20` to `CXX`, and removes the `-std=` options from the compiler flags of Qt given by qmake,
 which come after `CXX` in the command lines.
 
+### Checking the macros of config.h
+
+`test/check_config_macros.sh` checks that `config.h` defines the macros used by the sources,
+so that a check removed by mistake from `CMakeLists.txt` or `configure.ac`, or a misspelled macro, is found.
+Give it the source directory and one or more `config.h` (of CMake or Autotools).
+The CI runs it after configuring.
+
+```
+test/check_config_macros.sh . build-qt6/config.h config.h   # the CMake and Autotools builds
+```
+
+It lists the `HAVE_` macros used by the sources in `src/` and `test/` (except `src/qt/obsolete/`, which is not built)
+with whether each `config.h` defines them.
+The optional features `HAVE_LIBZ` and `HAVE_QT_WEBSOCKETS` are only listed; the other macros must be defined.
+`PACKAGE_NAME` and `VERSION` must be defined with the same value in all the given `config.h`.
+The exit status is 0 if OK, 1 if not, and 2 for a usage error.
+
 ### Testing the connection with rcssserver
 
 `monitor_client_live` starts rcssserver and connects to it with the monitor client of soccerwindow2.
@@ -354,6 +371,7 @@ make install
 ```
 
 The executable is created as `src/qt/soccerwindow2`.
+`configure` needs only the C++ compiler (soccerwindow2 has no C sources; no C compiler is needed).
 The default installation directory is `/usr/local`; change it by `--prefix=DIR` (e.g. `--prefix=$HOME/.local`, as `reconfig.sh` does).
 `make install` installs the same files as the CMake build, including the application icon and the desktop entry.
 
