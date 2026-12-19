@@ -291,7 +291,7 @@ FormationRevisionTracker::process_backups( const QString & conf_path,
 
     for ( const Backup & backup : find_backups( path ) )
     {
-        if ( sources.count( backup.name_ ) )
+        if ( sources.contains( backup.name_ ) )
         {
             // imported before
             result.skipped_ << backup.name_;

@@ -40,7 +40,7 @@
 
 #include <iostream>
 #include <string>
-#include <cstring>
+#include <string_view>
 
 class DrawGroupHandler
     : public DrawDataHandler {
@@ -176,9 +176,9 @@ FeaturesLogParser::parseHeaderLine( std::istream & is,
                 return false;
             }
 
-            if ( std::strncmp( time, "Time", 4 ) != 0
-                 || std::strncmp( label, "Label", 5 ) != 0
-                 || std::strncmp( value, "Value", 5 ) != 0 )
+            if ( ! std::string_view( time ).starts_with( "Time" )
+                 || ! std::string_view( label ).starts_with( "Label" )
+                 || ! std::string_view( value ).starts_with( "Value" ) )
             {
                 std::cerr << __FILE__ << ": (parseHeader) the first 3 columns must be 'Time', 'Label', and 'Value' [" << line << "]" << std::endl;
                 return false;
@@ -201,7 +201,7 @@ FeaturesLogParser::parseHeaderLine( std::istream & is,
             }
             msg += n_read;
 
-            if ( std::strncmp( name, "Draw", 4 ) == 0 )
+            if ( std::string_view( name ).starts_with( "Draw" ) )
             {
                 continue;
             }

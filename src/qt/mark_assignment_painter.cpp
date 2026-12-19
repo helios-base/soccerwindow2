@@ -39,6 +39,7 @@
 #include "mark_cost_features_log.h"
 #include "draw_config.h"
 
+#include <numbers>
 #include <set>
 
 using namespace rcsc;
@@ -65,8 +66,8 @@ draw_arrow_head( QPainter & painter,
                  qreal size )
 {
     const qreal angle = std::atan2( tip.y() - prev.y(), tip.x() - prev.x() );
-    const qreal a1 = angle + M_PI - 0.5;
-    const qreal a2 = angle + M_PI + 0.5;
+    const qreal a1 = angle + std::numbers::pi - 0.5;
+    const qreal a2 = angle + std::numbers::pi + 0.5;
 
     QPolygonF arrow;
     arrow << tip
@@ -286,7 +287,7 @@ MarkAssignmentPainter::draw( QPainter & painter )
     //
     for ( const MarkAssignment & assignment : group.assignments_ )
     {
-        const bool is_highlighted = hilighted_set.count( { assignment.marker_.unum_, assignment.target_.id_ } ) > 0;
+        const bool is_highlighted = hilighted_set.contains( { assignment.marker_.unum_, assignment.target_.id_ } );
 
         const double move_point_x = opt.screenX( assignment.move_point_.x );
         const double move_point_y = opt.screenY( assignment.move_point_.y );

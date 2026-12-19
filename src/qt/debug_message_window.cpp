@@ -1717,7 +1717,7 @@ DebugMessageWindow::saveTrainingDataPassRequestMove( const bool ok )
     {
         if ( rcsc::Logger::TRAINING & text.level_ )
         {
-            if ( text.msg_.compare( 0, 15, "PassRequestMove" ) == 0 )
+            if ( text.msg_.starts_with( "PassRequestMove" ) )
             {
                 line = text.msg_.substr( 15 );
                 break;

@@ -818,7 +818,7 @@ ActionSequenceSelector::setFilterModified()
         }
 
         int id = item->data( ID_COLUMN, Qt::DisplayRole ).toInt();
-        if ( M_modified_id.find( id ) == M_modified_id.end() )
+        if ( ! M_modified_id.contains( id ) )
         {
             item->setHidden( true );
         }
@@ -891,7 +891,7 @@ ActionSequenceSelector::saveCurrentRank()
         if ( ! item ) continue;
 
         int id = item->data( ID_COLUMN, Qt::DisplayRole ).toInt();
-        if ( M_modified_id.find( id ) == M_modified_id.end() )
+        if ( ! M_modified_id.contains( id ) )
         {
             // save only modified data
             continue;

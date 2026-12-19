@@ -47,6 +47,7 @@
 #include "debug_log_holder.h"
 
 #include <iostream>
+#include <numbers>
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -236,7 +237,7 @@ DebugLogPainter::drawArcs( QPainter & painter,
                 painter.setPen( dconf.debugShapePen() );
             }
 
-            const double circumference_factor = ( 2.0 * M_PI ) * std::fabs( v.span_angle_ / 360.0 );
+            const double circumference_factor = ( 2.0 * std::numbers::pi ) * std::fabs( v.span_angle_ / 360.0 );
             const double len = ( v.r_ * opt.fieldScale() ) * circumference_factor;
 
             const int min_min_loop = ( v.span_angle_ < 45.0
@@ -506,7 +507,7 @@ draw_sector( QPainter & painter,
                              ? 1.0
                              : -1.0 );
 
-    const double circumference_factor = ( 2.0 * M_PI ) * std::fabs( sector.span_angle_ / 360.0 );
+    const double circumference_factor = ( 2.0 * std::numbers::pi ) * std::fabs( sector.span_angle_ / 360.0 );
     const double min_len = ( sector.min_r_ * opt.fieldScale() ) * circumference_factor;
     const double max_len = ( sector.max_r_ * opt.fieldScale() ) * circumference_factor;
 

@@ -176,7 +176,7 @@ MainData::saveRCG( const std::string & file_path ) const
     std::unique_ptr< std::ostream > fout;
 
 #ifdef HAVE_LIBZ
-    if ( file_path.compare( file_path.length() - 3, 3, ".gz" ) == 0 )
+    if ( file_path.ends_with( ".gz" ) )
     {
         fout = std::unique_ptr< std::ostream >( new rcsc::gzofstream( file_path.c_str() ) );
     }
