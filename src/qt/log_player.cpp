@@ -41,6 +41,7 @@
 #include "main_data.h"
 
 #include <iostream>
+#include <ranges>
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -239,13 +240,11 @@ LogPlayer::goToPrevScore()
     const ViewHolder & holder = M_main_data.viewHolder();
 
     const std::size_t cur_idx = M_main_data.viewIndex();
-    for ( std::vector< std::size_t >::const_reverse_iterator it = holder.scoreChangeIndices().rbegin(), rend = holder.scoreChangeIndices().rend();
-          it != rend;
-          ++it )
+    for ( const std::size_t index : std::views::reverse( holder.scoreChangeIndices() ) )
     {
-        if ( *it < cur_idx )
+        if ( index < cur_idx )
         {
-            std::size_t new_idx = *it;
+            std::size_t new_idx = index;
             new_idx -= ( new_idx < 50 ? new_idx : 50 );
             goToIndex( new_idx );
             return;
@@ -266,13 +265,11 @@ LogPlayer::goToNextScore()
     const ViewHolder & holder = M_main_data.viewHolder();
 
     const std::size_t cur_idx = M_main_data.viewIndex();
-    for ( std::vector< std::size_t >::const_iterator it = holder.scoreChangeIndices().begin(), end = holder.scoreChangeIndices().end();
-          it != end;
-          ++it )
+    for ( const std::size_t index : holder.scoreChangeIndices() )
     {
-        if ( 50 < *it && cur_idx < *it - 50 )
+        if ( 50 < index && cur_idx < index - 50 )
         {
-            std::size_t new_idx = *it;
+            std::size_t new_idx = index;
             new_idx -= ( new_idx < 50 ? 0 : 50 );
             goToIndex( new_idx );
             return;

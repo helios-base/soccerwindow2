@@ -333,7 +333,8 @@ MainWindow::init()
 
     if ( QApplication::setStyle( "plastique" ) )
     {
-        Q_FOREACH( QAction * action, M_style_act_group->actions() )
+        const QList< QAction * > actions = M_style_act_group->actions();
+        for ( QAction * action : actions )
         {
             if ( action->data().toString().toLower()
                  == QApplication::style()->objectName().toLower() )
@@ -905,7 +906,7 @@ MainWindow::createActionsView()
 
     // qt style menu group
     M_style_act_group = new QActionGroup( this );
-    Q_FOREACH ( QString style_name, QStyleFactory::keys() )
+    for ( const QString & style_name : QStyleFactory::keys() )
     {
         QAction * subaction = new QAction( M_style_act_group );
         subaction->setText( style_name );
@@ -1618,7 +1619,8 @@ MainWindow::createMenuView()
     menu->addSeparator();
     {
         QMenu * submenu = menu->addMenu( tr( "Qt Style" ) );
-        Q_FOREACH ( QAction * action, M_style_act_group->actions() )
+        const QList< QAction * > actions = M_style_act_group->actions();
+        for ( QAction * action : actions )
         {
             submenu->addAction( action );
         }

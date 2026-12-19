@@ -54,6 +54,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cmath>
+#include <ranges>
 
 /*-------------------------------------------------------------------*/
 /*
@@ -144,20 +145,16 @@ PlayerPainter::draw( QPainter & painter )
 
     if ( opt.playerReverseDraw() )
     {
-        for ( std::vector< rcsc::rcg::PlayerT >::const_reverse_iterator it = view->players().rbegin(), end = view->players().rend();
-              it != end;
-              ++it )
+        for ( const rcsc::rcg::PlayerT & player : std::views::reverse( view->players() ) )
         {
-            drawAll( painter, *it, ball );
+            drawAll( painter, player, ball );
         }
     }
     else
     {
-        for ( std::vector< rcsc::rcg::PlayerT >::const_iterator it = view->players().begin(), end = view->players().end();
-              it != end;
-              ++it )
+        for ( const rcsc::rcg::PlayerT & player : view->players() )
         {
-            drawAll( painter, *it, ball );
+            drawAll( painter, player, ball );
         }
     }
 }

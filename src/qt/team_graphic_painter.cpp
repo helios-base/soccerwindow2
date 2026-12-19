@@ -45,6 +45,7 @@
 
 #include <iostream>
 #include <cstring>
+#include <ranges>
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -162,15 +163,13 @@ TeamGraphicPainter::copyTeamGraphic( QPixmap & dst_pixmap,
         dst_pixmap.fill( Qt::transparent );
     }
 
-    for ( rcsc::TeamGraphic::Map::const_reverse_iterator tile = team_graphic.tiles().rbegin(), end = team_graphic.tiles().rend();
-          tile != end;
-          ++tile )
+    for ( const rcsc::TeamGraphic::Map::value_type & tile : std::views::reverse( team_graphic.tiles() ) )
     {
-        index_set.insert( tile->first );
+        index_set.insert( tile.first );
 
         copyTeamGraphicXpmTile( dst_pixmap,
-                                tile->first,
-                                *(tile->second) );
+                                tile.first,
+                                *(tile.second) );
     }
 }
 

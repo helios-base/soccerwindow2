@@ -64,6 +64,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <iomanip>
+#include <utility>
 
 namespace {
 
@@ -757,7 +758,7 @@ ActionSequenceSelector::setFilter( const QString & )
             {
                 id_found = false;
                 QString text = item->text( SEQ_COLUMN );
-                Q_FOREACH( QString s, text.split( QChar( '\n' ) ) )
+                for ( const QString & s : text.split( QChar( '\n' ) ) )
                 {
                     if ( ids.contains( s ) )
                     {
@@ -771,7 +772,7 @@ ActionSequenceSelector::setFilter( const QString & )
             if ( ! string_text.isEmpty() )
             {
                 QString text = item->text( DESC_COLUMN );
-                Q_FOREACH( QString s, strs )
+                for ( const QString & s : std::as_const( strs ) )
                 {
                     if ( ! s.isEmpty()
                          && ! text.contains( s, Qt::CaseInsensitive ) )

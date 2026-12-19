@@ -176,8 +176,6 @@ FontSettingDialog::~FontSettingDialog()
 QLayout *
 FontSettingDialog::createFontButtons()
 {
-    using std::placeholders::_1;
-
     QVBoxLayout * layout = new QVBoxLayout();
     layout->setContentsMargins( 4, 4, 4, 4 );
     layout->setSpacing( 2 );
@@ -187,7 +185,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Score Board" ),
                                            d->scoreBoardFont(),
-                                           std::bind( &DrawConfig::setScoreBoardFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setScoreBoardFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -195,7 +193,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Ball" ),
                                            d->ballFont(),
-                                           std::bind( &DrawConfig::setBallFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setBallFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -203,7 +201,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Player" ),
                                            d->playerFont(),
-                                           std::bind( &DrawConfig::setPlayerFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setPlayerFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -211,7 +209,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Measure" ),
                                            d->measureFont(),
-                                           std::bind( &DrawConfig::setMeasureFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setMeasureFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -219,7 +217,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Debug Comment" ),
                                            d->debugCommentFont(),
-                                           std::bind( &DrawConfig::setDebugCommentFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setDebugCommentFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -227,7 +225,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Debug Message" ),
                                            d->debugMessageFont(),
-                                           std::bind( &DrawConfig::setDebugMessageFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setDebugMessageFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );
@@ -235,7 +233,7 @@ FontSettingDialog::createFontButtons()
     {
         FontButton * btn = new FontButton( tr( "Debug Log" ),
                                            d->debugLogMessageFont(),
-                                           std::bind( &DrawConfig::setDebugLogMessageFont, d, _1 ),
+                                           [d]( const QFont & font ) { d->setDebugLogMessageFont( font ); },
                                            this );
         M_font_buttons.push_back( btn );
         layout->addWidget( btn, 1, Qt::AlignLeft );

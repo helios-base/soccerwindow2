@@ -957,19 +957,17 @@ FormationEditData::selectObject( const double x,
     //
     // players
     //
-    size_t index = 0;
-    for ( std::vector< Vector2D >::iterator it = M_current_state.players_.begin();
-          it != M_current_state.players_.end();
-          ++it, ++index )
+    for ( size_t index = 0; const Vector2D & player : M_current_state.players_ )
     {
-        double d2 = it->dist2( pos );
+        double d2 = player.dist2( pos );
         if ( d2 < dist2_thr
              && d2 < mindist2 )
         {
             M_select_type = SELECT_PLAYER;
-            M_select_index = index; //std::distance( M_current_state.players_.begin(), it );
+            M_select_index = index;
             mindist2 = d2;
         }
+        ++index;
     }
 
     if ( M_select_type == NO_SELECT )
