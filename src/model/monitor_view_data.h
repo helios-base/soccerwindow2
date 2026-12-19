@@ -42,9 +42,9 @@
 class MonitorViewData {
 public:
 
-    typedef std::shared_ptr< MonitorViewData > Ptr;
-    typedef std::shared_ptr< const MonitorViewData > ConstPtr;
-    typedef std::vector< ConstPtr > Cont;
+    using Ptr = std::shared_ptr< MonitorViewData >;
+    using ConstPtr = std::shared_ptr< const MonitorViewData >;
+    using Cont = std::vector< ConstPtr >;
 
 
 private:
@@ -54,13 +54,11 @@ private:
     std::vector< rcsc::rcg::PlayerT > M_players;
     rcsc::GameTime M_time;
 
-    //! not used
-    MonitorViewData();
-    //! not used
-    MonitorViewData( const MonitorViewData & );
-    //! not used
-    MonitorViewData & operator=( const MonitorViewData & );
 public:
+
+    MonitorViewData() = delete;
+    MonitorViewData( const MonitorViewData & ) = delete;
+    MonitorViewData & operator=( const MonitorViewData & ) = delete;
 
     //! construct from rcg v4 data (only for rcg v4)
     MonitorViewData( const rcsc::rcg::ShowInfoT & show,

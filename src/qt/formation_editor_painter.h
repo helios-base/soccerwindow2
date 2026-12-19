@@ -88,11 +88,10 @@ private:
     LayerStyle M_background_style; //!< the background formation
     LayerStyle M_compared_style; //!< the formation compared (Compare of the revision history)
 
-
-    // not used
-    FormationEditorPainter( const FormationEditorPainter & ) = delete;
-    const FormationEditorPainter & operator=( const FormationEditorPainter & ) = delete;
 public:
+
+    FormationEditorPainter( const FormationEditorPainter & ) = delete;
+    FormationEditorPainter & operator=( const FormationEditorPainter & ) = delete;
 
     explicit
     FormationEditorPainter( const MainData & main_data );
@@ -101,7 +100,7 @@ public:
       \brief draw soccer field and stationary objects
       \param painter reference to the painter object
     */
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 

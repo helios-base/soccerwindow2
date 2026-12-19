@@ -86,6 +86,7 @@ private slots:
     void addRemoveMove();
     void names();
     void resolve();
+    void specEquality();
 };
 
 /*-------------------------------------------------------------------*/
@@ -207,6 +208,27 @@ TestExportRangeList::resolve()
     QVERIFY2( error.contains( "Not a position" ), qPrintable( error ) );
     QVERIFY( ! ExportRangeList::resolve( ExportRangeSpec{ "", "", "" }, MonitorViewData::Cont(), &error ).isValid() );
     QCOMPARE( error, QString( "There is no game log." ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  two specs are equal when the start, the end, and the name are all equal
+  (docs/plan/2026-12-18-00_cxx20-migration.md 4.2, S11: the same before and
+  after the defaulted operator==)
+*/
+void
+TestExportRangeList::specEquality()
+{
+    const ExportRangeSpec spec{ "1", "2", "a" };
+    QVERIFY( spec == ( ExportRangeSpec{ "1", "2", "a" } ) );
+    QVERIFY( ! ( spec != ( ExportRangeSpec{ "1", "2", "a" } ) ) );
+    QVERIFY( ( ExportRangeSpec{ "", "", "" } ) == ( ExportRangeSpec{ "", "", "" } ) );
+
+    QVERIFY( spec != ( ExportRangeSpec{ "0", "2", "a" } ) ); // start
+    QVERIFY( spec != ( ExportRangeSpec{ "1", "3", "a" } ) ); // end
+    QVERIFY( spec != ( ExportRangeSpec{ "1", "2", "b" } ) ); // name
+    QVERIFY( spec != ( ExportRangeSpec{ "2", "1", "a" } ) ); // start and end swapped
+    QVERIFY( ! ( spec == ( ExportRangeSpec{ "1", "2", "" } ) ) );
 }
 
 QTEST_GUILESS_MAIN( TestExportRangeList )

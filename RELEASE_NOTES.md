@@ -276,6 +276,25 @@ This file summarizes new features and major changes as they are merged.
     instead of `Qt::CTRL | Qt::Key_O`, a bitwise operation between different enumeration types with Qt5, which is deprecated in C++20
     and was warned. The shortcut keys are not changed.
   - `test/check_cxx_standard.sh` checks that soccerwindow2 is compiled with `-std=c++20`. The CI runs it.
+  - The code uses the features of C++20 instead of the older code: `starts_with()`, `ends_with()`, `contains()`, `std::numbers::pi`,
+    and the defaulted comparison operators (`AgentID`, `ExportRangeSpec`). The behavior is not changed, except that saving a game log
+    whose name is shorter than 3 characters no longer throws an exception. New test: `agent_id`.
+  - The code uses the ways of C++11 to C++17 instead of the older code (2026-12-20): `nullptr`, `using` instead of `typedef`,
+    deleted functions instead of the private copy functions without definitions, `std::make_shared` and `std::make_unique`,
+    lambdas instead of `std::bind`, range-based for instead of `Q_FOREACH` and the loops with iterators, `override`,
+    `static constexpr`, and `std::vector` instead of a variable length array (a GNU extension). The behavior is not changed.
+  - The lines of the XPM tiles of the team graphics are held in standard containers (2026-12-20). This removes a possible write
+    beyond a buffer for an XPM with more than one character per pixel.
+  - Fixed "Save CLICK Rank" of the action sequence selector with "1:nRandom" (2026-12-20), which read beyond an array
+    when a clicked item was drawn at random. New test: `action_sequence_selector`.
+  - Autotools (2026-12-20): `configure` no longer checks the header files, the types, and the functions for C whose results
+    the sources do not use, and no longer needs a C compiler. `config.h` no longer defines the unused macros (`HAVE_FLOOR` and so on).
+    The build no longer adds `-Wno-deprecated-copy`.
+  - `test/check_config_macros.sh` checks that `config.h` of CMake or Autotools defines the macros used by the sources (2026-12-20).
+    The CI runs it.
+- CI: the compilation of the builds and the source tarball checks is shortened by ccache (2026-12-20,
+  `docs/plan/2026-12-18-00_cxx20-migration.md` D16). Each job saves and restores its cache of ccache.
+  `docs/build.md` describes how to use ccache in a local build.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

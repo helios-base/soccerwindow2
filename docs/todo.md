@@ -83,3 +83,6 @@
 - (2026-12-19) 警告のフラグ (`-Wsuggest-override`、`-Wzero-as-null-pointer-constant`、`-Wvla`、`-Wextra-semi`) を、ビルドに常に付けること。Autotools は Qt のヘッダを `-I` で読むため、Qt のヘッダからの警告も出る。この計画では、手元のスクリプトで確かめる。(S15、§8)
 - (2026-12-19) automake の警告 `'%'-style pattern rules are a GNU make extension` (`src/qt/Makefile.am` の moc の規則)。(§8)
 - (2026-12-19) GCC 15 (Ubuntu 26.04) の警告 `'<anonymous>' may be used uninitialized [-Wmaybe-uninitialized]` (libstdc++ の `bits/std_function.h:393`)。`test/test_formation_contents.cpp` の 288 行目 (何も捕まえないラムダを、`replaceAt()` の `std::function` の引数に渡す所) から出る。C++20 への移行の前 (C++17) から出ていて、libstdc++ の中で出る誤検知とみられる。CI の Ubuntu 26.04 の CMake の job で出て、手元の GCC 13.3 では出ない。消すなら、ラムダを変数に受けてから渡すか、その所だけ警告を抑える。(D10、§2.3、§8)
+- (2026-12-20) `ActionSequenceSelector::saveCurrentClickRank()` (`src/qt/action_sequence_selector.cpp`、「Save CLICK Rank」) で、書く数のクリックしていない項目が見つからないと、ループが終わらない。「1:n」でクリックしていない項目が指定した数より少ないとき、「Normal」で残りの項目がすべてクリック済みのとき、どのモードでもすべての項目をクリックしたときに起きる。「1:nRandom」の範囲外の読み出しは、この計画で直した。(D15、§8)
+- (2026-12-20) `ActionSequenceSelector` が作るオプションの窓 (`ActionSequenceOptionWindow`) は親を持たず、どこでも消していない。テスト `action_sequence_selector` では、テストの後に消している。(D15、§8)
+- (2026-12-20) 既存の `.first`・`.second` (約 94 か所) を構造化束縛にすること。この計画で書くコードでは、`std::pair` を受け取るときに構造化束縛を使ってよいことにした。(D11、§8)

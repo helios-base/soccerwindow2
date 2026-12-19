@@ -657,7 +657,7 @@ FormationRevisionStore::list( std::vector< Problem > * problems ) const
     for ( const QString & id : metas )
     {
         const QString meta_name = id + QStringLiteral( ".json" );
-        if ( confs.find( id ) == confs.end() )
+        if ( ! confs.contains( id ) )
         {
             if ( problems )
             {
@@ -696,7 +696,7 @@ FormationRevisionStore::list( std::vector< Problem > * problems ) const
     {
         for ( const QString & id : confs )
         {
-            if ( metas.find( id ) == metas.end() )
+            if ( ! metas.contains( id ) )
             {
                 problems->push_back( { id + QStringLiteral( ".conf" ), QStringLiteral( "no metadata" ) } );
             }
@@ -704,7 +704,7 @@ FormationRevisionStore::list( std::vector< Problem > * problems ) const
 
         for ( const std::pair< const QString, QStringList > & v : note_files )
         {
-            if ( valid.find( v.first ) == valid.end() )
+            if ( ! valid.contains( v.first ) )
             {
                 for ( const QString & name : v.second )
                 {
@@ -729,7 +729,7 @@ FormationRevisionStore::list( std::vector< Problem > * problems ) const
         int depth = 0;
         std::set< QString > visited;
         QString id = rev.parent_;
-        while ( parents.find( id ) != parents.end()
+        while ( parents.contains( id )
                 && visited.insert( id ).second )
         {
             ++depth;

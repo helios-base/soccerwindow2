@@ -301,9 +301,10 @@ private:
 
     //! constructor
     DrawConfig();
-    DrawConfig( const DrawConfig & );
-    const DrawConfig & operator=( const DrawConfig & );
 public:
+    DrawConfig( const DrawConfig & ) = delete;
+    DrawConfig & operator=( const DrawConfig & ) = delete;
+
     //! destructor
     ~DrawConfig();
 

@@ -177,20 +177,20 @@ ui_color_scheme_from_name( const QString & name )
 MainWindow::MainWindow()
     : M_log_player( new LogPlayer( M_main_data, this ) ),
       M_log_player_tool_bar( nullptr ),
-      M_detail_dialog( static_cast< DetailDialog * >( 0 ) ),
-      M_player_type_dialog( static_cast< PlayerTypeDialog * >( 0 ) ),
-      M_trainer_dialog( static_cast< TrainerDialog * >( 0 ) ),
-      M_view_config_dialog( static_cast< ViewConfigDialog * >( 0 ) ),
-      M_launcher_dialog( static_cast< LauncherDialog * >( 0 ) ),
+      M_detail_dialog( nullptr ),
+      M_player_type_dialog( nullptr ),
+      M_trainer_dialog( nullptr ),
+      M_view_config_dialog( nullptr ),
+      M_launcher_dialog( nullptr ),
       M_formation_editor_window( nullptr ),
       M_label_editor_window( nullptr ),
       M_simple_label_selector( nullptr ),
       M_mark_assignment_editor( nullptr ),
-      M_debug_message_window( static_cast< DebugMessageWindow * >( 0 ) ),
+      M_debug_message_window( nullptr ),
       M_export_dialog( nullptr ),
       M_export_ranges( new ExportRangeList( this ) ),
-      M_monitor_client( static_cast< MonitorClient * >( 0 ) ),
-      M_debug_server( static_cast< DebugServer * >( 0 ) ),
+      M_monitor_client( nullptr ),
+      M_debug_server( nullptr ),
       M_last_gamelog_dir( "" ),
       M_last_connected_host( "127.0.0.1" ),
       M_system_palette( QApplication::palette() )
@@ -333,7 +333,8 @@ MainWindow::init()
 
     if ( QApplication::setStyle( "plastique" ) )
     {
-        Q_FOREACH( QAction * action, M_style_act_group->actions() )
+        const QList< QAction * > actions = M_style_act_group->actions();
+        for ( QAction * action : actions )
         {
             if ( action->data().toString().toLower()
                  == QApplication::style()->objectName().toLower() )
@@ -905,7 +906,7 @@ MainWindow::createActionsView()
 
     // qt style menu group
     M_style_act_group = new QActionGroup( this );
-    Q_FOREACH ( QString style_name, QStyleFactory::keys() )
+    for ( const QString & style_name : QStyleFactory::keys() )
     {
         QAction * subaction = new QAction( M_style_act_group );
         subaction->setText( style_name );
@@ -1618,7 +1619,8 @@ MainWindow::createMenuView()
     menu->addSeparator();
     {
         QMenu * submenu = menu->addMenu( tr( "Qt Style" ) );
-        Q_FOREACH ( QAction * action, M_style_act_group->actions() )
+        const QList< QAction * > actions = M_style_act_group->actions();
+        for ( QAction * action : actions )
         {
             submenu->addAction( action );
         }
@@ -2779,7 +2781,7 @@ MainWindow::connectMonitorTo( const char * hostname )
                                     &error ) )
     {
         delete M_monitor_client;
-        M_monitor_client = static_cast< MonitorClient * >( 0 );
+        M_monitor_client = nullptr;
         showConnectionFailure( error );
         return;
     }
@@ -2875,13 +2877,13 @@ MainWindow::disconnectMonitor()
 
         // this method may be called from the signal of M_monitor_client.
         M_monitor_client->deleteLater();
-        M_monitor_client = static_cast< MonitorClient * >( 0 );
+        M_monitor_client = nullptr;
     }
 
     if ( M_debug_server )
     {
         delete M_debug_server;
-        M_debug_server = static_cast< DebugServer * >( 0 );
+        M_debug_server = nullptr;
     }
 
     Options::instance().setMonitorClientMode( false );
@@ -3377,7 +3379,7 @@ MainWindow::startDebugServer()
         M_toggle_debug_server_act->setChecked( false );
 
         delete M_debug_server;
-        M_debug_server = static_cast< DebugServer * >( 0 );
+        M_debug_server = nullptr;
         return;
     }
 
@@ -3395,7 +3397,7 @@ MainWindow::stopDebugServer()
     {
         //std::cerr << "Stop Debug Server" << std::endl;
         delete M_debug_server;
-        M_debug_server = static_cast< DebugServer * >( 0 );
+        M_debug_server = nullptr;
     }
 }
 

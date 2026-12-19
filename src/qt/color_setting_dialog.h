@@ -103,8 +103,7 @@ private slots:
 
 public slots:
 
-    virtual
-    void reject();
+    void reject() override;
 
 signals:
 

@@ -44,18 +44,18 @@ private:
 
     const MainData & M_main_data;
 
-    VoronoiDiagramPainter();
-    VoronoiDiagramPainter( const VoronoiDiagramPainter & );
-    const VoronoiDiagramPainter & operator=( const VoronoiDiagramPainter & );
-
 public:
+
+    VoronoiDiagramPainter() = delete;
+    VoronoiDiagramPainter( const VoronoiDiagramPainter & ) = delete;
+    VoronoiDiagramPainter & operator=( const VoronoiDiagramPainter & ) = delete;
 
     explicit
     VoronoiDiagramPainter( const MainData & main_data )
         : M_main_data( main_data )
       { }
 
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 
 private:

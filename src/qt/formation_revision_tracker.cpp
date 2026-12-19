@@ -48,6 +48,7 @@
 #include <QRegularExpression>
 
 #include <algorithm>
+#include <ranges>
 #include <set>
 #include <vector>
 
@@ -118,13 +119,11 @@ const FormationRevision *
 newest_with_hash( const std::vector< FormationRevision > & revisions,
                   const QString & hash )
 {
-    for ( std::vector< FormationRevision >::const_reverse_iterator it = revisions.rbegin();
-          it != revisions.rend();
-          ++it )
+    for ( const FormationRevision & rev : std::views::reverse( revisions ) )
     {
-        if ( it->contents_hash_ == hash )
+        if ( rev.contents_hash_ == hash )
         {
-            return &*it;
+            return &rev;
         }
     }
     return nullptr;
@@ -291,7 +290,7 @@ FormationRevisionTracker::process_backups( const QString & conf_path,
 
     for ( const Backup & backup : find_backups( path ) )
     {
-        if ( sources.count( backup.name_ ) )
+        if ( sources.contains( backup.name_ ) )
         {
             // imported before
             result.skipped_ << backup.name_;

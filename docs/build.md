@@ -275,6 +275,10 @@ The tests are:
   the files that cannot be used, two histories merged, the export), the revisions recorded when a file is opened and saved
   (the contents changed outside, the saves without a change, the changes continued, Save As), and the saves of the window
   with the memo dialog (cancelled, at close, the history that cannot be written).
+- `agent_id` (CMake only, with Qt Test): checks the order of `AgentID` (the side, then the number) by all its comparison operators
+  and in `std::map`.
+- `action_sequence_selector` (CMake only, with Qt Test): checks "Save CLICK Rank" of the action sequence selector with "1:nRandom":
+  for each clicked item, the given number of the items not clicked are written.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
@@ -303,6 +307,23 @@ test/check_cxx_standard.sh .           # Autotools: CXX, QT_CXXFLAGS (from qmake
 
 With Autotools, `configure` adds `-std=c++20` to `CXX`, and removes the `-std=` options from the compiler flags of Qt given by qmake,
 which come after `CXX` in the command lines.
+
+### Checking the macros of config.h
+
+`test/check_config_macros.sh` checks that `config.h` defines the macros used by the sources,
+so that a check removed by mistake from `CMakeLists.txt` or `configure.ac`, or a misspelled macro, is found.
+Give it the source directory and one or more `config.h` (of CMake or Autotools).
+The CI runs it after configuring.
+
+```
+test/check_config_macros.sh . build-qt6/config.h config.h   # the CMake and Autotools builds
+```
+
+It lists the `HAVE_` macros used by the sources in `src/` and `test/` (except `src/qt/obsolete/`, which is not built)
+with whether each `config.h` defines them.
+The optional features `HAVE_LIBZ` and `HAVE_QT_WEBSOCKETS` are only listed; the other macros must be defined.
+`PACKAGE_NAME` and `VERSION` must be defined with the same value in all the given `config.h`.
+The exit status is 0 if OK, 1 if not, and 2 for a usage error.
 
 ### Testing the connection with rcssserver
 
@@ -350,6 +371,7 @@ make install
 ```
 
 The executable is created as `src/qt/soccerwindow2`.
+`configure` needs only the C++ compiler (soccerwindow2 has no C sources; no C compiler is needed).
 The default installation directory is `/usr/local`; change it by `--prefix=DIR` (e.g. `--prefix=$HOME/.local`, as `reconfig.sh` does).
 `make install` installs the same files as the CMake build, including the application icon and the desktop entry.
 
@@ -449,3 +471,10 @@ The desktop environments do not read `~/.bashrc`. To start soccerwindow2 from th
 - Font settings:
   the font settings saved in `~/.soccerwindow2` by a Qt6 build cannot be read by a Qt5 build.
   If you switch from a Qt6 build back to a Qt5 build, the font settings are reset to the defaults.
+- Shorter rebuilds with ccache:
+  if ccache is installed, the compiler can be run through it, as the CI does.
+  With CMake (3.17 or later), set the environment variable `CMAKE_CXX_COMPILER_LAUNCHER=ccache` when a build directory is configured
+  for the first time (e.g. `CMAKE_CXX_COMPILER_LAUNCHER=ccache ./cmake-helper.sh build`). The build directory keeps the setting,
+  and the `distcheck` target also uses it while the variable is set.
+  With Autotools, put the directory of the compilers of ccache (`/usr/lib/ccache` on Debian and Ubuntu) at the head of `PATH`
+  when running `configure` and `make` (e.g. `PATH=/usr/lib/ccache:$PATH make`).

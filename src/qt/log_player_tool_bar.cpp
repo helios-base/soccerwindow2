@@ -67,8 +67,7 @@ public:
           this->setFont( font );
       }
 
-    virtual
-    QSize sizeHint() const
+    QSize sizeHint() const override
       {
           QSize size = QLineEdit::sizeHint();
           if ( size.width() > 32 )
@@ -95,7 +94,7 @@ LogPlayerToolBar::LogPlayerToolBar( const MainData & main_data,
                 parent ),
       M_main_data( main_data ),
       M_cycle_slider( nullptr ),
-      M_cycle_edit( static_cast< QLineEdit * >( 0 ) )
+      M_cycle_edit( nullptr )
 {
     assert( parent );
 

@@ -1134,7 +1134,7 @@ FormationEditorWindow::openConfFile( const QString & filepath )
         return false;
     }
 
-    std::shared_ptr< FormationEditData > new_data( new FormationEditData() );
+    std::shared_ptr< FormationEditData > new_data = std::make_shared< FormationEditData >();
 
     if ( ! new_data->openConf( filepath.toStdString() ) )
     {
@@ -1492,7 +1492,7 @@ FormationEditorWindow::newFile()
 
     // create new data
 
-    std::shared_ptr< FormationEditData > new_data( new FormationEditData() );
+    std::shared_ptr< FormationEditData > new_data = std::make_shared< FormationEditData >();
     new_data->newFormation( name.toStdString() );
 
     if ( ! new_data->formation()

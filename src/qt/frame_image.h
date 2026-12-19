@@ -48,11 +48,9 @@ class GameTime;
   the game log and asks for the file.
 */
 class FrameImage {
-private:
-    // not used
-    FrameImage() = delete;
-
 public:
+
+    FrameImage() = delete;
 
     /*!
       \brief the default file name of an image: the name of the game log

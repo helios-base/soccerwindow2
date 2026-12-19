@@ -54,7 +54,7 @@ public:
 
     explicit
     FormationDataView( const MainData & main_data,
-                       QWidget * parent = 0 );
+                       QWidget * parent = nullptr );
     ~FormationDataView();
 
     void updateData();

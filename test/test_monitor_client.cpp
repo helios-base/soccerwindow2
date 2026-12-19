@@ -215,7 +215,7 @@ private slots:
     void init()
       {
           g_connect_warnings.clear();
-          M_main_data.reset( new MainData() );
+          M_main_data = std::make_unique< MainData >();
       }
 
     void cleanup()

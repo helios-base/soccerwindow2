@@ -50,24 +50,20 @@ public:
 
     CoordinateDelegate( const double & mininum,
                         const double & maximum,
-                        QObject * parent = 0 );
+                        QObject * parent = nullptr );
     ~CoordinateDelegate();
 
-    virtual
     QWidget * createEditor( QWidget * parent,
                             const QStyleOptionViewItem & option,
-                            const QModelIndex & index ) const;
-    virtual
+                            const QModelIndex & index ) const override;
     void setEditorData( QWidget * editor,
-                        const QModelIndex & index ) const;
-    virtual
+                        const QModelIndex & index ) const override;
     void setModelData( QWidget * editor,
                        QAbstractItemModel * model,
-                       const QModelIndex & index ) const;
-    virtual
+                       const QModelIndex & index ) const override;
     void updateEditorGeometry( QWidget * editor,
                                const QStyleOptionViewItem & option,
-                               const QModelIndex & index ) const;
+                               const QModelIndex & index ) const override;
 
 signals:
 

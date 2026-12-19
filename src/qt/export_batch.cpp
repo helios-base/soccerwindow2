@@ -97,7 +97,7 @@ fileNames( const std::vector< ExportBatch::NamedRange > & ranges )
     {
         const QString base = ExportRangeList::safeName( r.name );
         QString name = base;
-        for ( int n = 2; used.count( name ) > 0; ++n )
+        for ( int n = 2; used.contains( name ); ++n )
         {
             name = base + QString( "-%1" ).arg( n );
         }
@@ -151,7 +151,7 @@ ExportBatch::isAsked( const int argc,
     const rcsc::CmdLineParser split( argc, argv );
     for ( const std::string & arg : split.args() )
     {
-        if ( arg.compare( 0, 2, "--" ) != 0 )
+        if ( ! arg.starts_with( "--" ) )
         {
             continue;
         }

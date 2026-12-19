@@ -205,16 +205,16 @@ public:
     Message := <x:Real> <y:Real>[ (c <Color>)] <Str>
     **********************************************************/
 
-    typedef std::list< TextT > TextCont;
+    using TextCont = std::list< TextT >;
 
-    typedef std::list< PointT > PointCont;
-    typedef std::list< LineT > LineCont;
-    typedef std::list< ArcT > ArcCont;
-    typedef std::list< CircleT > CircleCont;
-    typedef std::list< TriangleT > TriangleCont;
-    typedef std::list< RectT > RectCont;
-    typedef std::list< SectorT > SectorCont;
-    typedef std::list< MessageT > MessageCont;
+    using PointCont = std::list< PointT >;
+    using LineCont = std::list< LineT >;
+    using ArcCont = std::list< ArcT >;
+    using CircleCont = std::list< CircleT >;
+    using TriangleCont = std::list< TriangleT >;
+    using RectCont = std::list< RectT >;
+    using SectorCont = std::list< SectorT >;
+    using MessageCont = std::list< MessageT >;
 private:
     rcsc::GameTime M_time;
 

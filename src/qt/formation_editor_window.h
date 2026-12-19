@@ -165,12 +165,11 @@ private:
         Failed, //!< the file could not be written
     };
 
-    // not used
+public:
+
     FormationEditorWindow() = delete;
     FormationEditorWindow( const FormationEditorWindow & ) = delete;
     FormationEditorWindow & operator=( const FormationEditorWindow & ) = delete;
-
-public:
 
     FormationEditorWindow( MainData & main_data,
                            QWidget * parent );
@@ -254,9 +253,9 @@ public:
     bool openFilesByOption();
 
 protected:
-    void showEvent( QShowEvent * event );
-    void hideEvent( QHideEvent * event );
-    void closeEvent( QCloseEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void hideEvent( QHideEvent * event ) override;
+    void closeEvent( QCloseEvent * event ) override;
 
 public slots:
     void updatePanel();

@@ -209,10 +209,10 @@ nodist_soccerwindow2_SOURCES += moc_ws_monitor_transport.cpp
 endif
 
 
-soccerwindow2_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/src/model $(QT_CPPFLAGS)
-soccerwindow2_CXXFLAGS = $(QT_CXXFLAGS) -Wall -W -Wno-deprecated-copy
+soccerwindow2_CPPFLAGS = -I$(top_srcdir) -I$(top_srcdir)/src/model
+soccerwindow2_CXXFLAGS = $(QT_CXXFLAGS) -Wall -W
 # LIBRCSC_RPATH embeds the library path of librcsc (see configure.ac)
-soccerwindow2_LDFLAGS = $(QT_LDFLAGS) $(LIBRCSC_RPATH)
+soccerwindow2_LDFLAGS = $(LIBRCSC_RPATH)
 soccerwindow2_LDADD = $(top_builddir)/src/model/libsoccerwindow2_model.a $(QT_LIBS)
 #soccerwindow2_LIBADD = ../model/libsoccerwindow2_model.a
 
@@ -233,7 +233,6 @@ qrc_icons.cpp: $(ICONS_DIR)/icons.qrc $(ICONS_PNG_FILES)
 ##	$(QT_LRELEASE) $< -qm $@
 
 AM_CPPFLAGS =
-AM_CFLAGS = -Wall -W
 AM_CXXFLAGS = -Wall -W
 AM_LDFLAGS =
 

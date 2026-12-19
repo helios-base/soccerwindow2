@@ -103,7 +103,7 @@ public:
           {
               return false;
           }
-          QApplication::setActiveWindow( this );
+          this->activateWindow();
           return QTest::qWaitForWindowActive( this );
       }
 };
@@ -166,8 +166,8 @@ private slots:
 
     void init()
       {
-          M_main_data.reset( new MainData() );
-          M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );
+          M_main_data = std::make_unique< MainData >();
+          M_window = std::make_unique< FormationEditorWindow >( *M_main_data, nullptr );
 
           // the modes are set after the window is created, because the
           // window reads them from the settings (S13)
@@ -284,7 +284,7 @@ TestFormationEditorWindow::keys()
     addDataAction()->trigger();
     QCOMPARE( dataCount(), 6 );
 
-    QApplication::setActiveWindow( M_window.get() );
+    M_window->activateWindow();
     QVERIFY( QTest::qWaitForWindowActive( M_window.get() ) );
     // not in a line edit, which has its own undo
     dataView()->setFocus();
@@ -362,7 +362,7 @@ TestFormationEditorWindow::noUndoWhileEditing()
     addDataAction()->trigger();
     QCOMPARE( dataCount(), 6 );
 
-    QApplication::setActiveWindow( M_window.get() );
+    M_window->activateWindow();
     QVERIFY( QTest::qWaitForWindowActive( M_window.get() ) );
 
     FormationDataView * view = dataView();

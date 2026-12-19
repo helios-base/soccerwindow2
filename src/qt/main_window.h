@@ -217,11 +217,10 @@ private:
     QAction * M_about_act;
     QAction * M_shortcut_keys_act;
 
-    // not used
-    MainWindow( const MainWindow & );
-    const MainWindow & operator=( const MainWindow & );
-
 public:
+
+    MainWindow( const MainWindow & ) = delete;
+    MainWindow & operator=( const MainWindow & ) = delete;
 
     MainWindow();
     ~MainWindow();
@@ -302,13 +301,12 @@ private:
 
 protected:
 
-    // overrided method (virtual in super)
-    void closeEvent( QCloseEvent * event );
-    void resizeEvent( QResizeEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void closeEvent( QCloseEvent * event ) override;
+    void resizeEvent( QResizeEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 
-    void dragEnterEvent( QDragEnterEvent * event );
-    void dropEvent( QDropEvent * event );
+    void dragEnterEvent( QDragEnterEvent * event ) override;
+    void dropEvent( QDropEvent * event ) override;
 
 private:
 

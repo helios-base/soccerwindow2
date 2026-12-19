@@ -49,7 +49,7 @@
 */
 ActionSequenceTreeView::ActionSequenceTreeView( QWidget * parent )
     : QTreeWidget( parent ),
-      M_pressed_item( static_cast< QTreeWidgetItem * >( 0 ) )
+      M_pressed_item( nullptr )
 {
     //this->setContextMenuPolicy( Qt::CustomContextMenu );
     this->setSelectionBehavior( QAbstractItemView::SelectRows );
@@ -142,8 +142,8 @@ ActionSequenceTreeView::dropEvent( QDropEvent * event )
 
     DropIndicatorPosition dip = this->dropIndicatorPosition();
 
-    QTreeWidgetItem * prev = static_cast< QTreeWidgetItem * >( 0 );
-    QTreeWidgetItem * next = static_cast< QTreeWidgetItem * >( 0 );
+    QTreeWidgetItem * prev = nullptr;
+    QTreeWidgetItem * next = nullptr;
 
     if ( dip == QAbstractItemView::AboveItem )
     {

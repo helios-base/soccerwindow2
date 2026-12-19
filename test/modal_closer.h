@@ -53,7 +53,7 @@ class ModalCloser
     : public QObject {
 public:
     //! a function to answer a dialog. It must close the dialog.
-    typedef std::function< void( QWidget * ) > Handler;
+    using Handler = std::function< void( QWidget * ) >;
 
 private:
     QTimer M_timer;

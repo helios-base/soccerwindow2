@@ -53,11 +53,9 @@ class QPalette;
     PNG files of several sizes. It is not switched by the palette.
 */
 class UIIcon {
-private:
-    // not used
-    UIIcon() = delete;
-
 public:
+
+    UIIcon() = delete;
 
     /*!
       \brief register the icons embedded with the Qt resource system.

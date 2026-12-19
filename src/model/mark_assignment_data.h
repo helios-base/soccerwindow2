@@ -45,11 +45,10 @@ private:
     //! highlighted assignments (marker_unum, target_id) selected in the editor table
     std::set< std::pair< int, char > > M_highlighted_assignments;
 
-    // not used
+public:
+
     MarkAssignmentData( const MarkAssignmentData & ) = delete;
     MarkAssignmentData & operator=( const MarkAssignmentData & ) = delete;
-
-public:
 
     MarkAssignmentData() = default;
     ~MarkAssignmentData() = default;

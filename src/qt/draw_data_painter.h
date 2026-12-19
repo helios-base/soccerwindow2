@@ -46,7 +46,7 @@ public:
     explicit
     DrawDataPainter( const MainData & main_data );
 
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 };
 

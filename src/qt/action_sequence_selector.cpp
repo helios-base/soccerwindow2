@@ -64,6 +64,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <iomanip>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -120,7 +122,7 @@ public:
 
 protected:
 
-    void closeEvent( QCloseEvent * e )
+    void closeEvent( QCloseEvent * e ) override
       {
           QDialog::closeEvent( e );
           this->deleteLater();
@@ -138,7 +140,7 @@ ActionSequenceSelector::ActionSequenceSelector( QWidget * parent,
     : QDialog( parent ),
       M_main_data( main_data ),
       M_modified( false ),
-      M_option_window( static_cast< ActionSequenceOptionWindow * >( 0 ) )
+      M_option_window( nullptr )
 {
     this->setWindowTitle( tr( "Action Sequence Selector" ) );
 
@@ -510,7 +512,7 @@ ActionSequenceSelector::updateTreeView()
 
         const std::vector< ActionDescription >::const_iterator a_end = seq.actions().end();
         std::vector< ActionDescription >::const_iterator parent_a = a_end;
-        QTreeWidgetItem * parent = static_cast< QTreeWidgetItem * >( 0 );
+        QTreeWidgetItem * parent = nullptr;
 
         for ( std::vector< ActionDescription >::const_iterator a = seq.actions().begin();
               a != a_end;
@@ -757,7 +759,7 @@ ActionSequenceSelector::setFilter( const QString & )
             {
                 id_found = false;
                 QString text = item->text( SEQ_COLUMN );
-                Q_FOREACH( QString s, text.split( QChar( '\n' ) ) )
+                for ( const QString & s : text.split( QChar( '\n' ) ) )
                 {
                     if ( ids.contains( s ) )
                     {
@@ -771,7 +773,7 @@ ActionSequenceSelector::setFilter( const QString & )
             if ( ! string_text.isEmpty() )
             {
                 QString text = item->text( DESC_COLUMN );
-                Q_FOREACH( QString s, strs )
+                for ( const QString & s : std::as_const( strs ) )
                 {
                     if ( ! s.isEmpty()
                          && ! text.contains( s, Qt::CaseInsensitive ) )
@@ -818,7 +820,7 @@ ActionSequenceSelector::setFilterModified()
         }
 
         int id = item->data( ID_COLUMN, Qt::DisplayRole ).toInt();
-        if ( M_modified_id.find( id ) == M_modified_id.end() )
+        if ( ! M_modified_id.contains( id ) )
         {
             item->setHidden( true );
         }
@@ -891,7 +893,7 @@ ActionSequenceSelector::saveCurrentRank()
         if ( ! item ) continue;
 
         int id = item->data( ID_COLUMN, Qt::DisplayRole ).toInt();
-        if ( M_modified_id.find( id ) == M_modified_id.end() )
+        if ( ! M_modified_id.contains( id ) )
         {
             // save only modified data
             continue;
@@ -1058,7 +1060,7 @@ ActionSequenceSelector::saveCurrentClickRank()
         for ( int k = 0; k < j; ++k )
         {
             int p = 0;
-            int q[M_option_window->optionMaxNoClick()];
+            std::vector< int > q( M_option_window->optionMaxNoClick() );
             int t = 0;
             QRandomGenerator gen( QTime::currentTime().msec() );
             for ( int i = 0; l < M_option_window->optionMaxNoClick(); ++i )
@@ -1088,14 +1090,19 @@ ActionSequenceSelector::saveCurrentClickRank()
                 }
                 else if ( M_option_window->optionNum() == 2 )
                 {
-                    if ( p == 0 )
+                    // draw the indices again when all of them are used.
+                    // the clicked items and the items without the ranking
+                    // data are skipped below, so that more indices than
+                    // optionMaxNoClick() can be needed.
+                    if ( p == 0
+                         || p >= static_cast< int >( q.size() ) )
                     {
                         for ( int r = 0;r < M_option_window->optionMaxNoClick(); ++r )
                         {
                             q[r] = gen() % count;
                         }
                         t = q[0];
-                        p++;
+                        p = 1;
                     }
                     else
                     {

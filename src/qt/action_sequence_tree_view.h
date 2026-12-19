@@ -57,14 +57,13 @@ private:
 
 public:
 
-    ActionSequenceTreeView( QWidget * parent = 0 );
+    ActionSequenceTreeView( QWidget * parent = nullptr );
 
     ~ActionSequenceTreeView();
 
 protected:
 
-    virtual
-    void dropEvent( QDropEvent * event );
+    void dropEvent( QDropEvent * event ) override;
 
 private slots:
 

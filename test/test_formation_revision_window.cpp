@@ -312,8 +312,8 @@ private slots:
           QVERIFY( ! bytes.isEmpty() );
           QVERIFY( writeFile( M_path, bytes ) );
 
-          M_main_data.reset( new MainData() );
-          M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );
+          M_main_data = std::make_unique< MainData >();
+          M_window = std::make_unique< FormationEditorWindow >( *M_main_data, nullptr );
 
           Options & opt = Options::instance();
           opt.setFeditPairMode( false );
@@ -673,7 +673,7 @@ TestFormationRevisionWindow::historyDock()
 
     // the state is kept by the settings: saved when the window is deleted
     M_window.reset();
-    M_window.reset( new FormationEditorWindow( *M_main_data, nullptr ) );
+    M_window = std::make_unique< FormationEditorWindow >( *M_main_data, nullptr );
     M_window->show();
     QVERIFY( QTest::qWaitForWindowExposed( M_window.get() ) );
     dock = find< QDockWidget >( "formation_revision_dock" );

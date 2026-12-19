@@ -41,16 +41,16 @@ class ScoreBoardPainterRCSS
 private:
     const MainData & M_main_data;
 
-    // not used
-    ScoreBoardPainterRCSS();
 public:
+
+    ScoreBoardPainterRCSS() = delete;
 
     //! constructor with data referance
     explicit
     ScoreBoardPainterRCSS( const MainData & main_data );
 
     //! draw soccer field and stationary objects
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 
 };

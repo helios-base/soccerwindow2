@@ -49,10 +49,10 @@ private:
 
     std::shared_ptr< QPixmap > M_pixmap;
 
-    // not used
-    FieldPainter( const FieldPainter & );
-    const FieldPainter & operator=( const FieldPainter & );
 public:
+
+    FieldPainter( const FieldPainter & ) = delete;
+    FieldPainter & operator=( const FieldPainter & ) = delete;
 
     FieldPainter();
 
@@ -60,7 +60,7 @@ public:
       \brief draw soccer field and stationary objects
       \param painter reference to the painter object
     */
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
     /*!

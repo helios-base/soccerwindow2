@@ -381,12 +381,10 @@ private:
     //! private access for singleton
     Options();
 
-    //! noncopyable
-    Options( const Options & );
-    //! noncopyable
-    Options & operator=( const Options & );
-
 public:
+    Options( const Options & ) = delete;
+    Options & operator=( const Options & ) = delete;
+
     ~Options();
 
     static

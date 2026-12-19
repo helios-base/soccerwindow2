@@ -166,7 +166,7 @@ public:
     const std::shared_ptr< const DrawGroup > & drawData() const
       {
           return M_draw_data;
-      };
+      }
 
 
     std::ostream & printCSV( std::ostream & os ) const;
@@ -293,7 +293,7 @@ public:
 
           if ( ! M_timed_map[time] )
           {
-              M_timed_map[time] = FeaturesGroup::Ptr( new FeaturesGroup() );
+              M_timed_map[time] = std::make_shared< FeaturesGroup >();
           }
           M_timed_map[time]->addFeatures( ptr );
       }

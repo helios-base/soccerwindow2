@@ -52,12 +52,11 @@ private:
 
     QComboBox * M_right_team_commands;
 
-    // not used
-    LauncherDialog();
-    LauncherDialog( const LauncherDialog & );
-    const LauncherDialog & operator=( const LauncherDialog & );
-
 public:
+
+    LauncherDialog() = delete;
+    LauncherDialog( const LauncherDialog & ) = delete;
+    LauncherDialog & operator=( const LauncherDialog & ) = delete;
 
     explicit
     LauncherDialog( QWidget * parent );

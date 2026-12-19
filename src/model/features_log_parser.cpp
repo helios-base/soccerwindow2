@@ -40,7 +40,7 @@
 
 #include <iostream>
 #include <string>
-#include <cstring>
+#include <string_view>
 
 class DrawGroupHandler
     : public DrawDataHandler {
@@ -57,31 +57,31 @@ public:
         : group_( group )
       { }
 
-    bool handleText( const DrawText & text )
+    bool handleText( const DrawText & text ) override
       {
           group_->texts_.push_back( text );
           return true;
       }
 
-    bool handlePoint( const DrawPoint & point )
+    bool handlePoint( const DrawPoint & point ) override
       {
           group_->points_.push_back( point );
           return true;
       }
 
-    bool handleLine( const DrawLine & line )
+    bool handleLine( const DrawLine & line ) override
       {
           group_->lines_.push_back( line );
           return true;
       }
 
-    bool handleRect( const DrawRect & rect )
+    bool handleRect( const DrawRect & rect ) override
       {
           group_->rects_.push_back( rect );
           return true;
       }
 
-    bool handleCircle( const DrawCircle & circle )
+    bool handleCircle( const DrawCircle & circle ) override
       {
           group_->circles_.push_back( circle );
           return true;
@@ -107,7 +107,7 @@ public:
 FeaturesLog::Ptr
 FeaturesLogParser::parse( std::istream & is ) const
 {
-    FeaturesLog::Ptr holder( new FeaturesLog() );
+    FeaturesLog::Ptr holder = std::make_shared< FeaturesLog >();
 
     if ( ! parseHeaderLine( is, holder ) )
     {
@@ -176,9 +176,9 @@ FeaturesLogParser::parseHeaderLine( std::istream & is,
                 return false;
             }
 
-            if ( std::strncmp( time, "Time", 4 ) != 0
-                 || std::strncmp( label, "Label", 5 ) != 0
-                 || std::strncmp( value, "Value", 5 ) != 0 )
+            if ( ! std::string_view( time ).starts_with( "Time" )
+                 || ! std::string_view( label ).starts_with( "Label" )
+                 || ! std::string_view( value ).starts_with( "Value" ) )
             {
                 std::cerr << __FILE__ << ": (parseHeader) the first 3 columns must be 'Time', 'Label', and 'Value' [" << line << "]" << std::endl;
                 return false;
@@ -201,7 +201,7 @@ FeaturesLogParser::parseHeaderLine( std::istream & is,
             }
             msg += n_read;
 
-            if ( std::strncmp( name, "Draw", 4 ) == 0 )
+            if ( std::string_view( name ).starts_with( "Draw" ) )
             {
                 continue;
             }
@@ -259,7 +259,7 @@ FeaturesLogParser::parseValueLines( std::istream & is,
         features->setIndex( ++index );
         if ( ! group )
         {
-            group = FeaturesGroup::Ptr( new FeaturesGroup() );
+            group = std::make_shared< FeaturesGroup >();
             group->setTime( features->time() );
         }
 
@@ -300,7 +300,7 @@ FeaturesLogParser::parseValueLine( const std::string & line,
     const char * msg = line.c_str();
     int n_read = 0;
 
-    Features::Ptr features( new Features( float_features_size, cat_features_size ) );
+    Features::Ptr features = std::make_shared< Features >( float_features_size, cat_features_size );
 
     // time, label value
     {
@@ -343,7 +343,7 @@ FeaturesLogParser::parseValueLine( const std::string & line,
         else if ( *msg == '(' )
         {
             // draw data
-            std::shared_ptr< DrawGroup > draw_group( new DrawGroup );
+            std::shared_ptr< DrawGroup > draw_group = std::make_shared< DrawGroup >();
             DrawGroupHandler handler( draw_group );
             DrawDataParser draw_data_parser( handler );
             if ( draw_data_parser.parse( msg ) )

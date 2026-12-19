@@ -619,10 +619,7 @@ FormationEditorPainter::drawLayerPlayers( QPainter & painter,
     players.reserve( 11 );
     formation->getPositions( ptr->currentState().ball_, players );
 
-    int unum = 1;
-    for ( std::vector< Vector2D >::const_iterator p = players.begin();
-          p != players.end();
-          ++p, ++unum )
+    for ( int unum = 1; const Vector2D & p : players )
     {
         const bool paired = ( formation->pairedNumber( unum ) > 0
                               && formation->roleType( unum ).side() == RoleType::Right );
@@ -643,7 +640,8 @@ FormationEditorPainter::drawLayerPlayers( QPainter & painter,
             painter.setPen( style.player_pen_ );
             painter.setBrush( brush );
         }
-        painter.drawEllipse( QRectF( p->x - r, p->y - r, d, d ) );
+        painter.drawEllipse( QRectF( p.x - r, p.y - r, d, d ) );
+        ++unum;
     }
 
     const QTransform & transform = painter.worldTransform();
@@ -651,13 +649,11 @@ FormationEditorPainter::drawLayerPlayers( QPainter & painter,
     painter.setFont( M_fedit_font );
     painter.setPen( style.number_pen_ );
 
-    unum = 1;
-    for ( std::vector< Vector2D >::const_iterator p = players.begin();
-          p != players.end();
-          ++p, ++unum )
+    for ( int unum = 1; const Vector2D & p : players )
     {
-        painter.drawText( transform.map( QPointF( p->x + r, p->y ) ),
+        painter.drawText( transform.map( QPointF( p.x + r, p.y ) ),
                           QString::number( unum ) );
+        ++unum;
     }
     painter.setWorldMatrixEnabled( true );
 }

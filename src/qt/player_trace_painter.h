@@ -42,9 +42,9 @@ private:
     //! const reference to the main data
     const MainData & M_main_data;
 
-    // not used
-    PlayerTracePainter();
 public:
+    PlayerTracePainter() = delete;
+
     //! constructor with data referance
     explicit
     PlayerTracePainter( const MainData & main_data )
@@ -52,7 +52,7 @@ public:
       { }
 
     //! paint ball object to the canvas
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 };
 

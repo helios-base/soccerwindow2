@@ -1530,7 +1530,7 @@ DebugMessageWindow::openFile( const QString & filepath )
     if ( ! finfo.exists()
          || ! finfo.isWritable() )
     {
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     std::ofstream * fout = new std::ofstream( filepath.toStdString().c_str(), std::ios::app );
@@ -1548,13 +1548,13 @@ DebugMessageWindow::createFile( const QString & filepath )
     std::ofstream * fout = new std::ofstream( filepath.toStdString().c_str() );
     if ( ! fout )
     {
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     if ( ! fout->is_open() )
     {
         delete fout;
-        return static_cast< std::ostream * >( 0 );
+        return nullptr;
     }
 
     return fout;
@@ -1717,7 +1717,7 @@ DebugMessageWindow::saveTrainingDataPassRequestMove( const bool ok )
     {
         if ( rcsc::Logger::TRAINING & text.level_ )
         {
-            if ( text.msg_.compare( 0, 15, "PassRequestMove" ) == 0 )
+            if ( text.msg_.starts_with( "PassRequestMove" ) )
             {
                 line = text.msg_.substr( 15 );
                 break;

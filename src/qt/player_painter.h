@@ -65,6 +65,8 @@ private:
         const rcsc::rcg::BallT & ball_;
         const rcsc::PlayerType & player_type_;
 
+        Param() = delete;
+
         /*!
           \brief constructor
           \param p reference to parent class
@@ -75,24 +77,21 @@ private:
         Param( const rcsc::rcg::PlayerT & player,
                const rcsc::rcg::BallT & ball,
                const rcsc::PlayerType & ptype );
-    private:
-        //! not used
-        Param();
     };
 
 
     const MainData & M_main_data;
 
-    // not used
-    PlayerPainter();
-    PlayerPainter( const PlayerPainter & );
-    const PlayerPainter operator=( const PlayerPainter & );
 public:
+
+    PlayerPainter() = delete;
+    PlayerPainter( const PlayerPainter & ) = delete;
+    PlayerPainter & operator=( const PlayerPainter & ) = delete;
 
     explicit
     PlayerPainter( const MainData & main_data );
 
-    void draw( QPainter & dc );
+    void draw( QPainter & dc ) override;
 
 private:
 

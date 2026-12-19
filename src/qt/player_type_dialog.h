@@ -56,12 +56,11 @@ private:
     QStandardItemModel * M_model;
     QTableView * M_item_view;
 
-    // not used
-    PlayerTypeDialog();
-    PlayerTypeDialog( const PlayerTypeDialog & );
-    const PlayerTypeDialog & operator=( const PlayerTypeDialog & );
-
 public:
+    PlayerTypeDialog() = delete;
+    PlayerTypeDialog( const PlayerTypeDialog & ) = delete;
+    PlayerTypeDialog & operator=( const PlayerTypeDialog & ) = delete;
+
     //! constructor
     PlayerTypeDialog( QWidget * parent,
                       const MainData & data );
@@ -75,8 +74,8 @@ private:
 
 protected:
 
-    void showEvent( QShowEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 
 public slots:
 

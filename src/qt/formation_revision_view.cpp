@@ -584,7 +584,7 @@ FormationRevisionView::reloadAndSelect( const QString & id,
     {
         QTreeWidgetItem * item = M_tree->topLevelItem( i );
         const int change_index = item->data( TIME_COLUMN, CHANGE_ROLE ).toInt();
-        if ( expanded.count( M_revisions[M_changes[change_index].start_].id_ ) )
+        if ( expanded.contains( M_revisions[M_changes[change_index].start_].id_ ) )
         {
             item->setExpanded( true );
         }

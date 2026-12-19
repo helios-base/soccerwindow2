@@ -93,11 +93,10 @@ private:
     bool M_has_saved_state; //!< true if the contents were opened or saved
     FormationEditState M_saved_state; //!< the contents last opened or saved (S9)
 
-    // not used
+public:
     FormationEditData( const FormationEditData & ) = delete;
     FormationEditData & operator=( const FormationEditData & ) = delete;
 
-public:
     FormationEditData();
     ~FormationEditData();
 

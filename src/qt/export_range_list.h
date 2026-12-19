@@ -49,10 +49,8 @@ struct ExportRangeSpec {
     QString end;
     QString name;
 
-    bool operator==( const ExportRangeSpec & other ) const
-      {
-          return start == other.start && end == other.end && name == other.name;
-      }
+    //! equal when the start, the end, and the name are all equal
+    bool operator==( const ExportRangeSpec & ) const = default;
 };
 
 /*!

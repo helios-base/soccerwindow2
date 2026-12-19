@@ -280,7 +280,7 @@ public:
 
 class ActionSequenceDescription {
 public:
-    typedef std::shared_ptr< const ActionSequenceDescription > ConstPtr;
+    using ConstPtr = std::shared_ptr< const ActionSequenceDescription >;
 
 private:
     int M_id;
@@ -368,9 +368,9 @@ public:
 
 class ActionSequenceHolder {
 public:
-    typedef std::shared_ptr< ActionSequenceHolder > Ptr;
-    typedef std::shared_ptr< const ActionSequenceHolder > ConstPtr;
-    typedef std::map< int, ActionSequenceDescription::ConstPtr > Cont;
+    using Ptr = std::shared_ptr< ActionSequenceHolder >;
+    using ConstPtr = std::shared_ptr< const ActionSequenceHolder >;
+    using Cont = std::map< int, ActionSequenceDescription::ConstPtr >;
 
 private:
     AgentID M_first_player_id;

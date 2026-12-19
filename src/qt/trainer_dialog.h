@@ -89,7 +89,7 @@ public:
 
 protected:
 
-    void closeEvent( QCloseEvent * e );
+    void closeEvent( QCloseEvent * e ) override;
 
 private:
 
@@ -105,7 +105,7 @@ private:
 private slots:
 
     void readFieldStatus();
-    void open();
+    void openFile();
     void save();
 
     void toggleBallCheck( bool on );

@@ -315,7 +315,7 @@ FormationEditData::openData( const std::string & filepath )
     }
 
     // read into new data, so that nothing is changed if it fails (S7)
-    FormationData::Ptr data( new FormationData() );
+    FormationData::Ptr data = std::make_shared< FormationData >();
     if ( ! data->read( fin ) )
     {
         std::cerr << "(FormationEditData::openData) Could not read the file " << filepath << std::endl;
@@ -472,7 +472,7 @@ FormationEditData::newFormation( const std::string & method_name )
     M_formation->setRole( 10, "SideForward", RoleType( RoleType::Forward, RoleType::Right ), 9 );
     M_formation->setRole( 11, "CenterForward", RoleType( RoleType::Forward, RoleType::Center ), 0 );
 
-    M_formation_data = FormationData::Ptr( new FormationData() );
+    M_formation_data = std::make_shared< FormationData >();
     if ( ! M_formation_data )
     {
         std::cerr << "(FormationEditData::createFormation) Failed to create a formation data." << std::endl;
@@ -957,19 +957,17 @@ FormationEditData::selectObject( const double x,
     //
     // players
     //
-    size_t index = 0;
-    for ( std::vector< Vector2D >::iterator it = M_current_state.players_.begin();
-          it != M_current_state.players_.end();
-          ++it, ++index )
+    for ( size_t index = 0; const Vector2D & player : M_current_state.players_ )
     {
-        double d2 = it->dist2( pos );
+        double d2 = player.dist2( pos );
         if ( d2 < dist2_thr
              && d2 < mindist2 )
         {
             M_select_type = SELECT_PLAYER;
-            M_select_index = index; //std::distance( M_current_state.players_.begin(), it );
+            M_select_index = index;
             mindist2 = d2;
         }
+        ++index;
     }
 
     if ( M_select_type == NO_SELECT )

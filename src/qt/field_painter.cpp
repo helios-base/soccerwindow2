@@ -45,6 +45,7 @@
 #include <rcsc/common/server_param.h>
 
 #include <iostream>
+#include <numbers>
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -462,7 +463,7 @@ FieldPainter::drawPenaltyAreaLines( QPainter & painter ) const
         = std::acos( ( SP.penaltyAreaLength()
                        - rcsc::ServerParam::DEFAULT_PENALTY_SPOT_DIST )
                      / rcsc::ServerParam::DEFAULT_PENALTY_CIRCLE_R )
-        * ( 180.0 / M_PI );
+        * ( 180.0 / std::numbers::pi );
     int span_angle = qRound( pen_circle_y_degree_abs * 2.0 * 16 );
     double pen_circle_r = opt.scale( rcsc::ServerParam::DEFAULT_PENALTY_CIRCLE_R );
     double pen_circle_size = opt.scale( rcsc::ServerParam::DEFAULT_PENALTY_CIRCLE_R * 2.0 );

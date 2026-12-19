@@ -113,12 +113,11 @@ private:
     QLabel * M_player_ball_rel_polar;
     QLabel * M_player_ball_rel_vel;
 
-    // not used
-    DetailDialog();
-    DetailDialog( const DetailDialog & );
-    const DetailDialog & operator=( const DetailDialog & );
-
 public:
+    DetailDialog() = delete;
+    DetailDialog( const DetailDialog & ) = delete;
+    DetailDialog & operator=( const DetailDialog & ) = delete;
+
     //! constructor
     DetailDialog( QWidget * parent,
                   const MainData & data );
@@ -134,8 +133,8 @@ private:
 
 protected:
 
-    void showEvent( QShowEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 
 public slots:
 

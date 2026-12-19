@@ -62,6 +62,7 @@ EXTRA_DIST = \
 	soccerwindow2.desktop.in \
 	test/CMakeLists.txt \
 	test/capture_formation_editor.cpp \
+	test/check_config_macros.sh \
 	test/check_cxx_standard.sh \
 	test/check_desktop_entry.sh \
 	test/check_icons.sh \
@@ -73,6 +74,8 @@ EXTRA_DIST = \
 	test/modal_closer.h \
 	test/smoke_export.sh \
 	test/smoke_help.sh \
+	test/test_action_sequence_selector.cpp \
+	test/test_agent_id.cpp \
 	test/test_connect_dialog.cpp \
 	test/test_environment.h \
 	test/test_export_batch.cpp \

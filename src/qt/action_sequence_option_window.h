@@ -22,7 +22,7 @@ class ActionSequenceOptionWindow
   Q_OBJECT
 
  public:
-  ActionSequenceOptionWindow( QWidget * parent = 0 );
+  ActionSequenceOptionWindow( QWidget * parent = nullptr );
 
   ~ActionSequenceOptionWindow();
 

@@ -55,16 +55,16 @@ private:
     std::set< rcsc::TeamGraphic::Index > M_team_graphic_right_set;
     QPixmap M_team_graphic_pixmap_right;
 
-    // not used
-    TeamGraphicPainter();
 public:
+
+    TeamGraphicPainter() = delete;
 
     //! constructor with data referance
     explicit
     TeamGraphicPainter( const MainData & main_data );
 
     //! draw soccer field and stationary objects
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 

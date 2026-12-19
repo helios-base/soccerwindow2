@@ -735,7 +735,7 @@ ExportDialog::rangeFileNames( const int count ) const
     {
         const QString base = ExportRangeList::safeName( M_ranges.ranges()[r].name );
         QString name = base;
-        for ( int n = 2; used.count( name ) > 0; ++n )
+        for ( int n = 2; used.contains( name ); ++n )
         {
             name = base + QString( "-%1" ).arg( n );
         }

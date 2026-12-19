@@ -48,7 +48,6 @@
 #include <fstream>
 #include <iostream>
 #include <cassert>
-#include <cstring>
 
 const std::size_t RCG_SIZE_LIMIT = 6000 * 8;
 
@@ -362,7 +361,7 @@ ViewHolder::openDebugView( const std::string & dir_path,
     std::string line_buf;
     while ( std::getline( fin, line_buf ) )
     {
-        if ( line_buf.compare( 0, 10, "%% debug [" ) )
+        if ( ! line_buf.starts_with( "%% debug [" ) )
         {
             // other debug log data
             continue;
@@ -404,10 +403,10 @@ ViewHolder::handleShow( const rcsc::rcg::ShowInfoT & show )
         return false;
     }
 
-    MonitorViewData::Ptr ptr( new MonitorViewData( show,
-                                                   M_last_playmode,
-                                                   M_last_team_left,
-                                                   M_last_team_right ) );
+    MonitorViewData::Ptr ptr = std::make_shared< MonitorViewData >( show,
+                                                                    M_last_playmode,
+                                                                    M_last_team_left,
+                                                                    M_last_team_right );
     if ( M_last_monitor_view )
     {
         const rcsc::PlayMode pm = ptr->playmode();
@@ -474,9 +473,7 @@ ViewHolder::handleMsg( const int,
                        const int,
                        const std::string & msg )
 {
-    if ( ! msg.compare( 0, std::strlen( "(change_player_type" ),
-                             "(change_player_type" ) )
-
+    if ( msg.starts_with( "(change_player_type" ) )
     {
         return true;
     }

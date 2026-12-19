@@ -52,7 +52,7 @@ ActionSequenceLogParser::parse( std::istream & in )
 {
     std::string line;
 
-    ActionSequenceHolder::Ptr data( new ActionSequenceHolder() );
+    ActionSequenceHolder::Ptr data = std::make_shared< ActionSequenceHolder >();
 
     std::shared_ptr< ActionSequenceDescription > seq;
     std::vector< std::string > evaluation_details;
@@ -66,12 +66,12 @@ ActionSequenceLogParser::parse( std::istream & in )
 
         if ( line[0] == '(' )
         {
-            if ( line.compare( 0, 7, "(eval) " ) == 0 )
+            if ( line.starts_with( "(eval) " ) )
             {
                 evaluation_details.push_back( line.substr( 7 ) );
                 continue;
             }
-            else if ( line.compare( 0, 7, "(rank) " ) == 0 )
+            else if ( line.starts_with( "(rank) " ) )
             {
                 ranking_data = line.substr( 7 );
                 continue;
@@ -223,7 +223,7 @@ ActionSequenceLogParser::parse( std::istream & in )
                 {
                     data->add( seq );
                 }
-                seq = std::shared_ptr< ActionSequenceDescription >( new ActionSequenceDescription( id ) );
+                seq = std::make_shared< ActionSequenceDescription >( id );
                 seq->setValue( evaluation );
                 seq->setEvaluationDescription( evaluation_details );
                 seq->setRankingData( ranking_data );

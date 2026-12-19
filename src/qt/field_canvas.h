@@ -88,11 +88,10 @@ private:
 
     std::shared_ptr< FormationEditorPainter > M_formation_editor_painter;
 
-    // not used
-    FieldCanvas( const FieldCanvas & );
-    const FieldCanvas & operator=( const FieldCanvas & );
-
 public:
+
+    FieldCanvas( const FieldCanvas & ) = delete;
+    FieldCanvas & operator=( const FieldCanvas & ) = delete;
 
     explicit
     FieldCanvas( MainData & main_data );
@@ -138,12 +137,12 @@ private:
 
 protected:
 
-    void mouseDoubleClickEvent( QMouseEvent * event );
-    void mousePressEvent( QMouseEvent * event );
-    void mouseReleaseEvent( QMouseEvent * event );
-    void mouseMoveEvent( QMouseEvent * event );
+    void mouseDoubleClickEvent( QMouseEvent * event ) override;
+    void mousePressEvent( QMouseEvent * event ) override;
+    void mouseReleaseEvent( QMouseEvent * event ) override;
+    void mouseMoveEvent( QMouseEvent * event ) override;
 
-    void paintEvent( QPaintEvent * );
+    void paintEvent( QPaintEvent * ) override;
 
 public slots:
 

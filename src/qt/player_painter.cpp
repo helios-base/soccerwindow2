@@ -54,6 +54,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cmath>
+#include <ranges>
 
 /*-------------------------------------------------------------------*/
 /*
@@ -144,20 +145,16 @@ PlayerPainter::draw( QPainter & painter )
 
     if ( opt.playerReverseDraw() )
     {
-        for ( std::vector< rcsc::rcg::PlayerT >::const_reverse_iterator it = view->players().rbegin(), end = view->players().rend();
-              it != end;
-              ++it )
+        for ( const rcsc::rcg::PlayerT & player : std::views::reverse( view->players() ) )
         {
-            drawAll( painter, *it, ball );
+            drawAll( painter, player, ball );
         }
     }
     else
     {
-        for ( std::vector< rcsc::rcg::PlayerT >::const_iterator it = view->players().begin(), end = view->players().end();
-              it != end;
-              ++it )
+        for ( const rcsc::rcg::PlayerT & player : view->players() )
         {
-            drawAll( painter, *it, ball );
+            drawAll( painter, player, ball );
         }
     }
 }
@@ -1258,7 +1255,7 @@ PlayerPainter::drawKickAccelArea( QPainter & painter,
 
             rcsc::AngleDeg bpos_to_bnext_angle = ( bnext - bpos ).th();
 
-            rcsc::AngleDeg * bpos_start_angle = 0;
+            rcsc::AngleDeg * bpos_start_angle = nullptr;
             double bpos_angle_span = 0.0;
             if ( bpos_to_intersection_1.isLeftOf( bpos_to_bnext_angle ) )
             {
@@ -1302,7 +1299,7 @@ PlayerPainter::drawKickAccelArea( QPainter & painter,
 
             rcsc::AngleDeg bnext_to_bpos_angle = bpos_to_bnext_angle + 180.0;
 
-            rcsc::AngleDeg * bnext_start_angle = 0;
+            rcsc::AngleDeg * bnext_start_angle = nullptr;
             double bnext_angle_span = 0.0;
             if ( bnext_to_intersection_1.isLeftOf( bnext_to_bpos_angle ) )
             {

@@ -42,11 +42,9 @@ class QWidget;
   \brief palettes of the widgets
 */
 class UIPalette {
-private:
-    // not used
-    UIPalette() = delete;
-
 public:
+
+    UIPalette() = delete;
 
     /*!
       \brief create the light palette.

@@ -83,12 +83,10 @@ private:
     rcsc::TeamGraphic M_team_graphic_left; //! left team graphic
     rcsc::TeamGraphic M_team_graphic_right; //! right team graphic
 
-    //! nocopyable
-    ViewHolder( const ViewHolder & );
-    //! nocopyable
-    ViewHolder & operator=( const ViewHolder & );
-
 public:
+    ViewHolder( const ViewHolder & ) = delete;
+    ViewHolder & operator=( const ViewHolder & ) = delete;
+
     //! constructor.
     ViewHolder();
 

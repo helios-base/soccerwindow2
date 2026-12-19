@@ -43,11 +43,11 @@ class BallPainterRCSS
 private:
     const MainData & M_main_data;
 
-    // not used
-    BallPainterRCSS();
-    BallPainterRCSS( const BallPainterRCSS & );
-    const BallPainterRCSS & operator=( const BallPainterRCSS & );
 public:
+    BallPainterRCSS() = delete;
+    BallPainterRCSS( const BallPainterRCSS & ) = delete;
+    BallPainterRCSS & operator=( const BallPainterRCSS & ) = delete;
+
     //! constructor with data referance
     explicit
     BallPainterRCSS( const MainData & main_data )
@@ -55,7 +55,7 @@ public:
       { }
 
     //! paint ball object to the canvas
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 private:
 

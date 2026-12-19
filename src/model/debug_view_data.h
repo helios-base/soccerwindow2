@@ -47,10 +47,10 @@
 class DebugViewData {
 public:
 
-    typedef std::shared_ptr< DebugViewData > Ptr;
-    typedef std::shared_ptr< const DebugViewData > ConstPtr;
-    typedef std::vector< ConstPtr > Cont;
-    typedef std::map< rcsc::GameTime, Cont, rcsc::GameTime::Less > Map;
+    using Ptr = std::shared_ptr< DebugViewData >;
+    using ConstPtr = std::shared_ptr< const DebugViewData >;
+    using Cont = std::vector< ConstPtr >;
+    using Map = std::map< rcsc::GameTime, Cont, rcsc::GameTime::Less >;
 
 
     enum PlayerRecog {
@@ -273,7 +273,7 @@ public:
     };
 
 
-    typedef std::vector< std::shared_ptr< PlayerT > > PlayerCont;
+    using PlayerCont = std::vector< std::shared_ptr< PlayerT > >;
 
 private:
 
@@ -373,7 +373,7 @@ public:
     void setTargetPoint( const double & x,
                          const double & y )
       {
-          M_target_point = std::shared_ptr< rcsc::Vector2D >( new rcsc::Vector2D( x, y ) );
+          M_target_point = std::make_shared< rcsc::Vector2D >( x, y );
       }
     void setMessage( const char * message )
       {

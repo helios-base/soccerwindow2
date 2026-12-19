@@ -42,11 +42,11 @@ private:
     //! const reference to the main data
     const MainData & M_main_data;
 
-    // not used
-    PlayerControlPainter();
-    PlayerControlPainter( const PlayerControlPainter & );
-    const PlayerControlPainter & operator=( const PlayerControlPainter & );
 public:
+    PlayerControlPainter() = delete;
+    PlayerControlPainter( const PlayerControlPainter & ) = delete;
+    PlayerControlPainter & operator=( const PlayerControlPainter & ) = delete;
+
     //! constructor with data referance
     explicit
     PlayerControlPainter( const MainData & main_data )
@@ -54,7 +54,7 @@ public:
       { }
 
     //! paint ball object to the canvas
-    void draw( QPainter & painter );
+    void draw( QPainter & painter ) override;
 
 };
 

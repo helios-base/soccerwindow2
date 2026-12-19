@@ -105,14 +105,11 @@ private:
     // QAction * M_pass_request_move_ok_act;
     // QAction * M_pass_request_move_ng_act;
 
-    //! not used
-    DebugMessageWindow();
-    //! noncopyable
-    DebugMessageWindow( const DebugMessageWindow & );
-    //! noncopyable
-    DebugMessageWindow & operator=( const DebugMessageWindow & );
-
 public:
+
+    DebugMessageWindow() = delete;
+    DebugMessageWindow( const DebugMessageWindow & ) = delete;
+    DebugMessageWindow & operator=( const DebugMessageWindow & ) = delete;
 
     DebugMessageWindow( QWidget * parent,
                         MainData & main_data );
@@ -121,11 +118,11 @@ public:
 
 protected:
 
-    void showEvent( QShowEvent * event );
-    void closeEvent( QCloseEvent * event );
-    void hideEvent( QHideEvent * event );
-    void keyPressEvent( QKeyEvent * event );
-    void wheelEvent( QWheelEvent * event );
+    void showEvent( QShowEvent * event ) override;
+    void closeEvent( QCloseEvent * event ) override;
+    void hideEvent( QHideEvent * event ) override;
+    void keyPressEvent( QKeyEvent * event ) override;
+    void wheelEvent( QWheelEvent * event ) override;
 private:
 
     void readSettings();

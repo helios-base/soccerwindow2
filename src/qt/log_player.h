@@ -57,11 +57,11 @@ private:
     //! if true, latest monitor view data is drawn.
     bool M_live_mode;
 
-    // not used
-    LogPlayer();
-    LogPlayer( const LogPlayer & );
-    const LogPlayer & operator=( const LogPlayer & );
 public:
+
+    LogPlayer() = delete;
+    LogPlayer( const LogPlayer & ) = delete;
+    LogPlayer & operator=( const LogPlayer & ) = delete;
 
     LogPlayer( MainData & main_data,
                QObject * parent );

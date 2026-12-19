@@ -46,7 +46,7 @@ std::shared_ptr< GridFieldEvaluationData >
 FieldEvaluatorMessageParser::parse( const std::string & messge,
                                     const double grid_size ) const
 {
-    std::shared_ptr< GridFieldEvaluationData > data( new GridFieldEvaluationData( grid_size ) );
+    std::shared_ptr< GridFieldEvaluationData > data = std::make_shared< GridFieldEvaluationData >( grid_size );
 
     std::istringstream in( messge );
 

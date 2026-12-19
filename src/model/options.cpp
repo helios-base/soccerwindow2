@@ -814,8 +814,8 @@ Options::parseCmdLine( int argc,
 
     for ( const std::string & opt : parser.positionalOptions() )
     {
-        if ( ( opt.length() > 4 && opt.compare( opt.length() - 4, 4, ".rcg" ) == 0 )
-             || ( opt.length() > 7 && opt.compare( opt.length() - 7, 7, ".rcg.gz" ) == 0 ) )
+        if ( ( opt.length() > 4 && opt.ends_with( ".rcg" ) )
+             || ( opt.length() > 7 && opt.ends_with( ".rcg.gz" ) ) )
         {
             if ( ! M_game_log_filepath.empty() )
             {
@@ -824,7 +824,7 @@ Options::parseCmdLine( int argc,
             }
             M_game_log_filepath = opt;
         }
-        else if ( opt.length() > 5 && opt.compare( opt.length() - 5, 5, ".conf" ) == 0 )
+        else if ( opt.length() > 5 && opt.ends_with( ".conf" ) )
         {
             if ( M_fedit_conf_file.empty() )
             {
