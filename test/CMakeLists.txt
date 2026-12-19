@@ -195,6 +195,15 @@ set_tests_properties(agent_id
   TIMEOUT 60
   )
 
+# "Save CLICK Rank" of ActionSequenceSelector with "1:nRandom", which skips
+# the clicked items without reading beyond the array of the indices
+# (docs/plan/2026-12-18-00_cxx20-migration.md 4.3)
+soccerwindow2_add_qt_test(action_sequence_selector)
+set_tests_properties(action_sequence_selector
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a

@@ -1090,14 +1090,19 @@ ActionSequenceSelector::saveCurrentClickRank()
                 }
                 else if ( M_option_window->optionNum() == 2 )
                 {
-                    if ( p == 0 )
+                    // draw the indices again when all of them are used.
+                    // the clicked items and the items without the ranking
+                    // data are skipped below, so that more indices than
+                    // optionMaxNoClick() can be needed.
+                    if ( p == 0
+                         || p >= static_cast< int >( q.size() ) )
                     {
                         for ( int r = 0;r < M_option_window->optionMaxNoClick(); ++r )
                         {
                             q[r] = gen() % count;
                         }
                         t = q[0];
-                        p++;
+                        p = 1;
                     }
                     else
                     {
