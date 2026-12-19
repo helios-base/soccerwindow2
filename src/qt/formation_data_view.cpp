@@ -223,7 +223,7 @@ FormationDataView::selectData( int idx )
     }
     else
     {
-        this->setCurrentItem( static_cast< QTreeWidgetItem * >( 0 ) );
+        this->setCurrentItem( nullptr );
     }
 }
 
@@ -234,7 +234,7 @@ FormationDataView::unselectData()
     //std::cerr << "FormationDataView::unselectDataIndex" << std::endl;
 
     //this->clearSelection();
-    this->setCurrentItem( static_cast< QTreeWidgetItem * >( 0 ) );
+    this->setCurrentItem( nullptr );
 }
 
 /*-------------------------------------------------------------------*/

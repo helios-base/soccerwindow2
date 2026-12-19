@@ -140,7 +140,7 @@ ActionSequenceSelector::ActionSequenceSelector( QWidget * parent,
     : QDialog( parent ),
       M_main_data( main_data ),
       M_modified( false ),
-      M_option_window( static_cast< ActionSequenceOptionWindow * >( 0 ) )
+      M_option_window( nullptr )
 {
     this->setWindowTitle( tr( "Action Sequence Selector" ) );
 
@@ -512,7 +512,7 @@ ActionSequenceSelector::updateTreeView()
 
         const std::vector< ActionDescription >::const_iterator a_end = seq.actions().end();
         std::vector< ActionDescription >::const_iterator parent_a = a_end;
-        QTreeWidgetItem * parent = static_cast< QTreeWidgetItem * >( 0 );
+        QTreeWidgetItem * parent = nullptr;
 
         for ( std::vector< ActionDescription >::const_iterator a = seq.actions().begin();
               a != a_end;

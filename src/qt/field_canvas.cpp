@@ -101,10 +101,10 @@ FieldCanvas::FieldCanvas( MainData & main_data )
     :
     M_main_data( main_data ),
     M_redraw_all( true ),
-    M_normal_menu( static_cast< QMenu * >( 0 ) ),
-    M_system_menu( static_cast< QMenu * >( 0 ) ),
-    M_monitor_menu( static_cast< QMenu * >( 0 ) ),
-    M_offline_menu( static_cast< QMenu * >( 0 ) ),
+    M_normal_menu( nullptr ),
+    M_system_menu( nullptr ),
+    M_monitor_menu( nullptr ),
+    M_offline_menu( nullptr ),
     M_cursor_timer( new QTimer( this ) ),
     M_paint_style( -1 )
 {
@@ -207,7 +207,7 @@ FieldCanvas::setNormalMenu( QMenu * menu )
     if ( M_normal_menu )
     {
         delete M_normal_menu;
-        M_normal_menu = static_cast< QMenu * >( 0 );
+        M_normal_menu = nullptr;
     }
 
     M_normal_menu = menu;
@@ -223,7 +223,7 @@ FieldCanvas::setSystemMenu( QMenu * menu )
     if ( M_system_menu )
     {
         delete M_system_menu;
-        M_system_menu = static_cast< QMenu * >( 0 );
+        M_system_menu = nullptr;
     }
 
     M_system_menu = menu;
@@ -239,7 +239,7 @@ FieldCanvas::setMonitorMenu( QMenu * menu )
     if ( M_monitor_menu )
     {
         delete M_monitor_menu;
-        M_monitor_menu = static_cast< QMenu * >( 0 );
+        M_monitor_menu = nullptr;
     }
 
     M_monitor_menu = menu;
@@ -255,7 +255,7 @@ FieldCanvas::setOfflineMenu( QMenu * menu )
     if ( M_offline_menu )
     {
         delete M_offline_menu;
-        M_offline_menu = static_cast< QMenu * >( 0 );
+        M_offline_menu = nullptr;
     }
 
     M_offline_menu = menu;
