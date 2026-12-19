@@ -453,3 +453,10 @@ The desktop environments do not read `~/.bashrc`. To start soccerwindow2 from th
 - Font settings:
   the font settings saved in `~/.soccerwindow2` by a Qt6 build cannot be read by a Qt5 build.
   If you switch from a Qt6 build back to a Qt5 build, the font settings are reset to the defaults.
+- Shorter rebuilds with ccache:
+  if ccache is installed, the compiler can be run through it, as the CI does.
+  With CMake (3.17 or later), set the environment variable `CMAKE_CXX_COMPILER_LAUNCHER=ccache` when a build directory is configured
+  for the first time (e.g. `CMAKE_CXX_COMPILER_LAUNCHER=ccache ./cmake-helper.sh build`). The build directory keeps the setting,
+  and the `distcheck` target also uses it while the variable is set.
+  With Autotools, put the directory of the compilers of ccache (`/usr/lib/ccache` on Debian and Ubuntu) at the head of `PATH`
+  when running `configure` and `make` (e.g. `PATH=/usr/lib/ccache:$PATH make`).

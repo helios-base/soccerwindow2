@@ -41,7 +41,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake autoconf automake libtool pkg-config \
+            build-essential cmake autoconf automake libtool pkg-config ccache \
             libboost-dev zlib1g-dev \
             desktop-file-utils
           # libdeflate (optional, for librcsc) only for the CMake jobs, the
@@ -89,6 +89,7 @@ jobs:
           cmake --version | head -n 1
           autoconf --version | head -n 1
           automake --version | head -n 1
+          ccache --version | head -n 1
           grep -m 1 'define BOOST_LIB_VERSION' /usr/include/boost/version.hpp
           if [ "${{ matrix.qt }}" = 5 ]; then
             dpkg-query -W qtbase5-dev
@@ -137,10 +138,39 @@ jobs:
           make -j"$(nproc)"
           make install
 
+      # ccache shortens the compilation of the build and the distcheck
+      # (docs/plan/2026-12-18-00_cxx20-migration.md D16, S23 to S25). It is
+      # set up after librcsc, which is cached by itself. The CMake jobs set
+      # the environment variable CMAKE_CXX_COMPILER_LAUNCHER, which the
+      # configure in the distcheck (cmake/DistCheck.cmake) also reads. The
+      # Autotools jobs put the compilers of ccache (/usr/lib/ccache) at the
+      # head of PATH, which make distcheck also uses, and CXX is not changed.
+      - name: Set up ccache
+        run: |
+          echo "CCACHE_DIR=$HOME/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=300M" >> "$GITHUB_ENV"
+          if [ "${{ matrix.build }}" = cmake ]; then
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          else
+            echo "/usr/lib/ccache" >> "$GITHUB_PATH"
+          fi
+
+      # A cache cannot be overwritten, so a new one is saved with the run ID
+      # in each run, and the latest one of the same job is restored.
+      - name: Cache ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.os }}-qt${{ matrix.qt }}-${{ matrix.build }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.os }}-qt${{ matrix.qt }}-${{ matrix.build }}-
+
       # CMake: use cmake-helper.sh (librcsc in ~/local is found by default)
       - name: Build (CMake)
         if: matrix.build == 'cmake'
-        run: ./cmake-helper.sh build qt${{ matrix.qt }}
+        run: |
+          ccache --zero-stats
+          ./cmake-helper.sh build qt${{ matrix.qt }}
+          ccache --show-stats
 
       # -std=c++20 must be the last -std= option, also when the default
       # standard of the compiler is gnu++20, simulated by CXXFLAGS (configure
@@ -170,7 +200,10 @@ jobs:
 
       - name: Check the source tarball (CMake)
         if: matrix.build == 'cmake'
-        run: ./cmake-helper.sh distcheck qt${{ matrix.qt }}
+        run: |
+          ccache --zero-stats
+          ./cmake-helper.sh distcheck qt${{ matrix.qt }}
+          ccache --show-stats
 
       # cmake/FindLibrcsc.cmake is used for librcsc without librcscConfig.cmake
       # (installed by Autotools). Disable librcscConfig.cmake, and build
@@ -189,7 +222,9 @@ jobs:
         run: |
           ./bootstrap
           ./configure --with-qt=${{ matrix.qt }}
+          ccache --zero-stats
           make -j"$(nproc)"
+          ccache --show-stats
 
       - name: Check the C++ standard (Autotools)
         if: matrix.build == 'autotools'
@@ -205,7 +240,10 @@ jobs:
 
       - name: Check the source tarball (Autotools)
         if: matrix.build == 'autotools'
-        run: make distcheck -j"$(nproc)" DISTCHECK_CONFIGURE_FLAGS="--with-qt=${{ matrix.qt }}"
+        run: |
+          ccache --zero-stats
+          make distcheck -j"$(nproc)" DISTCHECK_CONFIGURE_FLAGS="--with-qt=${{ matrix.qt }}"
+          ccache --show-stats
 
       - name: Upload the logs
         if: failure()
