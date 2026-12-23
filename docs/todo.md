@@ -26,11 +26,13 @@
 - [ ] (2026-11-28) 複数の範囲を 1 つの動画にまとめるときの、つなぎの効果 (フェード、字幕など)。後からの ffmpeg での加工を、出力のマニュアルの Tips に書く。(§8)
 - [ ] (2026-11-28) 範囲の一覧をファイルに保存すること。(§8)
 - [ ] (2026-11-28) エージェントのデバッグログ (`DebugLogHolder`) の重ね描きを、出力のコマごとに追従させること。画面と同じく、デバッグメッセージの窓で同期したフレームでだけ描く。追従させるには、出力のコマごとに `MainData::seekDebugLogData()` でログを読み直し、終わった後にデバッグメッセージの窓の状態を戻す必要がある。(S6、§8)
-- [ ] (2026-11-28) `--export-range` の値を集めるために、`Options::parseCmdLine()` が librcsc の `CmdLineParser` をもう 1 つ作っている (librcsc の `ParamEntity::analyze()` は仮想関数でなく、値の型に `std::vector< std::string >` がないので、繰り返しを `ParamMap` で受けられない)。ユーザの判断で、今はこのままにした。直し方の案: (1) 同じ `parser` の `args()` を、最初の `parse()` の前に読んで集める (soccerwindow2 だけで直る)、(2) librcsc の `ParamEntity::ValuePtr` に繰り返しを受ける型を足す (librcsc の作業。他のプログラムでも使える)。(S13、D18)
+- [x] (2026-11-28) `--export-range` の値を集めるために、`Options::parseCmdLine()` が librcsc の `CmdLineParser` をもう 1 つ作っている (librcsc の `ParamEntity::analyze()` は仮想関数でなく、値の型に `std::vector< std::string >` がないので、繰り返しを `ParamMap` で受けられない)。ユーザの判断で、今はこのままにした。直し方の案: (1) 同じ `parser` の `args()` を、最初の `parse()` の前に読んで集める (soccerwindow2 だけで直る)、(2) librcsc の `ParamEntity::ValuePtr` に繰り返しを受ける型を足す (librcsc の作業。他のプログラムでも使える)。(S13、D18)
   - (2026-12-23) librcsc の LIB-02 の Phase 4 で、`ParamEntity::ValuePtr` に `std::vector< std::string > *` が加わり、案 (2) で直せるようになった。追従 Issue は https://github.com/helios-base/soccerwindow2/issues/131 。
   - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で対応する。(S1、§4.1)
-- [ ] (2026-11-28) `ExportBatch::isAsked()` も、`QApplication` を作る前に `CmdLineParser` を作る。(S13、D18)
+  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、`--export-range` を `std::vector< std::string >` のオプションとして `ParamMap` に登録し、値を集める 2 つ目の `CmdLineParser` を消した。(S1、S2、4.1.2)
+- [x] (2026-11-28) `ExportBatch::isAsked()` も、`QApplication` を作る前に `CmdLineParser` を作る。(S13、D18)
   - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直す。(S3、§4.1)
+  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直し、今の形を残した。`QApplication` の前に、Qt のオプションを含む引数の名前を見る必要があり、`Options::parseCmdLine()` では代えられないため。`CmdLineParser` は引数を分けるだけに使う。理由を `isAsked()` のコメントに書いた。(S3、4.1.2)
 
 ## フォーメーションエディタの Undo と操作マニュアル (`docs/plan/2026-11-28-01_formation-editor-undo.md`)
 
@@ -43,6 +45,7 @@
 - [ ] (2026-11-28) Ball Sync Move による移動の取り消し。(D1、§8)
 - [ ] (2026-11-28) データの選択 (一覧と番号) の取り消し。データの選択は、Player Auto Move がオンならフィールドの 1 組を上書きするが、取り消しの対象にしなかった。(D1、§8)
 - [ ] (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
+  - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、LIB-02 の後の librcsc (2026-12-23、librcsc の PR https://github.com/helios-base/librcsc/pull/144 以降。`std::vector< std::string >` のオプション) も要るようになった。これも文書に書くだけにした。(S4、§8)
 
 ### マニュアルを書くときに見つけた点 (D10、S16)
 

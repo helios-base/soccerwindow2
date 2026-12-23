@@ -54,7 +54,8 @@
 #endif
 
 /*
-  docs/plan/2026-11-28-00_frame-export.md 4.5, S13, S14, S21, D15, §6.
+  docs/plan/2026-11-28-00_frame-export.md 4.5, S13, S14, S21, D15, §6, and
+  docs/plan/2026-12-23-00_export-range-param-map.md S1 (--export-range).
   Ported from rcssmonitor. test/data/head_v5.rcg has 3 frames: the cycles
   1, 2 and 4. The test runs with HOME in a temporary directory and the
   offscreen platform (test_environment.h).
@@ -254,7 +255,9 @@ private slots:
           QCOMPARE( s.image_prefix, QString( "image-" ) );
           QVERIFY( s.ffmpeg.isEmpty() );
 
-          // all of them; --export-range again for more ranges, --name=value too (S13)
+          // all of them; --export-range again for more ranges, --name=value too
+          // (S13; ParamMap of librcsc appends the values:
+          // docs/plan/2026-12-23-00_export-range-param-map.md S1)
           s = ExportBatch::Settings();
           QVERIFY2( readArgs( { "--export-images", "dir", "--export-range", "goals:5:3",
                                 "--export-range=100-200", "--export-range", "-50", "--export-join", "--export-fps", "60",
@@ -283,6 +286,17 @@ private slots:
           QVERIFY( ! s.join );
           QCOMPARE( s.image_prefix, QString( "image-" ) );
           QVERIFY( Options::instance().exportOptions().given == std::vector< std::string >( { "export-images" } ) );
+
+          // "--export-range" as the value of another option is not a range:
+          // the ranges are those that the parser reads
+          // (docs/plan/2026-12-23-00_export-range-param-map.md S1)
+          s = ExportBatch::Settings();
+          QVERIFY2( readArgs( { "--export-images", "dir", "--export-image-prefix", "--export-range", "--export-join" },
+                              &s, &error ),
+                    qPrintable( error ) );
+          QVERIFY( s.ranges.isEmpty() );
+          QCOMPARE( s.image_prefix, QString( "--export-range" ) );
+          QVERIFY( s.join );
 
           const QList< QPair< QStringList, QString > > wrong = {
               { { "--export-video", "a.mp4", "--export-images", "d" }, "not both" },

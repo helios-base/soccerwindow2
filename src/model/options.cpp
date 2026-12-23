@@ -53,7 +53,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <list>
 
 const double Options::MIN_FIELD_SCALE = 1.0;
 const double Options::MAX_FIELD_SCALE = 5000.0;
@@ -624,12 +623,14 @@ Options::parseCmdLine( int argc,
         // ;
 
     // the export on the command line (docs/plan/2026-11-28-00_frame-export.md
-    // 4.5): the texts as given, which ExportBatch checks. --export-range is
-    // registered for the help and the parser, and all of its values are taken
-    // from the arguments after parsing (S13). The defaults are written in the
-    // help, not as the values (an option not given is not in ExportOptions::given).
+    // 4.5): the texts as given, which ExportBatch checks. --export-range is a
+    // std::vector< std::string > of librcsc's ParamMap, which appends all of
+    // its values in the order given (docs/plan/2026-12-23-00_export-range-param-map.md
+    // S1). The options are made again here before they are registered,
+    // because ParamMap keeps the values already in the vector (S2). The
+    // defaults are written in the help, not as the values (an option not
+    // given is not in ExportOptions::given).
     M_export_options = ExportOptions();
-    std::string export_range;
     export_options.add()
         ( "export-video", "",
           &M_export_options.video,
@@ -639,7 +640,7 @@ Options::parseCmdLine( int argc,
           &M_export_options.images,
           "export the game log as images into DIR, without a window, and quit." )
         ( "export-range", "",
-          &export_range,
+          &M_export_options.ranges,
           "a range to export: START-END (cycles, or 1234.3 for a stopped frame;"
           " an end may be empty), all, first-half, second-half, half-N, extra-N,"
           " penalties, game, or goals[:BEFORE:AFTER] (a range for each goal, from"
@@ -767,28 +768,12 @@ Options::parseCmdLine( int argc,
     // initialize other variables using parsed values.
     //
 
-    // the options of the export given, and all the values of --export-range
-    // in the order given (the parser keeps the last one only. S13): from the
-    // arguments split as the parser splits them (--name value, --name=value)
+    // the options of the export given (--export-range as many times as given)
     for ( const std::string & name : parser.parsedOptionNames() )
     {
         if ( export_options.findLongName( name ) )
         {
             M_export_options.given.push_back( name );
-        }
-    }
-    {
-        const rcsc::CmdLineParser split( argc, argv );
-        const std::list< std::string > & args = split.args();
-        for ( std::list< std::string >::const_iterator it = args.begin(); it != args.end(); ++it )
-        {
-            std::list< std::string >::const_iterator value = it;
-            if ( *it == "--export-range"
-                 && ++value != args.end() )
-            {
-                M_export_options.ranges.push_back( *value );
-                it = value;
-            }
         }
     }
     // the format of the images, for the export and for the export dialog (D15)
