@@ -54,7 +54,6 @@
 #include <rcsc/gz/gzfstream.h>
 #endif
 
-#include <exception>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -114,22 +113,16 @@ MainData::openRCG( const std::string & file_path )
 
     // read the whole file into memory. a gzip file is decompressed by librcsc
     // (with libdeflate or zlib, whichever librcsc is built with).
-    // rcsc::gzread_file() may throw an exception, e.g. std::length_error for a
-    // directory on ext4 (its size is very large), or std::bad_alloc for a huge
-    // file. it is a failure, and the data already loaded are kept.
-    // (docs/plan/2026-11-25-00_rcg-load-in-memory.md D14)
+    // rcsc::gzread_file() returns false, without an exception, for a path
+    // that is not a regular file (e.g. a directory) and for an error while
+    // reading (e.g. std::bad_alloc for a huge file) since LIB-02 of librcsc.
+    // it is a failure, and the data already loaded are kept.
+    // (docs/plan/2026-11-25-00_rcg-load-in-memory.md D14,
+    // docs/plan/2026-12-23-00_export-range-param-map.md S5)
     std::string data;
-    try
+    if ( ! rcsc::gzread_file( file_path, &data ) )
     {
-        if ( ! rcsc::gzread_file( file_path, &data ) )
-        {
-            std::cerr << "Failed to read rcg file [" << file_path << "]" << std::endl;
-            return false;
-        }
-    }
-    catch ( const std::exception & e )
-    {
-        std::cerr << "Failed to read rcg file [" << file_path << "]: " << e.what() << std::endl;
+        std::cerr << "Failed to read rcg file [" << file_path << "]" << std::endl;
         return false;
     }
 
