@@ -14,7 +14,7 @@
 
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
-| 1 | `--export-range` を `ParamMap` で受け、2 つ目の `CmdLineParser` をなくす (§4.1。D1、D3、S1〜S5) | — | https://github.com/helios-base/soccerwindow2/issues/132 |
+| 1 | `--export-range` を `ParamMap` で受け、2 つ目の `CmdLineParser` をなくす (§4.1。D1、D3、S1〜S5) | 4.1.2 (2026-12-23) | https://github.com/helios-base/soccerwindow2/issues/132 |
 
 ## 1. 目的と方針
 
@@ -122,6 +122,30 @@
   - 変更の前と後のビルドで、`soccerwindow2 --help` の出力が同じこと (一時の `HOME` と offscreen で動かす)。
   - LIB-02 の前の librcsc (`7d3f873`) のヘッダで `options.cpp` をコンパイルし、失敗することと、その誤りの文 (`RELEASE_NOTES.md` に書く) を確かめる (S4)。
 
+#### 4.1.2 実装 (2026-12-23)
+
+4.1.1 のとおりにした。計画から決めたことも書く。
+
+- `src/model/options.cpp` (S1、S2、S7): `--export-range` を `&M_export_options.ranges` で登録し、局所変数 `export_range` と、解析の後に 2 つ目の `CmdLineParser` で値を集めるブロックを消した。`M_export_options = ExportOptions();` は登録の前に残し、その理由 (S2) をコメントに書いた。消したブロックでしか使っていなかった `<list>` の読み込みも消した。ヘルプの文は変えていない。
+- `src/model/options.h`: `ExportOptions` の文書のコメントに、`ParamMap` が値を足すことと、この計画書の S1 を書いた (S7)。
+- `src/qt/export_batch.h`・`.cpp` (S3、S7): `isAsked()` のコードは変えていない。文書のコメントに、引数の名前だけを見て解析しないこと、`parseCmdLine()` は `QApplication` の後 (Qt のオプションが取り除かれた後) と、窓を出す起動では保存した設定を読んだ後に呼ぶため、代えられないことを書いた。
+- `src/model/main_data.cpp` (S5): `openRCG()` の try/catch と `<exception>` の読み込みを消した。コメントに、LIB-02 の後の `gzread_file()` が、通常のファイルでないパスと読む所の誤りで、例外を出さずに false を返すことを書いた。
+- テスト:
+  - `test/test_export_batch.cpp`: `options()` に、`--export-images dir --export-image-prefix --export-range --export-join` で、範囲がなく、名前の頭が `--export-range`、`--export-join` が真になることを足した。ファイルの冒頭と、繰り返しの確かめのコメントに、この計画書の S1 を書いた (S7)。
+  - `test/test_rcg_loading.cpp`: ディレクトリの確かめのコメントを、LIB-02 の後の `gzread_file()` の動きに直した (S5)。確かめる内容は変えていない。
+- 文書:
+  - `docs/build.md`: 要件の表の librcsc を「2026-12-23 (PR #144) or later」にした (S4)。
+  - `RELEASE_NOTES.md`: 「`--export-range` is read by the option parser of librcsc (2026-12-23)」の項目を、CI の ccache の項目の後に足した。librcsc の版、前の librcsc でのビルドの誤り、`--export-range` が別のオプションの値のときの違いを書いた (S4)。
+  - `docs/todo.md`: `--export-range` の 2 つ目の `CmdLineParser` と `ExportBatch::isAsked()` の項目にチェックを入れ、対応した節を書き足した。librcsc の版を `configure` と CMake で調べる項目に、この計画で要る版を書き足した (S4)。
+- コミットの前に確かめたこと (`.tmp/sw2-05/prepare.sh`、`.tmp/sw2-05/check.sh`、`.tmp/sw2-05/check-new-test-before.sh`。GCC 13.3、Qt 5.15.13・6.4.2。ビルドは scratchpad の作業ツリーの写しで行った):
+  - librcsc の `develop` (`3ff0661`) を一時の prefix にインストールした。soccerwindow2 は、それを `librcscConfig.cmake` で見つけ、実行のときもそれを読んだ (`LD_LIBRARY_PATH` を外して `ldd` で確かめた)。
+  - CMake: Qt6 と Qt5 で警告 0 件。`ctest` は 29 個のうち 28 個が通り、rcssserver を要る `monitor_client_live` はスキップした。
+  - Autotools (Qt6): コンパイラの警告 0 件 (`./bootstrap` の automake の警告 `'%'-style pattern rules` は、`docs/todo.md` にある前からのもの)。`make check` は 4 個すべて通った。
+  - `soccerwindow2 --help` (Qt6。一時の `HOME` と offscreen) の出力は、変更の前 (`cee3551`) と後で同じだった (260 行、終了コード 1)。
+  - 足したテストは、変更の前の作りでは失敗した (`s.ranges.isEmpty()` が偽。前の作りは `--export-join` を範囲として集める)。変更の後は通る。
+  - テスト `rcg_loading` のディレクトリの確かめは、ext4 の上 (scratchpad のソースの写しの `test/data`) でも、try/catch なしで通った。
+  - LIB-02 の前の librcsc (`7d3f873`) のヘッダでは、変更の後の `options.cpp` は `--export-range` の登録 (642 行) で `no match for call to '(rcsc::ParamMap::Registrar) (..., std::vector<std::__cxx11::basic_string<char> >*, ...)'` の誤りになった。変更の前の `options.cpp` は、同じヘッダでコンパイルできた。
+
 ### 4.2 librcsc との関係
 
 - この計画は、librcsc の LIB-02 の追従 Issue https://github.com/helios-base/soccerwindow2/issues/131 の作業である。librcsc に新しい Issue は要らない。
@@ -175,3 +199,10 @@
 - 計画 Issue https://github.com/helios-base/soccerwindow2/issues/132 (ラベル `plan`) を、追従 Issue https://github.com/helios-base/soccerwindow2/issues/131 のサブ Issue として作った (S6)。Phase は 1 つなので、サブ Issue は作らず、計画 Issue が Phase 1 の Issue を兼ねる。Project に加えて、Status を Todo にした。冒頭の表と「Phase と Issue」の表に書いた。
 
 この後: ユーザの指示を受けてから、Phase 1 を始める。
+
+### 2026-12-23: Phase 1 を実装した
+
+- `--export-range` を `ParamMap` で受け、値を集める 2 つ目の `CmdLineParser` を消した (S1、S2)。`ExportBatch::isAsked()` は見直した結果、今の形を残し、理由をコメントに書いた (S3)。`MainData::openRCG()` の try/catch を消した (S5)。`--export-range` が別のオプションの値のときのテストを足した。文書と `docs/todo.md` を直した (4.1.2)。
+- 確かめたこと: LIB-02 の後の librcsc で、CMake (Qt5・Qt6) と Autotools のコンパイラの警告が 0 件。`ctest` 29 個 (`monitor_client_live` はスキップ) と `make check` 4 個が通った。`--help` の出力は変わらなかった。足したテストは変更の前に失敗し、後に通った。LIB-02 の前の librcsc のヘッダでは、`options.cpp` のコンパイルが失敗した (4.1.2)。
+
+この後: ユーザの確認を受けてコミットし、プッシュする。このブランチの push では CI が動かないため、`workflow_dispatch` で CI を動かして確かめる。Phase 1 の完了の確認を受けた後、PR のタイトルと説明の案を示す。

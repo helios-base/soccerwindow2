@@ -295,6 +295,12 @@ This file summarizes new features and major changes as they are merged.
 - CI: the compilation of the builds and the source tarball checks is shortened by ccache (2026-12-20,
   `docs/plan/2026-12-18-00_cxx20-migration.md` D16). Each job saves and restores its cache of ccache.
   `docs/build.md` describes how to use ccache in a local build.
+- `--export-range` is read by the option parser of librcsc (2026-12-23, `docs/plan/2026-12-23-00_export-range-param-map.md`):
+  - librcsc of 2026-12-23 or later (the `develop` branch after PR https://github.com/helios-base/librcsc/pull/144) is required.
+    Its option parser accepts an option given more than once, and soccerwindow2 no longer parses the command line again to collect the ranges.
+    With an older librcsc, the build fails (`no match for call to '(rcsc::ParamMap::Registrar)'` with `std::vector<std::string>*` in `options.cpp`).
+  - The use of `--export-range` is not changed. The ranges are those that the option parser reads: `--export-range` given as the value of another option
+    (e.g. `--export-image-prefix --export-range`) is no longer taken as a range.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.
