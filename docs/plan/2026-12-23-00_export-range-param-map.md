@@ -5,16 +5,16 @@
 | 作成日 | 2026-12-23 |
 | 最終更新日 | 2026-12-23 |
 | 対象 | `develop` (`e562fa5`)。librcsc は `develop` の `3ff0661` (LIB-02 の取り込み、2026-12-23) |
-| ブランチ | `feature/export-range-param-map` (案)。`develop` の `e562fa5` から、ユーザが GitHub で作る |
-| 計画 ID | 計画の確定時に振る |
-| 計画 Issue | 計画の確定時に作る (https://github.com/helios-base/soccerwindow2/issues/131 のサブ Issue にする案。S6) |
+| ブランチ | `feature/export-range-param-map`。`develop` の `e562fa5` から、ユーザが GitHub で作った |
+| 計画 ID | SW2-05 |
+| 計画 Issue | https://github.com/helios-base/soccerwindow2/issues/132 (https://github.com/helios-base/soccerwindow2/issues/131 のサブ Issue。S6) |
 | 関連 | librcsc の LIB-02 が soccerwindow2 に作った追従 Issue https://github.com/helios-base/soccerwindow2/issues/131 (https://github.com/helios-base/librcsc/issues/142 に blocked by)。librcsc の計画書 https://github.com/helios-base/librcsc/blob/develop/docs/plan/2026-12-21-00_maintenance.md (4.4.2、D9、S10、S11。計画 Issue https://github.com/helios-base/librcsc/issues/138 、PR https://github.com/helios-base/librcsc/pull/144 )。`docs/plan/2026-11-28-00_frame-export.md` (S13、S14、S21、D18)。`docs/plan/2026-11-25-00_rcg-load-in-memory.md` (D14) |
 
 ## Phase と Issue
 
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
-| 1 | `--export-range` を `ParamMap` で受け、2 つ目の `CmdLineParser` をなくす (§4.1。D1、D3、S1〜S5) | — | 計画の確定時に作る計画 Issue |
+| 1 | `--export-range` を `ParamMap` で受け、2 つ目の `CmdLineParser` をなくす (§4.1。D1、D3、S1〜S5) | — | https://github.com/helios-base/soccerwindow2/issues/132 |
 
 ## 1. 目的と方針
 
@@ -167,3 +167,11 @@
 - 計画の確認で、ユーザが `QCommandLineParser` を使う設計にすべきかを尋ねた。model のライブラリが librcsc だけに依存していること (`src/model/CMakeLists.txt`)、オプションが 10 の群の 105 個 (うちスイッチが 62 個) であること、rcssmonitor も `QApplication` の前に argv を調べることを確かめて、移る場合の案と利点と費用を示した。この計画では移らず、todo.md にも記録しないことになった (D3)。計画書の方針 (S1〜S7、§2.5 の todo.md の書き直し) は、案のとおりになった。
 
 この後: ブランチ `feature/export-range-param-map` の作成の後に、計画書と `docs/todo.md` をコミットする。計画の確定時に、計画 ID を振り、計画 Issue (https://github.com/helios-base/soccerwindow2/issues/131 のサブ Issue。S6) の案を示す。Phase 1 は、ユーザの確認を受けてから始める。
+
+### 2026-12-23: 計画を確定した
+
+- 計画 ID を SW2-05 にした (このリポジトリの計画 Issue は SW2-01〜SW2-04 だった)。
+- ユーザが GitHub で `feature/export-range-param-map` を `develop` の `e562fa5` から作った。
+- 計画 Issue https://github.com/helios-base/soccerwindow2/issues/132 (ラベル `plan`) を、追従 Issue https://github.com/helios-base/soccerwindow2/issues/131 のサブ Issue として作った (S6)。Phase は 1 つなので、サブ Issue は作らず、計画 Issue が Phase 1 の Issue を兼ねる。Project に加えて、Status を Todo にした。冒頭の表と「Phase と Issue」の表に書いた。
+
+この後: ユーザの指示を受けてから、Phase 1 を始める。
