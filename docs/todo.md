@@ -26,13 +26,7 @@
 - [ ] (2026-11-28) 複数の範囲を 1 つの動画にまとめるときの、つなぎの効果 (フェード、字幕など)。後からの ffmpeg での加工を、出力のマニュアルの Tips に書く。(§8)
 - [ ] (2026-11-28) 範囲の一覧をファイルに保存すること。(§8)
 - [ ] (2026-11-28) エージェントのデバッグログ (`DebugLogHolder`) の重ね描きを、出力のコマごとに追従させること。画面と同じく、デバッグメッセージの窓で同期したフレームでだけ描く。追従させるには、出力のコマごとに `MainData::seekDebugLogData()` でログを読み直し、終わった後にデバッグメッセージの窓の状態を戻す必要がある。(S6、§8)
-- [x] (2026-11-28) `--export-range` の値を集めるために、`Options::parseCmdLine()` が librcsc の `CmdLineParser` をもう 1 つ作っている (librcsc の `ParamEntity::analyze()` は仮想関数でなく、値の型に `std::vector< std::string >` がないので、繰り返しを `ParamMap` で受けられない)。ユーザの判断で、今はこのままにした。直し方の案: (1) 同じ `parser` の `args()` を、最初の `parse()` の前に読んで集める (soccerwindow2 だけで直る)、(2) librcsc の `ParamEntity::ValuePtr` に繰り返しを受ける型を足す (librcsc の作業。他のプログラムでも使える)。(S13、D18)
-  - (2026-12-23) librcsc の LIB-02 の Phase 4 で、`ParamEntity::ValuePtr` に `std::vector< std::string > *` が加わり、案 (2) で直せるようになった。追従 Issue は https://github.com/helios-base/soccerwindow2/issues/131 。
-  - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で対応する。(S1、§4.1)
-  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、`--export-range` を `std::vector< std::string >` のオプションとして `ParamMap` に登録し、値を集める 2 つ目の `CmdLineParser` を消した。(S1、S2、4.1.2)
-- [x] (2026-11-28) `ExportBatch::isAsked()` も、`QApplication` を作る前に `CmdLineParser` を作る。(S13、D18)
-  - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直す。(S3、§4.1)
-  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直し、今の形を残した。`QApplication` の前に、Qt のオプションを含む引数の名前を見る必要があり、`Options::parseCmdLine()` では代えられないため。`CmdLineParser` は引数を分けるだけに使う。理由を `isAsked()` のコメントに書いた。(S3、4.1.2)
+  - (2026-12-25) ヒートマップだけは、`docs/plan/2026-12-25-00_heatmap.md` の Phase 4 で、出力のコマに追従する形で作る (S6、§4.4)。図形とメッセージの重ね描きは、この項目に残る。
 
 ## フォーメーションエディタの Undo と操作マニュアル (`docs/plan/2026-11-28-01_formation-editor-undo.md`)
 
@@ -93,6 +87,7 @@
 - [ ] (2026-12-18) `src/model/formation_edit_data.cpp` の `std::time()`・`std::localtime()` を、C++20 の chrono のタイムゾーン (`std::chrono::current_zone()`、`std::chrono::zoned_time`) にすること。GCC 14 から使え、CI の Ubuntu 24.04 の GCC 13.3 にはない。(§2.4、§8)
 - [ ] (2026-12-18) `std::sort( v.begin(), v.end() )` などのアルゴリズムの呼び出しを、`std::ranges` のアルゴリズムにすること。LIB-01 と同じく扱わなかった。(§8)
 - [ ] (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
+  - (2026-12-25) `docs/plan/2026-12-25-00_heatmap.md` の Phase 1 で、ディレクトリごと消す。6 ファイルとも、ヒートマップの表示で置き換える前の機能のもの。(S11、§4.1)
 - [ ] (2026-12-19) `#if 0` の中のコードと、呼ぶ所が `#if 0` の中にしかない関数 (`DebugMessageWindow::openFile()`・`createFile()` など) を消すか、残すか。C++20 の置き換えの対象から外し、置き換えずに残した。(S7、§8)
 - [ ] (2026-12-18) C++ の機能に関わらない古いコードの整理。たとえば `src/qt/connect_dialog.cpp` の `QT_VERSION_CHECK(5, 0, 0)` の分岐 (今は Qt 5.15 以上が要るため、常に真)。(§8)
   - (2026-12-19) `player_type_dialog.cpp` のマクロ `HORIZONTAL_ADVANCE` も、Qt 5.15 以上では要らない。
@@ -103,3 +98,10 @@
 - [ ] (2026-12-20) `ActionSequenceSelector::saveCurrentClickRank()` (`src/qt/action_sequence_selector.cpp`、「Save CLICK Rank」) で、書く数のクリックしていない項目が見つからないと、ループが終わらない。「1:n」でクリックしていない項目が指定した数より少ないとき、「Normal」で残りの項目がすべてクリック済みのとき、どのモードでもすべての項目をクリックしたときに起きる。「1:nRandom」の範囲外の読み出しは、この計画で直した。(D15、§8)
 - [ ] (2026-12-20) `ActionSequenceSelector` が作るオプションの窓 (`ActionSequenceOptionWindow`) は親を持たず、どこでも消していない。テスト `action_sequence_selector` では、テストの後に消している。(D15、§8)
 - [ ] (2026-12-20) 既存の `.first`・`.second` (約 94 か所) を構造化束縛にすること。この計画で書くコードでは、`std::pair` を受け取るときに構造化束縛を使ってよいことにした。(D11、§8)
+
+## ヒートマップの表示 (`docs/plan/2026-12-25-00_heatmap.md`)
+
+- [ ] (2026-12-25) soccerwindow2 でゲームログを集計して、ヒートマップにすること (ボールや選手の位置の頻度、パスやインターセプトなどのイベントの分布)。今回は、外部のツールの結果のファイルを読むだけにした。(D2、§8)
+- [ ] (2026-12-25) 複数のヒートマップを 1 枚に合成すること (最大値、合計) と、別の配色で重ねること。今回は、名前で選んだ 1 枚だけを表示する。(D3、§8)
+- [ ] (2026-12-25) エージェントが書き込み中のデバッグログを、試合中に読むこと。試合中のヒートマップは、デバッグクライアントで受ける。(§8)
+- [ ] (2026-12-25) 全エージェントのデバッグログを一度に開くこと。今は、デバッグメッセージの窓で選んでいるエージェントのログだけを開く。(§8)
