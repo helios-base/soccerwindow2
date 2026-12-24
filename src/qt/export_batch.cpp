@@ -147,7 +147,10 @@ bool
 ExportBatch::isAsked( const int argc,
                       const char * const * argv )
 {
-    // the arguments split as the parser splits them (--name value, --name=value)
+    // the arguments split as the parser splits them (--name value,
+    // --name=value), only to see their names; the options are parsed by
+    // Options::parseCmdLine() after the application is made (S3 of
+    // docs/plan/2026-12-23-00_export-range-param-map.md)
     const rcsc::CmdLineParser split( argc, argv );
     for ( const std::string & arg : split.args() )
     {

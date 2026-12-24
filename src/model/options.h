@@ -108,9 +108,10 @@ public:
       \brief the options of the export on the command line, as given
       (docs/plan/2026-11-28-00_frame-export.md 4.5): texts, which ExportBatch
       checks and reads (the model uses no Qt). --export-range may be given
-      again for more ranges (S13). --export-image-prefix and
-      --export-image-format are also the first values of the export dialog
-      when a window is shown (D15).
+      again for more ranges (S13), and ParamMap of librcsc appends its values
+      (docs/plan/2026-12-23-00_export-range-param-map.md S1).
+      --export-image-prefix and --export-image-format are also the first
+      values of the export dialog when a window is shown (D15).
     */
     struct ExportOptions {
         std::string video; //!< --export-video FILE

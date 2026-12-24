@@ -108,7 +108,16 @@ public:
       command line (--export-video, --export-images, or the others but
       --export-image-prefix and --export-image-format, which are also of the
       export dialog. S21, D15): read before the application is made, to
-      choose its platform and to make no window
+      choose its platform and to make no window.
+
+      It looks at the names of the arguments only, split as librcsc's
+      CmdLineParser splits them (--name value, --name=value), and does not
+      parse the options (docs/plan/2026-12-23-00_export-range-param-map.md
+      S3): Options::parseCmdLine() is called after the application is made,
+      which removes the options of Qt (-platform, -style, ...) from argv
+      (they are unknown options to the parser), and after MainWindow reads
+      the saved settings when a window is shown (the command line overrides
+      them).
     */
     static
     bool isAsked( const int argc,
