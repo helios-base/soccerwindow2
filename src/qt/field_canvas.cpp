@@ -641,7 +641,10 @@ FieldCanvas::draw( QPainter & painter )
 {
     createPainters();
 
-    M_field_painter->draw( painter );
+    M_field_painter->drawGround( painter );
+    // (a heatmap is to be drawn here, on the ground and under the lines:
+    // docs/plan/2026-12-25-00_heatmap.md S5)
+    M_field_painter->drawMarkings( painter );
 
     if ( M_main_data.getCurrentViewData() )
     {

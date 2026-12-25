@@ -63,7 +63,7 @@ FieldPainter::FieldPainter()
 
  */
 void
-FieldPainter::draw( QPainter & painter )
+FieldPainter::drawGround( QPainter & painter ) const
 {
     if ( Options::instance().antiAliasing() )
     {
@@ -71,6 +71,25 @@ FieldPainter::draw( QPainter & painter )
     }
 
     drawBackGround( painter );
+
+    if ( Options::instance().antiAliasing() )
+    {
+        painter.setRenderHint( QPainter::Antialiasing, true );
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+FieldPainter::drawMarkings( QPainter & painter ) const
+{
+    if ( Options::instance().antiAliasing() )
+    {
+        painter.setRenderHint( QPainter::Antialiasing, false );
+    }
+
     drawLines( painter );
     drawPenaltyAreaLines( painter );
     drawGoalAreaLines( painter );
