@@ -301,6 +301,19 @@ This file summarizes new features and major changes as they are merged.
     With an older librcsc, the build fails (`no match for call to '(rcsc::ParamMap::Registrar)'` with `std::vector<std::string>*` in `options.cpp`).
   - The use of `--export-range` is not changed. The ranges are those that the option parser reads: `--export-range` given as the value of another option
     (e.g. `--export-image-prefix --export-range`) is no longer taken as a range.
+- Preparations for the view of heatmaps (2026-12-25, `docs/plan/2026-12-25-00_heatmap.md`):
+  - The debug server receives messages of up to 65507 bytes, the limit of UDP over IPv4. Messages longer than 8192 bytes were cut.
+  - Fixed: a message of 8192 bytes or more, and a token whose name has 32 characters or more, made the debug server write beyond a buffer.
+  - Fixed: the errors printed for a broken message of the debug client read beyond the end of the message (2026-12-26).
+  - Fixed: a message of the debug client cut in the middle of `hear` (e.g. the last line of a `.dcl` file) made an endless loop
+    which used up the memory (2026-12-26).
+  - A message of the debug client whose time has no stopped cycle (`(time 100)`) is read, instead of being discarded (2026-12-26).
+  - A line of a debug log file can have any length. After a line of 8192 bytes or more, the rest of its cycle was not read.
+  - The lines of the type `h` (heatmaps) in debug log files are skipped without an error. They will be shown by a later version.
+  - Removed the old code to show the values of a field evaluator, which was not working: `src/qt/obsolete/`,
+    the classes used only by it, and the settings `evaluator_*` of `~/.soccerwindow2`
+    (they are no longer read or written; those already in the file are left as they are).
+  - New tests: `debug_server` and `debug_log`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.
