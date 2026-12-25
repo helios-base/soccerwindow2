@@ -70,7 +70,6 @@
 #include "ui_style.h"
 
 #include "options.h"
-#include "grid_field_evaluation_data.h"
 
 #include <rcsc/common/server_param.h>
 
@@ -80,7 +79,6 @@
 #include <cmath>
 #include <cstring>
 #include <set>
-#include <limits>
 
 #include <csignal> // ::kill()
 #include <cstdlib> // system()
@@ -477,42 +475,6 @@ MainWindow::readSettings()
                                                         .toStdString() );
     }
 
-    if ( Options::instance().evaluatorCommandLeft().empty() )
-    {
-        Options::instance().setEvaluatorCommandLeft( settings.value( "evaluator_command_left", "" )
-                                                     .toString()
-                                                     .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorCommandRight().empty() )
-    {
-        Options::instance().setEvaluatorCommandRight( settings.value( "evaluator_command_right", "" )
-                                                      .toString()
-                                                      .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorName().empty() )
-    {
-        Options::instance().setEvaluatorName( settings.value( "evaluator_name", "" )
-                                              .toString()
-                                              .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorParamFileLeft().empty() )
-    {
-        Options::instance().setEvaluatorParamFileLeft( settings.value( "evaluator_param_file_left", "" )
-                                                       .toString()
-                                                       .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorParamFileRight().empty() )
-    {
-        Options::instance().setEvaluatorParamFileRight( settings.value( "evaluator_param_file_right", "" )
-                                                        .toString()
-                                                        .toStdString() );
-    }
-
-
     settings.endGroup();
 }
 
@@ -550,11 +512,6 @@ MainWindow::saveSettings()
 
     settings.setValue( "offline_team_command_left", QString::fromStdString( o.offlineTeamCommandLeft() ) );
     settings.setValue( "offline_team_command_right", QString::fromStdString( o.offlineTeamCommandRight() ) );
-    settings.setValue( "evaluator_command_left", QString::fromStdString( o.evaluatorCommandLeft() ) );
-    settings.setValue( "evaluator_command_right", QString::fromStdString( o.evaluatorCommandRight() ) );
-    settings.setValue( "evaluator_name", QString::fromStdString( o.evaluatorName() ) );
-    settings.setValue( "evaluator_param_file_left", QString::fromStdString( o.evaluatorParamFileLeft() ) );
-    settings.setValue( "evaluator_param_file_right", QString::fromStdString( o.evaluatorParamFileRight() ) );
 
     settings.endGroup();
 }
@@ -3735,26 +3692,8 @@ MainWindow::updatePositionLabel( const QPoint & point )
         double x = Options::instance().fieldX( point.x() );
         double y = Options::instance().fieldY( point.y() );
 
-        double value = -std::numeric_limits< double >::max();
-
-        const double grid_size = GridFieldEvaluationData::S_grid_size;
-        std::pair< int, int > xy = std::make_pair( static_cast< int >( rint( x / grid_size ) ),
-                                                   static_cast< int >( rint( y / grid_size ) ) );
-        std::map< std::pair< int, int >, double >::const_iterator it = GridFieldEvaluationData::S_xy_value_map.find( xy );
-        if ( it != GridFieldEvaluationData::S_xy_value_map.end() )
-        {
-            value = it->second;
-        }
-
         char buf[128];
-        if ( value != -std::numeric_limits< double >::max() )
-        {
-            snprintf( buf, 128, "(%.2f, %.2f) %f", x, y, value );
-        }
-        else
-        {
-            snprintf( buf, 128, "(%.2f, %.2f)", x, y );
-        }
+        snprintf( buf, 128, "(%.2f, %.2f)", x, y );
 
         M_position_label->setText( QString::fromLatin1( buf ) );
     }

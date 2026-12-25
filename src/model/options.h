@@ -306,21 +306,6 @@ private:
     std::string M_offline_team_command_left;
     std::string M_offline_team_command_right;
 
-
-    //
-    // field evaluator
-    //
-    std::string M_evaluator_command_left;
-    std::string M_evaluator_command_right;
-    std::string M_evaluator_name;
-    std::string M_evaluator_param_file_left;
-    std::string M_evaluator_param_file_right;
-
-    double M_evaluator_grid_size;
-
-    double M_evaluation_view_min_rate;
-    double M_evaluation_view_max_rate;
-
     //
     // the export on the command line
     //
@@ -801,38 +786,6 @@ public:
     const std::string & offlineTeamCommandRight() const { return M_offline_team_command_right; }
     void setOfflineTeamCommandLeft( const std::string & str ) { M_offline_team_command_left = str; }
     void setOfflineTeamCommandRight( const std::string & str ) { M_offline_team_command_right = str; }
-
-    //
-    // evaluator
-    //
-    const std::string & evaluatorCommandLeft() const { return M_evaluator_command_left; }
-    const std::string & evaluatorCommandRight() const { return M_evaluator_command_right; }
-    void setEvaluatorCommandLeft( const std::string & str ) { M_evaluator_command_left = str; }
-    void setEvaluatorCommandRight( const std::string & str ) { M_evaluator_command_right = str; }
-
-    const std::string & evaluatorParamFileLeft() const { return M_evaluator_param_file_left; }
-    const std::string & evaluatorParamFileRight() const { return M_evaluator_param_file_right; }
-    void setEvaluatorParamFileLeft( const std::string & str ) { M_evaluator_param_file_left = str; }
-    void setEvaluatorParamFileRight( const std::string & str ) { M_evaluator_param_file_right = str; }
-
-    const std::string & evaluatorName() const { return M_evaluator_name; }
-    void setEvaluatorName( const std::string & name ) { M_evaluator_name = name; }
-
-    double evaluatorGridSize() const { return M_evaluator_grid_size; }
-    void setEvaluatorGridSize( const double val ) { M_evaluator_grid_size = val; }
-
-    double evaluationViewMinRate() const { return M_evaluation_view_min_rate; }
-    double evaluationViewMaxRate() const { return M_evaluation_view_max_rate; }
-    void setEvaluationViewMinRate( const double rate )
-      {
-          M_evaluation_view_min_rate = rate;
-          M_evaluation_view_max_rate = std::max( M_evaluation_view_max_rate, rate );
-      }
-    void setEvaluationViewMaxRate( const double rate )
-      {
-          M_evaluation_view_max_rate = rate;
-          M_evaluation_view_min_rate = std::min( M_evaluation_view_min_rate, rate );
-      }
 
     //
     // the export on the command line

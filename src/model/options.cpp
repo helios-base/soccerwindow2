@@ -195,17 +195,9 @@ Options::Options()
       M_show_debug_log_objects( true ),
       // mark assignment editor options
       M_show_mark_assignment_view( false ),
-      // evaluator
+      // offline team command
       M_offline_team_command_left( "" ),
       M_offline_team_command_right( "" ),
-      M_evaluator_command_left( "" ),
-      M_evaluator_command_right( "" ),
-      M_evaluator_name( "" ), // "SIRMsModelFieldEvaluator" ),
-      M_evaluator_param_file_left( "" ),
-      M_evaluator_param_file_right( "" ),
-      M_evaluator_grid_size( 0.5 ),
-      M_evaluation_view_min_rate( 0.0 ),
-      M_evaluation_view_max_rate( 1.0 ),
       // image save options
       // files
       M_intercept_decision_file( "intercept_decision.csv" ),
@@ -286,7 +278,6 @@ Options::parseCmdLine( int argc,
     rcsc::ParamMap view_options( "View Options" );
     rcsc::ParamMap debug_server_options( "Debug Server Options" );
     rcsc::ParamMap debug_view_options( "Debug View Options" );
-    // rcsc::ParamMap evaluator_options( "Evaluator Options" );
     rcsc::ParamMap export_options( "Export Options" );
     rcsc::ParamMap editor_options( "Formation Editor Options" );
     rcsc::ParamMap misc_options( "Miscellaneous Options" );
@@ -601,27 +592,6 @@ Options::parseCmdLine( int argc,
           "hide misc data in debug log files.")
         ;
 
-    // evaluator_options.add()
-        // ( "evaluator-command-left", "",
-        //   &M_evaluator_command_left,
-        //   "set an evaluator command for the left team." )
-        // ( "evaluator-command-right", "",
-        //   &M_evaluator_command_left,
-          // "set an evaluator command for the right team." )
-        // ( "evaluator-name", "",
-        //   &M_evaluator_name,
-        //   "set an evaluator type name {ParamFieldEvaluator,SIRMsModelFieldEvaluator}")
-        // ( "evaluator-param-file-left", "",
-        //   &M_evaluator_param_file_left,
-        //   "set an evaluator parameter file or directory path for the left team." )
-        // ( "evaluator-param-file-right", "",
-        //   &M_evaluator_param_file_right,
-        //   "set an evaluator parameter file or directory path for the right team." )
-        // ( "evaluator-grid-size", "",
-        //   &M_evaluator_grid_size,
-        //   "set the evaluator grid size." )
-        // ;
-
     // the export on the command line (docs/plan/2026-11-28-00_frame-export.md
     // 4.5): the texts as given, which ExportBatch checks. --export-range is a
     // std::vector< std::string > of librcsc's ParamMap, which appends all of
@@ -723,7 +693,6 @@ Options::parseCmdLine( int argc,
     parser.parse( view_options );
     parser.parse( debug_server_options );
     parser.parse( debug_view_options );
-    // parser.parse( evaluator_options );
     parser.parse( export_options );
     parser.parse( editor_options );
     parser.parse( misc_options );
@@ -749,7 +718,6 @@ Options::parseCmdLine( int argc,
         view_options.printHelp( std::cout );
         debug_server_options.printHelp( std::cout );
         debug_view_options.printHelp( std::cout );
-        // evaluator_options.printHelp( std::cout );
         export_options.printHelp( std::cout, false );
         editor_options.printHelp( std::cout );
         misc_options.printHelp( std::cout );

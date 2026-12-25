@@ -45,7 +45,6 @@
 #include "debug_log_holder.h"
 #include "debug_log_data.h"
 #include "debug_log_dir_dialog.h"
-//#include "evaluator_control_panel.h"
 
 #include "options.h"
 #include "agent_id.h"
@@ -712,8 +711,6 @@ DebugMessageWindow::createWindows()
 
     M_action_sequence_selector = new ActionSequenceSelector( this, M_main_data );
 
-    // connect( M_evaluator_control_panel, SIGNAL( showSelector() ),
-    //          M_action_sequence_selector, SLOT( show() ) );
     connect( M_action_sequence_selector, SIGNAL( selected( int ) ),
              this, SLOT( selectActionSequence( int ) ) );
 

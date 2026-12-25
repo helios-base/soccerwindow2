@@ -12,7 +12,6 @@
 /docs/plan export-ignore
 
 # sources that are not built
-/src/qt/obsolete export-ignore
 /src/soccerwindow2.in export-ignore
 /src/model/xpm-memo.txt export-ignore
 

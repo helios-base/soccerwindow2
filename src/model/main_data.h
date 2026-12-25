@@ -35,9 +35,7 @@
 #include "debug_log_holder.h"
 #include "trainer_data.h"
 #include "view_holder.h"
-#include "grid_field_evaluation_data.h"
 #include "action_sequence_description.h"
-#include "agent_data_holder.h"
 #include "draw_data_holder.h"
 #include "formation_edit_data.h"
 #include "features_log.h"
@@ -59,7 +57,6 @@ private:
     int M_action_sequence_id;
     rcsc::GameTime M_action_sequence_time;
     std::shared_ptr< const ActionSequenceHolder > M_action_sequence_holder;
-    AgentDataHolder< GridFieldEvaluationData > M_grid_field_evaluation_holder;
 
     DrawDataHolder M_draw_data_holder;
 
@@ -129,11 +126,6 @@ public:
     const DebugLogHolder & debugLogHolder() const
       {
           return M_debug_log_holder;
-      }
-
-    const AgentDataHolder< GridFieldEvaluationData > & gridFieldEvaluationHolder() const
-      {
-          return M_grid_field_evaluation_holder;
       }
 
     MonitorViewData::ConstPtr getViewData( const std::size_t idx ) const
@@ -317,17 +309,6 @@ public:
       {
           M_action_sequence_time = time;
           M_action_sequence_holder = seq;
-      }
-
-    void clearGridFieldEvaluation()
-      {
-          M_grid_field_evaluation_holder.clear();
-      }
-    void setGridFieldEvaluation( const rcsc::GameTime & time,
-                                 const AgentID & id,
-                                 const std::shared_ptr< GridFieldEvaluationData > & data )
-      {
-          M_grid_field_evaluation_holder.set( time, id, data );
       }
 
     //

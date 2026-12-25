@@ -6,9 +6,9 @@
 # Usage: test/check_config_macros.sh <SourceDir> <config.h> [<config.h> ...]
 #
 # The HAVE_ macros used by the sources (the .h and .cpp files in src/ and
-# test/, except src/qt/obsolete/, which is not built) are listed, with whether
-# each config.h defines them. config.h is made by CMake (config.h in the build
-# directory) or by configure (config.h in the top build directory).
+# test/) are listed, with whether each config.h defines them. config.h is made
+# by CMake (config.h in the build directory) or by configure (config.h in the
+# top build directory).
 # HAVE_CONFIG_H is not listed, because both builds give it by -DHAVE_CONFIG_H.
 #
 # Every HAVE_ macro used by the sources must be defined in every config.h,
@@ -57,8 +57,7 @@ done
 sources()
 {
     (cd "$src_dir" \
-         && find src test \( -name '*.h' -o -name '*.cpp' \) \
-                 -not -path 'src/qt/obsolete/*' -print \
+         && find src test \( -name '*.h' -o -name '*.cpp' \) -print \
          | sort)
 }
 

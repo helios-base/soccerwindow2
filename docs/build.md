@@ -324,8 +324,7 @@ The CI runs it after configuring.
 test/check_config_macros.sh . build-qt6/config.h config.h   # the CMake and Autotools builds
 ```
 
-It lists the `HAVE_` macros used by the sources in `src/` and `test/` (except `src/qt/obsolete/`, which is not built)
-with whether each `config.h` defines them.
+It lists the `HAVE_` macros used by the sources in `src/` and `test/` with whether each `config.h` defines them.
 The optional features `HAVE_LIBZ` and `HAVE_QT_WEBSOCKETS` are only listed; the other macros must be defined.
 `PACKAGE_NAME` and `VERSION` must be defined with the same value in all the given `config.h`.
 The exit status is 0 if OK, 1 if not, and 2 for a usage error.

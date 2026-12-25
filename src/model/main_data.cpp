@@ -94,7 +94,6 @@ MainData::clear()
     M_view_index = 0;
     M_view_holder.clear();
     M_debug_log_holder.clear();
-    M_grid_field_evaluation_holder.clear();
 
     clearFeaturesLog();
 }

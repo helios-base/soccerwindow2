@@ -86,8 +86,8 @@
 - [ ] (2026-12-18) 文字列の解析と書式の置き換え。`sscanf` (約 82 行)、`std::strtod`・`std::strcmp` など (約 69 行) を `std::from_chars`・`std::string_view` に、`snprintf` など (約 97 行) を `std::format`・`QString` にする。解析の結果や表示の書式が変わりやすいため、回帰テストを用意してから別の計画で行う。librcsc の C++20 への移行 (LIB-01) の D5 と同じ判断。(D4、§8)
 - [ ] (2026-12-18) `src/model/formation_edit_data.cpp` の `std::time()`・`std::localtime()` を、C++20 の chrono のタイムゾーン (`std::chrono::current_zone()`、`std::chrono::zoned_time`) にすること。GCC 14 から使え、CI の Ubuntu 24.04 の GCC 13.3 にはない。(§2.4、§8)
 - [ ] (2026-12-18) `std::sort( v.begin(), v.end() )` などのアルゴリズムの呼び出しを、`std::ranges` のアルゴリズムにすること。LIB-01 と同じく扱わなかった。(§8)
-- [ ] (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
-  - (2026-12-25) `docs/plan/2026-12-25-00_heatmap.md` の Phase 1 で、ディレクトリごと消す。6 ファイルとも、ヒートマップの表示で置き換える前の機能のもの。(S11、§4.1)
+- [x] (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
+  - (2026-12-25) `docs/plan/2026-12-25-00_heatmap.md` の Phase 1 で、ディレクトリごと消した。6 ファイルとも、ヒートマップの表示で置き換える前の機能のもの。(S11、§4.1.2)
 - [ ] (2026-12-19) `#if 0` の中のコードと、呼ぶ所が `#if 0` の中にしかない関数 (`DebugMessageWindow::openFile()`・`createFile()` など) を消すか、残すか。C++20 の置き換えの対象から外し、置き換えずに残した。(S7、§8)
 - [ ] (2026-12-18) C++ の機能に関わらない古いコードの整理。たとえば `src/qt/connect_dialog.cpp` の `QT_VERSION_CHECK(5, 0, 0)` の分岐 (今は Qt 5.15 以上が要るため、常に真)。(§8)
   - (2026-12-19) `player_type_dialog.cpp` のマクロ `HORIZONTAL_ADVANCE` も、Qt 5.15 以上では要らない。
