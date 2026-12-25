@@ -221,10 +221,10 @@ DebugLogHolder::readData( const int unum,
     fin.clear();
     fin.seekg( it->second );
 
-    // read loop
-    char buf[8192];
+    // read loop (no limit of the length of a line: a heatmap line can be long)
+    std::string buf;
     int n_line = 0;
-    while ( fin.getline( buf, 8192 ) )
+    while ( std::getline( fin, buf ) )
     {
         if ( ++n_line > 8192 * 8 )
         {
@@ -236,14 +236,14 @@ DebugLogHolder::readData( const int unum,
         int read_cycle = 0;
         int read_stopped = 0;
         int n_read = 0;
-        if ( std::sscanf( buf, " %d , %d %n",
+        if ( std::sscanf( buf.c_str(), " %d , %d %n",
                           &read_cycle, &read_stopped,
                           &n_read ) == 2
              && n_read > 0 )
         {
 
         }
-        else if ( std::sscanf( buf, " %d %n",
+        else if ( std::sscanf( buf.c_str(), " %d %n",
                                &read_cycle,
                                &n_read ) == 1
                   && n_read > 0 )
@@ -266,7 +266,7 @@ DebugLogHolder::readData( const int unum,
             break;
         }
 
-        if ( ! data_ptr->parse( buf + n_read ) )
+        if ( ! data_ptr->parse( buf.c_str() + n_read ) )
         {
             std::cerr << __FILE__ << ": ***ERROR*** (readData)"
                       << " Parse Error! unum = " << unum

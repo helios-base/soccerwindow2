@@ -99,6 +99,10 @@ DebugLogData::parse( const char * buf )
         return addPoint( level, buf );
     case 'm':
         return addMessage( level, buf );
+    case 'h':
+        // a heatmap is not a part of this data
+        // (docs/plan/2026-12-25-00_heatmap.md 4.1, 4.6)
+        return true;
     default:
         break;
     }

@@ -180,7 +180,7 @@ public:
     Line := <Time> <Level> <Type> <Content>
     Time := integer value
     Level := integer value
-    Type := {M|p|l|c|C|t|T|r|R|m}
+    Type := {M|p|l|a|c|C|t|T|r|R|s|S|m|h}
         M : log message for text viewer
         p : point
         l: line
@@ -194,6 +194,7 @@ public:
         s: sector
         S: filled sector
         m: displayed message
+        h: heatmap (skipped here)
     Text := <Str>
     Point := <x:Real> <y:Real>[ <Color>]
     Line := <x1:Real> <y1:Real> <x2:Real> <y2:Real>[ <Color>]

@@ -279,6 +279,11 @@ The tests are:
   and in `std::map`.
 - `action_sequence_selector` (CMake only, with Qt Test): checks "Save CLICK Rank" of the action sequence selector with "1:nRandom":
   for each clicked item, the given number of the items not clicked are written.
+- `debug_server` (CMake only, with Qt Test): sends messages of up to 65507 bytes (the limit of UDP over IPv4) to the debug server
+  over UDP in the test program, and checks that they are read to the end. It also checks the errors printed for broken messages,
+  and the formats of `time` and `hear`.
+- `debug_log` (CMake only, with Qt Test): checks that the debug log files are read to the end of each cycle after lines longer than 8192 bytes,
+  and that the lines of the heatmaps (the type `h`) are skipped.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket

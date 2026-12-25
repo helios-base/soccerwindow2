@@ -204,6 +204,16 @@ set_tests_properties(action_sequence_selector
   TIMEOUT 60
   )
 
+# the inputs of the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.1): the
+# messages received by DebugServer over UDP, and the lines of the debug log
+# files, longer than 8192 bytes
+soccerwindow2_add_qt_test(debug_server)
+soccerwindow2_add_qt_test(debug_log)
+set_tests_properties(debug_server debug_log
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a
