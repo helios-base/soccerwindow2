@@ -320,9 +320,17 @@ This file summarizes new features and major changes as they are merged.
   - A heatmap is of the whole game or of a cycle. Those of the cycles follow the replay, with the same range of the colors in all the frames.
   - The low values, up to 25 % of the range, are faded into the ground, so that a cloud of probabilities has no dark edge.
   - The exported images and videos have the heatmap too, also with `--export-images` and `--export-video` on the command line.
+  - "View > Heatmap..." opens a window to choose the heatmap and how it is drawn, while the game log is replayed: the colors, the opacity,
+    the low values faded, the colors smoothed between the cells, the range of the colors (of all the frames, of the frame shown, or fixed),
+    and the last heatmap kept in the frames without one. The settings are saved in `~/.soccerwindow2`, and are also used by the exports.
+  - A legend of the range of the colors is drawn at the bottom right of the field, and a dashed border around a grid that covers only a part of the pitch.
+    Both can be turned off in the window.
+  - The status bar shows the value of the cell at the mouse. The values and the numbers of the cells can be written in the cells, when they are zoomed in.
+    The numbers are those written in the file (the heatmap `NAME#index`), or are counted from the top left cell.
+  - The command line options `--heatmap-colors NAME` and `--heatmap-opacity RATE` are used instead of the settings only in that run.
   - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
-    `docs/heatmap.md` (in Japanese) describes the format, with examples.
-  - New tests: `heatmap_holder` and `heatmap_painter`.
+    `docs/heatmap.en.md` (`docs/heatmap.md` in Japanese) describes the settings and the format, with examples.
+  - New tests: `heatmap_holder`, `heatmap_painter` and `heatmap_window`.
 - librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
   https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
   instead of an error of the compiler, if librcsc is older.

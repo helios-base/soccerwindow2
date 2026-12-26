@@ -69,7 +69,9 @@ public:
     struct Entry {
         std::string text_; //!< the text from the name to the data
         std::optional< rcsc::Heatmap::Range > range_; //!< the minimum and the maximum of its values, or nullopt if no cell has a value
+        std::optional< rcsc::GameTime > time_; //!< its time, or nullopt if it is of the whole game
         int line_; //!< the number of its line in the file, for the messages. 0 if it was not read from a file.
+        std::string index_text_; //!< the text of the index numbers of its cells (rcsc::Heatmap::encodeIndex()). empty if they were not written.
     };
 
 private:
@@ -88,8 +90,12 @@ public:
 
     /*!
       \brief add a heatmap. It replaces the one of the same key and the same
-      time: the last one written is used. The index numbers of the cells
-      (rcsc::Heatmap::is_index_name()) are ignored.
+      time: the last one written is used.
+
+      The index numbers of the cells (rcsc::Heatmap::is_index_name()) are
+      put in the heatmap of the same agent and time added before. They are
+      ignored if there is none, and are lost when the heatmap is replaced
+      (docs/plan/2026-12-25-00_heatmap.md S26).
 
       Only the header is read, but the data of the first one of the key are
       checked too, so that a writer that always makes wrong data is told of
@@ -134,6 +140,16 @@ public:
     */
     std::shared_ptr< const Entry > find( const Key & key,
                                          const rcsc::GameTime & time ) const;
+
+    /*!
+      \brief find the heatmap of a time, or the last one before it
+      \param key who wrote it and its name
+      \param time the time
+      \return the heatmap of the time, or the last one before the time, or
+      that of the whole game, or nullptr
+    */
+    std::shared_ptr< const Entry > findLast( const Key & key,
+                                             const rcsc::GameTime & time ) const;
 
     /*!
       \brief the range of the values of all the heatmaps of a key, of any time (S8)

@@ -15,9 +15,13 @@
 #     written each in its own directory, by --export-image-prefix and
 #     --export-image-format,
 #   - a heatmap (--heatmap-file and --heatmap) is drawn in the images,
-#   - an option of the export without --export-video or --export-images
-#     exits with status 1 and tells why on the standard error, and
-#   - ~/.soccerwindow2 is not written.
+#   - an option of the export without --export-video or --export-images,
+#     and an unknown name of the colors of the heatmaps
+#     (--heatmap-colors), exit with status 1 and tell why on the standard
+#     error,
+#   - ~/.soccerwindow2 is not written, and
+#   - the settings of the heatmaps in ~/.soccerwindow2 are used, except for
+#     those given by the options (docs/plan/2026-12-25-00_heatmap.md D7, S25).
 #
 # soccerwindow2 itself chooses the offscreen platform for the export: the
 # test runs it without DISPLAY, WAYLAND_DISPLAY and QT_QPA_PLATFORM.
@@ -110,8 +114,40 @@ if ! grep -q 'soccerwindow2: --export-fps is an option of the export' "$tmpdir/w
     result=1
 fi
 
+run wrong_colors 1 --export-images "$tmpdir/wrong_colors" --heatmap-file "$heatmaps" --heatmap-colors blue "$game_log"
+if ! grep -q -e '--heatmap-colors blue: ' "$tmpdir/wrong_colors.err"; then
+    echo "FAIL: wrong_colors: the reason was not told" >&2
+    cat "$tmpdir/wrong_colors.err" >&2
+    result=1
+fi
+
 if [ -e "$HOME/.soccerwindow2" ]; then
     echo "FAIL: ~/.soccerwindow2 was written" >&2
+    result=1
+fi
+
+# expect_same NAME yes|no: whether the first image of NAME is that of heatmap
+expect_same()
+{
+    if cmp -s "$tmpdir/heatmap/image-00000.png" "$tmpdir/$1/image-00000.png"; then same=yes; else same=no; fi
+    if [ "$same" != "$2" ]; then
+        echo "FAIL: $1: the image is the same as that of the default settings: $same, not $2" >&2
+        result=1
+    fi
+}
+
+# the settings saved by the window of the heatmaps, and the options that
+# overwrite them by the default values
+printf '[Heatmap]\ncolors=thermo\nopacity=0.3\n' > "$HOME/.soccerwindow2"
+cp "$HOME/.soccerwindow2" "$tmpdir/settings"
+run saved 0 --export-images "$tmpdir/saved" --export-size 320x240 \
+    --heatmap-file "$heatmaps" --heatmap frame "$game_log"
+expect_same saved no
+run options 0 --export-images "$tmpdir/options" --export-size 320x240 \
+    --heatmap-file "$heatmaps" --heatmap frame --heatmap-colors inferno --heatmap-opacity 0.8 "$game_log"
+expect_same options yes
+if ! cmp -s "$tmpdir/settings" "$HOME/.soccerwindow2"; then
+    echo "FAIL: ~/.soccerwindow2 was changed" >&2
     result=1
 fi
 

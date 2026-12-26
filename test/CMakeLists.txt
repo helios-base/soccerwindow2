@@ -214,19 +214,20 @@ set_tests_properties(debug_server debug_log
   TIMEOUT 60
   )
 
-# the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.2): the files read by
-# HeatmapHolder, and the pixels drawn by HeatmapPainter, with
-# test/data/heatmap_python.txt (written by the standard library of Python)
-# and test/data/head_v5.rcg
+# the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3): the files read
+# by HeatmapHolder, the pixels drawn by HeatmapPainter, and HeatmapWindow
+# with its settings, with test/data/heatmap_python.txt (written by the
+# standard library of Python) and test/data/head_v5.rcg
 soccerwindow2_add_qt_test(heatmap_holder)
 soccerwindow2_add_qt_test(heatmap_painter)
-foreach(name heatmap_holder heatmap_painter)
+soccerwindow2_add_qt_test(heatmap_window)
+foreach(name heatmap_holder heatmap_painter heatmap_window)
   target_compile_definitions(test_${name}
     PRIVATE
     SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
     )
 endforeach()
-set_tests_properties(heatmap_holder heatmap_painter
+set_tests_properties(heatmap_holder heatmap_painter heatmap_window
   PROPERTIES
   TIMEOUT 60
   )

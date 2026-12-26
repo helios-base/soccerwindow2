@@ -45,6 +45,7 @@
 
 #include <QTemporaryDir>
 
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -516,6 +517,41 @@ private slots:
           QVERIFY( frame[0] != none[0] );
           QVERIFY( frame[1] != none[1] );
           QVERIFY( frame[2] == none[2] ); // no heatmap of the cycle 4
+
+          // --heatmap-colors and --heatmap-opacity (D7)
+          opt.setHeatmapName( "" );
+          QCOMPARE( opt.heatmapColorsName(), std::string( "inferno" ) );
+          const double opacity = opt.heatmapOpacity();
+          for ( const char * name : { "thermo", "red", "blue-red", "inferno" } )
+          {
+              QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-colors", name }, &s, &error ), qPrintable( error ) );
+              QCOMPARE( opt.heatmapColorsName(), std::string( name ) );
+              QCOMPARE( opt.heatmapOpacity(), opacity );
+          }
+          QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
+          QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-opacity", "0.25" }, &s, &error ), qPrintable( error ) );
+          QCOMPARE( opt.heatmapOpacity(), 0.25 );
+          QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
+          const QList< QImage > light = images( "light", heatmaps, "whole" );
+          QCOMPARE( light.size(), 3 );
+          QVERIFY( light[0] != whole[0] );
+          opt.setHeatmapName( "" );
+          // the wrong ones: told, and the options are kept
+          for ( const QStringList & wrong : { QStringList( { "--heatmap-colors", "Inferno" } ),
+                                              QStringList( { "--heatmap-colors", "" } ),
+                                              QStringList( { "--heatmap-opacity", "1.1" } ),
+                                              QStringList( { "--heatmap-opacity", "-0.1" } ) } )
+          {
+              std::ostringstream err;
+              std::streambuf * const cerr_buf = std::cerr.rdbuf( err.rdbuf() );
+              const bool result = readArgs( QStringList( { "--export-images", "dir" } ) + wrong, &s, &error );
+              std::cerr.rdbuf( cerr_buf );
+              QVERIFY2( ! result, qPrintable( wrong.join( ' ' ) ) );
+              QVERIFY2( err.str().find( wrong[0].toStdString() + " " + wrong[1].toStdString() + ": " ) != std::string::npos, err.str().c_str() );
+              QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
+              QCOMPARE( opt.heatmapOpacity(), 0.25 );
+          }
+          opt.setHeatmapOpacity( opacity );
 
           // told, the exit code 1
           s = ExportBatch::Settings();

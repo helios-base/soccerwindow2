@@ -118,14 +118,36 @@ HeatmapHolder::add( const AgentID & agent,
         return false;
     }
 
-    if ( rcsc::Heatmap::is_index_name( header->name_ ) )
+    const bool is_index = rcsc::Heatmap::is_index_name( header->name_ );
+    const Key key{ agent, ( is_index
+                            ? header->name_.substr( 0, header->name_.rfind( '#' ) )
+                            : header->name_ ) };
+    auto series = std::find_if( M_series.begin(), M_series.end(),
+                                [&]( const Series & s ) { return s.key_ == key; } );
+
+    if ( is_index )
     {
+        if ( series == M_series.end() )
+        {
+            return true;
+        }
+
+        std::shared_ptr< const Entry > * values = &series->whole_game_;
+        if ( time )
+        {
+            const auto it = series->entries_.find( *time );
+            values = ( it != series->entries_.end() ? &it->second : nullptr );
+        }
+        if ( values && *values )
+        {
+            // another object: its users find that it is changed
+            Entry entry = **values;
+            entry.index_text_ = text;
+            *values = std::make_shared< const Entry >( std::move( entry ) );
+        }
         return true;
     }
 
-    const Key key{ agent, header->name_ };
-    auto series = std::find_if( M_series.begin(), M_series.end(),
-                                [&]( const Series & s ) { return s.key_ == key; } );
     if ( series == M_series.end() )
     {
         if ( ! rcsc::Heatmap::parse( text, error ) )
@@ -146,7 +168,7 @@ HeatmapHolder::add( const AgentID & agent,
                                                ? series->entries_[*time]
                                                : series->whole_game_ );
     const bool replaced = static_cast< bool >( entry );
-    entry = std::make_shared< const Entry >( Entry{ std::string( text ), range, line } );
+    entry = std::make_shared< const Entry >( Entry{ std::string( text ), range, time, line, std::string() } );
 
     if ( ! replaced )
     {
@@ -313,6 +335,26 @@ HeatmapHolder::find( const Key & key,
     const auto it = series->entries_.find( time );
     return ( it != series->entries_.end()
              ? it->second
+             : series->whole_game_ );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::shared_ptr< const HeatmapHolder::Entry >
+HeatmapHolder::findLast( const Key & key,
+                         const rcsc::GameTime & time ) const
+{
+    const Series * series = findSeries( key );
+    if ( ! series )
+    {
+        return nullptr;
+    }
+
+    const auto next = series->entries_.upper_bound( time );
+    return ( next != series->entries_.begin()
+             ? std::prev( next )->second
              : series->whole_game_ );
 }
 

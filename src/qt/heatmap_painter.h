@@ -34,21 +34,22 @@
 
 #include "painter_interface.h"
 
-#include "heatmap_holder.h"
+#include "main_data.h"
 #include "options.h"
 
 #include <QImage>
-#include <QRectF>
+#include <QString>
+
+#include <rcsc/geom/vector_2d.h>
 
 #include <memory>
 
-class MainData;
-
 /*!
   \class HeatmapPainter
-  \brief draw the heatmap chosen by its name (Options::heatmapName()) of the
-  current frame. FieldCanvas draws it on the ground, under the lines.
-  (docs/plan/2026-12-25-00_heatmap.md 4.2, S4, S5)
+  \brief draw the heatmap of the current frame (MainData::getCurrentHeatmap()).
+  FieldCanvas draws it on the ground, under the lines, and its legend on all
+  the others.
+  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3, S4, S5, S28 to S30)
 */
 class HeatmapPainter
     : public PainterInterface {
@@ -76,17 +77,35 @@ private:
     const MainData & M_main_data;
 
     // the image is used again until the heatmap or the style is changed
-    std::shared_ptr< const HeatmapHolder::Entry > M_entry; //!< what M_image was made from
+    std::shared_ptr< const rcsc::Heatmap > M_heatmap; //!< what M_image was made from
     Style M_style; //!< how M_image was made
-    QImage M_image; //!< a pixel for each cell, or a null image if the data of M_entry are broken
-    QRectF M_rect; //!< the area of M_image on the field, rotated as M_image
+    QImage M_image; //!< a pixel for each cell
 
 public:
 
     explicit
     HeatmapPainter( const MainData & main_data );
 
+    //! draw the heatmap, with its border and the texts of its cells if they are chosen
     void draw( QPainter & painter ) override;
+
+    //! draw the legend at the right bottom of the canvas, if it is chosen
+    void drawLegend( QPainter & painter ) const;
+
+private:
+
+    void drawBorder( QPainter & painter ) const;
+
+    //! write the values and the numbers in the cells, if the longest one fits in a cell
+    void drawCellTexts( QPainter & painter ) const;
+
+public:
+
+    /*!
+      \brief how the heatmap is drawn with the options now
+    */
+    static
+    Style get_style( const MainData::CurrentHeatmap & current );
 
     /*!
       \brief the range of the colors for the range of the values: that of
@@ -112,6 +131,43 @@ public:
     static
     QImage make_image( const rcsc::Heatmap & heatmap,
                        const Style & style );
+
+    /*!
+      \brief make the image of the colors from the minimum to the maximum of
+      the range, as the cells of make_image()
+      \param style the range, the colors and the fade
+      \param width the width in pixels, at least 2
+      \return the image of the height 1 (Format_ARGB32_Premultiplied)
+    */
+    static
+    QImage make_color_bar( const Style & style,
+                           const int width );
+
+    /*!
+      \brief the text of a value, without the sign of a value rounded to 0
+      \param value the value
+      \param decimals the number of the decimal places
+    */
+    static
+    QString get_value_text( const double value,
+                            const int decimals );
+
+    /*!
+      \brief the text of a time: the cycle, and the stopped time if it is not 0 (e.g. "1234", "3000,5")
+    */
+    static
+    QString get_time_text( const rcsc::GameTime & time );
+
+    /*!
+      \brief the text of the cell at a point for the status bar
+      \param current the heatmap
+      \param pos the point, as the canvas shows it (not changed by Options::reverseSide())
+      \return the name, the number (if it was written, or is chosen to be
+      shown) and the value (e.g. "evaluation: 12:0.345"), or an empty text out of the grid
+    */
+    static
+    QString get_status_text( const MainData::CurrentHeatmap & current,
+                             const rcsc::Vector2D & pos );
 };
 
 #endif

@@ -61,6 +61,48 @@
 #include <cassert>
 #include <cmath>
 
+namespace {
+
+/*-------------------------------------------------------------------*/
+//! read the values and the index numbers of a heatmap. The broken data are told on the standard error.
+std::shared_ptr< const rcsc::Heatmap >
+decode_heatmap( const std::string & name,
+                const HeatmapHolder::Entry & entry )
+{
+    const auto print_error = [&]( const std::string & reason ) {
+        std::cerr << "heatmap [" << name << "]";
+        if ( entry.line_ > 0 )
+        {
+            std::cerr << ", line " << entry.line_;
+        }
+        std::cerr << ": " << reason << std::endl;
+    };
+
+    std::string error;
+    std::optional< rcsc::Heatmap > heatmap = rcsc::Heatmap::parse( entry.text_, &error );
+    if ( ! heatmap )
+    {
+        print_error( error );
+        return nullptr;
+    }
+
+    if ( ! entry.index_text_.empty() )
+    {
+        const std::optional< rcsc::Heatmap > index_map = rcsc::Heatmap::parse( entry.index_text_, &error );
+        if ( ! index_map )
+        {
+            print_error( "the index numbers: " + error );
+        }
+        else if ( ! heatmap->takeIndex( *index_map ) )
+        {
+            print_error( "the index numbers are of another grid" );
+        }
+    }
+    return std::make_shared< const rcsc::Heatmap >( std::move( *heatmap ) );
+}
+
+}
+
 /*-------------------------------------------------------------------*/
 /*!
 
@@ -251,7 +293,57 @@ MainData::openHeatmap( const std::string & filepath,
     {
         Options::instance().setHeatmapName( names.front() );
     }
+    Options::instance().setShowHeatmap( true );
     return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::optional< MainData::CurrentHeatmap >
+MainData::getCurrentHeatmap() const
+{
+    const Options & opt = Options::instance();
+    if ( ! opt.showHeatmap() )
+    {
+        return std::nullopt;
+    }
+
+    // without a game log, only the heatmap of the whole game is found
+    const MonitorViewData::ConstPtr view = getCurrentViewData();
+    const rcsc::GameTime time = ( view ? view->time() : rcsc::GameTime( -1, 0 ) );
+
+    CurrentHeatmap current;
+    current.key_ = HeatmapHolder::Key{ AgentID(), opt.heatmapName() };
+    current.entry_ = ( opt.heatmapKeepLast()
+                       ? M_heatmap_holder.findLast( current.key_, time )
+                       : M_heatmap_holder.find( current.key_, time ) );
+    const std::optional< rcsc::Heatmap::Range > all = M_heatmap_holder.range( current.key_ );
+    if ( ! current.entry_
+         || ! all )
+    {
+        return std::nullopt;
+    }
+
+    current.range_ = *all;
+    if ( opt.heatmapRange() == Options::HEATMAP_RANGE_FRAME
+         && current.entry_->range_ )
+    {
+        current.range_ = *current.entry_->range_;
+    }
+    else if ( opt.heatmapRange() == Options::HEATMAP_RANGE_FIXED )
+    {
+        current.range_ = rcsc::Heatmap::Range{ opt.heatmapFixedMin(), opt.heatmapFixedMax() };
+    }
+
+    if ( current.entry_ != M_decoded_entry )
+    {
+        M_decoded_entry = current.entry_;
+        M_decoded_heatmap = decode_heatmap( current.key_.name_, *current.entry_ );
+    }
+    current.heatmap_ = M_decoded_heatmap;
+    return current;
 }
 
 /*-------------------------------------------------------------------*/

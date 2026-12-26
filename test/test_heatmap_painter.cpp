@@ -3,7 +3,7 @@
 /*!
   \file test_heatmap_painter.cpp
   \brief unit test of drawing the heatmaps
-  (docs/plan/2026-12-25-00_heatmap.md 4.2, S4, S5, S8, S10)
+  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3, S4, S5, S8, S10, S24, S27 to S30)
 */
 
 /*
@@ -91,6 +91,25 @@ is_same( const QColor & a,
         && std::abs( a.blue() - b.blue() ) <= 4;
 }
 
+//! the area of the pixels that differ
+QRect
+changed_area( const QImage & a,
+              const QImage & b )
+{
+    QRect result;
+    for ( int y = 0; y < a.height(); ++y )
+    {
+        for ( int x = 0; x < a.width(); ++x )
+        {
+            if ( a.pixel( x, y ) != b.pixel( x, y ) )
+            {
+                result |= QRect( x, y, 1, 1 );
+            }
+        }
+    }
+    return result;
+}
+
 }
 
 //! compare the colors, with their names in the message
@@ -120,6 +139,14 @@ private:
     QPoint pixel( const double x,
                   const double y );
 
+    //! zoom in: the scale in pixels / m, and the point at the center
+    void zoom( const double scale,
+               const double focus_x,
+               const double focus_y );
+
+    //! open a file of the lines
+    bool openLines( const QByteArray & lines );
+
 private slots:
 
     void initTestCase();
@@ -131,6 +158,8 @@ private slots:
     void imageOfSameValues();
     void imageOfBothSigns();
     void fadedImage();
+    void valueText_data();
+    void valueText();
 
     void cells_data();
     void cells();
@@ -139,6 +168,19 @@ private slots:
     void frames();
     void otherHeatmap();
     void faded();
+    void smooth();
+    void ranges();
+    void hidden();
+    void keptLast();
+    void legend_data();
+    void legend();
+    void legendTexts();
+    void border_data();
+    void border();
+    void cellTexts_data();
+    void cellTexts();
+    void textsThatDoNotFit();
+    void statusText();
     void underLines();
     void withoutLog();
     void brokenData();
@@ -165,6 +207,38 @@ TestHeatmapPainter::pixel( const double x,
 
 /*-------------------------------------------------------------------*/
 void
+TestHeatmapPainter::zoom( const double scale,
+                          const double focus_x,
+                          const double focus_y )
+{
+    Options & opt = Options::instance();
+    opt.zoomIn();
+    Options::ViewState state = opt.viewState();
+    state.field_scale = scale;
+    opt.setViewState( state );
+    opt.updateFocusPoint( focus_x, focus_y ); // reversed there
+}
+
+/*-------------------------------------------------------------------*/
+bool
+TestHeatmapPainter::openLines( const QByteArray & lines )
+{
+    QTemporaryDir dir;
+    QFile file( dir.path() + "/lines.txt" );
+    if ( ! file.open( QIODevice::WriteOnly )
+         || file.write( lines ) != lines.size() )
+    {
+        return false;
+    }
+    file.close();
+    std::string error;
+    const bool result = M_main_data.openHeatmap( QFile::encodeName( file.fileName() ).toStdString(), &error );
+    if ( ! result ) qWarning( "%s", error.c_str() );
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+void
 TestHeatmapPainter::initTestCase()
 {
     QVERIFY( M_main_data.openRCG( LOG ) );
@@ -177,11 +251,19 @@ TestHeatmapPainter::initTestCase()
     if ( opt.showBall() ) opt.toggleShowBall();
     if ( opt.showOffsideLine() ) opt.toggleShowOffsideLine();
 
-    // the defaults (D4, D5)
+    // the defaults (D4, D5, S8, S27 to S30)
+    QVERIFY( opt.showHeatmap() );
     QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
     QCOMPARE( opt.heatmapOpacity(), 0.8 );
     QCOMPARE( opt.heatmapFade(), 0.25 );
-    opt.setHeatmapOpacity( OPACITY );
+    QVERIFY( ! opt.heatmapSmooth() );
+    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_ALL );
+    QVERIFY( ! opt.heatmapKeepLast() );
+    QVERIFY( opt.showHeatmapLegend() );
+    QVERIFY( opt.showHeatmapBorder() );
+    QVERIFY( ! opt.showHeatmapValues() );
+    QVERIFY( ! opt.showHeatmapNumbers() );
+    QCOMPARE( opt.heatmapDecimals(), 3 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -194,7 +276,17 @@ TestHeatmapPainter::init()
     opt.updateFocusPoint( 0.0, 0.0 );
     if ( opt.reverseSide() ) opt.toggleReverseSide();
     opt.setHeatmapColors( Options::HEATMAP_THERMO );
+    opt.setHeatmapOpacity( OPACITY );
     opt.setHeatmapFade( 0.0 );
+    // only the cells
+    opt.setHeatmapSmooth( false );
+    opt.setHeatmapRange( Options::HEATMAP_RANGE_ALL );
+    opt.setHeatmapKeepLast( false );
+    opt.setShowHeatmapLegend( false );
+    opt.setShowHeatmapBorder( false );
+    opt.setShowHeatmapValues( false );
+    opt.setShowHeatmapNumbers( false );
+    opt.setHeatmapDecimals( 3 );
     opt.setHeatmapName( "whole" );
     std::string error;
     QVERIFY2( M_main_data.openHeatmap( HEATMAPS, &error ), error.c_str() );
@@ -339,6 +431,33 @@ TestHeatmapPainter::fadedImage()
 
 /*-------------------------------------------------------------------*/
 void
+TestHeatmapPainter::valueText_data()
+{
+    QTest::addColumn< double >( "value" );
+    QTest::addColumn< int >( "decimals" );
+    QTest::addColumn< QString >( "text" );
+
+    QTest::newRow( "3 decimal places" ) << 0.12345 << 3 << "0.123";
+    QTest::newRow( "none" ) << 1.6 << 0 << "2";
+    QTest::newRow( "negative" ) << -1.25 << 2 << "-1.25";
+    QTest::newRow( "rounded to 0" ) << -0.0004 << 3 << "0.000";
+    QTest::newRow( "rounded to 0, no decimal place" ) << -0.4 << 0 << "0";
+    QTest::newRow( "the digits after the sign are only 0 and 1" ) << -10.0 << 2 << "-10.00";
+}
+
+/*-------------------------------------------------------------------*/
+//! no "-0.000"
+void
+TestHeatmapPainter::valueText()
+{
+    QFETCH( double, value );
+    QFETCH( int, decimals );
+    QFETCH( QString, text );
+    QCOMPARE( HeatmapPainter::get_value_text( value, decimals ), text );
+}
+
+/*-------------------------------------------------------------------*/
+void
 TestHeatmapPainter::cells_data()
 {
     QTest::addColumn< bool >( "reverse" );
@@ -369,11 +488,7 @@ TestHeatmapPainter::cells()
     if ( reverse ) opt.toggleReverseSide();
     if ( scale > 0.0 )
     {
-        opt.zoomIn();
-        Options::ViewState state = opt.viewState();
-        state.field_scale = scale;
-        opt.setViewState( state );
-        opt.updateFocusPoint( focus_x, focus_y ); // reversed there
+        zoom( scale, focus_x, focus_y );
     }
 
     const HeatmapColorMap colors( Options::HEATMAP_THERMO );
@@ -450,21 +565,8 @@ TestHeatmapPainter::fineCells()
             heatmap.setValue( col, row, 1 + ( col + row ) % 2 );
         }
     }
-    QTemporaryDir dir;
-    const std::string path = dir.path().toStdString() + "/fine.txt";
-    QFile file( QString::fromStdString( path ) );
-    QVERIFY( file.open( QIODevice::WriteOnly ) );
-    file.write( QByteArray::fromStdString( "* 0 h " + heatmap.encode() + "\n" ) );
-    file.close();
-    std::string error;
-    QVERIFY2( M_main_data.openHeatmap( path, &error ), error.c_str() );
-
-    Options & opt = Options::instance();
-    opt.zoomIn();
-    Options::ViewState state = opt.viewState();
-    state.field_scale = scale;
-    opt.setViewState( state );
-    opt.updateFocusPoint( 47.0, 27.0 ); // a corner of 4 cells, out of the lines
+    QVERIFY( openLines( QByteArray::fromStdString( "* 0 h " + heatmap.encode() + "\n" ) ) );
+    zoom( scale, 47.0, 27.0 ); // a corner of 4 cells, out of the lines
 
     const QImage image = render( 0 );
     const QColor ground = DrawConfig::instance().fieldBrush().color();
@@ -572,17 +674,463 @@ TestHeatmapPainter::faded()
 }
 
 /*-------------------------------------------------------------------*/
+//! the colors between the centers of the cells
+void
+TestHeatmapPainter::smooth()
+{
+    QVERIFY( openLines( "* 0 h a 2 1 -20 -10 10 10 0 10 v 5 10\n" ) );
+    const HeatmapColorMap colors( Options::HEATMAP_THERMO );
+    const QColor left = blended( colors.color( 0.5 ) );
+    const QColor right = blended( colors.color( 1.0 ) );
+    const QColor middle( ( left.red() + right.red() ) / 2, ( left.green() + right.green() ) / 2, ( left.blue() + right.blue() ) / 2 );
+
+    FieldCanvas canvas( M_main_data );
+    const QImage cells = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( cells.pixelColor( pixel( -15.0, -5.0 ) ), left );
+    COMPARE_COLOR( cells.pixelColor( pixel( -10.2, -5.0 ) ), left );
+    COMPARE_COLOR( cells.pixelColor( pixel( -9.8, -5.0 ) ), right );
+
+    Options::instance().setHeatmapSmooth( true );
+    const QImage smooth = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( smooth.pixelColor( pixel( -15.0, -5.0 ) ), left );
+    COMPARE_COLOR( smooth.pixelColor( pixel( -10.0, -5.0 ) ), middle );
+    COMPARE_COLOR( smooth.pixelColor( pixel( -5.0, -5.0 ) ), right );
+    // the edge of the grid is not blurred
+    COMPARE_COLOR( smooth.pixelColor( pixel( -19.8, -5.0 ) ), left );
+    COMPARE_COLOR( smooth.pixelColor( pixel( -20.2, -5.0 ) ), DrawConfig::instance().fieldBrush().color() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the range of the colors: of all the frames, of each frame, or fixed (S8)
+void
+TestHeatmapPainter::ranges()
+{
+    Options & opt = Options::instance();
+    opt.setHeatmapName( "frame" );
+    const HeatmapColorMap colors( Options::HEATMAP_THERMO );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const QPoint first = pixel( 17.5, 12.5 ); // the cycle 1: 1 in -1 to 1
+    const QPoint second_low = pixel( -28.0, 7.0 ); // the cycle 2: 0.5 in 0.5 to 3
+    const QPoint second_high = pixel( -28.0, 15.0 ); // 3
+
+    // drawn by one canvas, which keeps the image of the heatmap
+    FieldCanvas canvas( M_main_data );
+    COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 0.5 ) ) );
+
+    opt.setHeatmapRange( Options::HEATMAP_RANGE_FRAME );
+    COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 1.0 ) ) );
+    COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_low ), ground );
+    COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_high ), blended( colors.color( 1.0 ) ) );
+
+    opt.setHeatmapRange( Options::HEATMAP_RANGE_FIXED );
+    opt.setHeatmapFixedRange( 0.0, 2.0 );
+    COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 0.5 ) ) );
+    COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_low ), blended( colors.color( 0.25 ) ) );
+    COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_high ), blended( colors.color( 1.0 ) ) );
+
+    // 0 is at the center of the colors of the both signs: -2 to 2
+    opt.setHeatmapColors( Options::HEATMAP_BLUE_RED );
+    COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ),
+                   blended( HeatmapColorMap( Options::HEATMAP_BLUE_RED ).color( 0.75 ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! nothing is drawn while the heatmap is hidden, and it is shown when a file is opened (S25)
+void
+TestHeatmapPainter::hidden()
+{
+    Options & opt = Options::instance();
+    opt.setShowHeatmapLegend( true );
+    const QImage shown = render( 0 );
+    opt.setHeatmapName( "unknown" );
+    const QImage none = render( 0 );
+    QVERIFY( shown != none );
+
+    opt.setHeatmapName( "whole" );
+    opt.setShowHeatmap( false );
+    QVERIFY( render( 0 ) == none );
+    QVERIFY( ! M_main_data.getCurrentHeatmap() );
+
+    std::string error;
+    QVERIFY( M_main_data.openHeatmap( HEATMAPS, &error ) );
+    QVERIFY( opt.showHeatmap() );
+    QVERIFY( render( 0 ) == shown );
+
+    // decoded once for all of what shows it (S24)
+    const std::optional< MainData::CurrentHeatmap > a = M_main_data.getCurrentHeatmap();
+    const std::optional< MainData::CurrentHeatmap > b = M_main_data.getCurrentHeatmap();
+    QVERIFY( a && a->heatmap_ && b );
+    QVERIFY( a->heatmap_ == b->heatmap_ );
+}
+
+/*-------------------------------------------------------------------*/
+//! the last one is drawn in the frame without a heatmap, if it is chosen (S27)
+void
+TestHeatmapPainter::keptLast()
+{
+    Options & opt = Options::instance();
+    opt.setHeatmapName( "frame" );
+    FieldCanvas canvas( M_main_data );
+    const QImage first = canvas.renderFrame( 0, SIZE, 1.0 );
+    const QImage second = canvas.renderFrame( 1, SIZE, 1.0 );
+    const QImage none = canvas.renderFrame( 2, SIZE, 1.0 );
+    QVERIFY( first != second );
+    QVERIFY( second != none );
+
+    opt.setHeatmapKeepLast( true );
+    QVERIFY( canvas.renderFrame( 0, SIZE, 1.0 ) == first );
+    QVERIFY( canvas.renderFrame( 1, SIZE, 1.0 ) == second );
+    QVERIFY( canvas.renderFrame( 2, SIZE, 1.0 ) == second );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestHeatmapPainter::legend_data()
+{
+    QTest::addColumn< int >( "colors" );
+    QTest::addColumn< double >( "fade" );
+
+    QTest::newRow( "thermo" ) << int( Options::HEATMAP_THERMO ) << 0.0;
+    QTest::newRow( "red, faded" ) << int( Options::HEATMAP_RED ) << 0.5;
+    QTest::newRow( "blue and red" ) << int( Options::HEATMAP_BLUE_RED ) << 0.0;
+}
+
+/*-------------------------------------------------------------------*/
+//! at the right bottom, with the colors as they are seen on the ground, above the lines (S28)
+void
+TestHeatmapPainter::legend()
+{
+    QFETCH( int, colors );
+    QFETCH( double, fade );
+
+    Options & opt = Options::instance();
+    opt.setHeatmapColors( static_cast< Options::HeatmapColors >( colors ) );
+    opt.setHeatmapFade( fade );
+
+    const HeatmapColorMap color_map( opt.heatmapColors() );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const int bar_width = 200; // 1/6 of the width of the canvas
+    const auto expected = [&]( const int x ) {
+        const double rate = x / ( bar_width - 1.0 );
+        if ( colors == Options::HEATMAP_BLUE_RED ) return blended( color_map.color( rate ) );
+        const QColor full = blended( color_map.color( rate ) );
+        const double opacity = ( x == 0 ? 0.0 : rate < fade ? rate / fade : 1.0 );
+        const auto blend = [&]( const int over, const int under ) {
+            return static_cast< int >( std::lround( over * opacity + under * ( 1.0 - opacity ) ) );
+        };
+        return QColor( blend( full.red(), ground.red() ), blend( full.green(), ground.green() ), blend( full.blue(), ground.blue() ) );
+    };
+    const auto check_bar = [&]( const QImage & image, const QRect & area ) {
+        const int y = area.center().y();
+        int right = area.right();
+        while ( right > area.left() && ! is_same( image.pixelColor( right, y ), expected( bar_width - 1 ) ) ) --right;
+        const int left = right - bar_width + 1;
+        QVERIFY( left > area.left() );
+        for ( int x = 0; x < bar_width; x += 7 )
+        {
+            COMPARE_COLOR( image.pixelColor( left + x, y ), expected( x ) );
+        }
+    };
+
+    const QImage without = render( 0 );
+    opt.setShowHeatmapLegend( true );
+    const QImage with = render( 0 );
+    const QRect area = changed_area( without, with );
+    QCOMPARE( area.right(), SIZE.width() - 5 );
+    QCOMPARE( area.bottom(), SIZE.height() - 5 );
+    QVERIFY2( area.height() >= 12 && area.height() <= 40, qPrintable( QString::number( area.height() ) ) );
+    check_bar( with, area );
+    if ( QTest::currentTestFailed() ) return;
+
+    // the touch line passes under the color bar
+    const double scale = 20.0;
+    zoom( scale, 0.0, 34.0 - ( area.center().y() + 0.5 - SIZE.height() / 2 ) / scale );
+    const QImage zoomed = render( 0 );
+    opt.setShowHeatmapLegend( false );
+    COMPARE_COLOR( render( 0 ).pixelColor( area.center() ), QColor( Qt::white ) );
+    check_bar( zoomed, area );
+}
+
+/*-------------------------------------------------------------------*/
+//! the name, its time if it is not that of the frame, the minimum and the maximum, by their widths
+void
+TestHeatmapPainter::legendTexts()
+{
+    QVERIFY( openLines( "* 0 h whole 2 1 -20 -10 10 10 -1.25 100000 v -1.25 100000\n"
+                        "2,0 0 h time 2 1 -20 -10 10 10 0 1 v 0 1\n"
+                        "* 0 h name_that_is_very_long_name_that_is_very_long_name_that_is_very 2 1 -20 -10 10 10 0 1 v 0 1\n" ) );
+    Options & opt = Options::instance();
+    opt.setHeatmapKeepLast( true );
+
+    QImage device( 1, 1, QImage::Format_ARGB32_Premultiplied );
+    QPainter painter( &device );
+    painter.setFont( DrawConfig::instance().measureFont() );
+    const QFontMetrics metrics = painter.fontMetrics();
+
+    // the width on the left of the color bar, and that on the right
+    const auto widths = [&]( const std::string & name, const int index, const QSize & size ) {
+        FieldCanvas canvas( M_main_data );
+        opt.setHeatmapName( name );
+        opt.setShowHeatmapLegend( false );
+        const QImage without = canvas.renderFrame( index, size, 1.0 );
+        opt.setShowHeatmapLegend( true );
+        const QImage with = canvas.renderFrame( index, size, 1.0 );
+        const QRect area = changed_area( without, with );
+        int right = area.right();
+        while ( right > area.left() && ! is_same( with.pixelColor( right, area.center().y() ), blended( qRgb( 255, 0, 0 ) ) ) ) --right;
+        const int bar_width = std::clamp( size.width() / 6, 60, 240 );
+        return QPoint( right - bar_width + 1 - area.left(), area.right() - right );
+    };
+    const auto expected = [&]( const QString & title, const QString & min, const QString & max ) {
+        const int space = metrics.horizontalAdvance( QStringLiteral( " " ) ) * 2;
+        return QPoint( space * 3 + metrics.horizontalAdvance( title ) + metrics.horizontalAdvance( min ),
+                       space * 2 + metrics.horizontalAdvance( max ) );
+    };
+    QCOMPARE( widths( "whole", 2, SIZE ), expected( "whole", "-1.25", "1e+05" ) );
+    QCOMPARE( widths( "time", 1, SIZE ), expected( "time", "0", "1" ) );
+    QCOMPARE( widths( "time", 2, SIZE ), expected( "time (2)", "0", "1" ) );
+
+    // a long name is cut, and the legend is in a small canvas
+    const std::string long_name = "name_that_is_very_long_name_that_is_very_long_name_that_is_very";
+    const QSize small( 320, 240 );
+    const QString cut_name = metrics.elidedText( QString::fromStdString( long_name ), Qt::ElideRight, small.width() / 4 );
+    QVERIFY( cut_name.size() < int( long_name.size() ) );
+    QCOMPARE( widths( long_name, 0, small ), expected( cut_name, "0", "1" ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestHeatmapPainter::border_data()
+{
+    QTest::addColumn< QByteArray >( "grid" ); // COLS ROWS LEFT TOP WIDTH HEIGHT
+    QTest::addColumn< bool >( "reverse" );
+    QTest::addColumn< QRectF >( "border" ); // on the canvas, or empty: no border
+
+    const QRectF none;
+    QTest::newRow( "a part" ) << QByteArray( "2 1 -30 -20 10 5" ) << false << QRectF( QPointF( -30, -20 ), QPointF( -10, -15 ) );
+    QTest::newRow( "a part, reversed" ) << QByteArray( "2 1 -30 -20 10 5" ) << true << QRectF( QPointF( 10, 15 ), QPointF( 30, 20 ) );
+    QTest::newRow( "the right half" ) << QByteArray( "2 1 3 -33 24 66" ) << false << QRectF( QPointF( 3, -33 ), QPointF( 51, 33 ) );
+    QTest::newRow( "the center" ) << QByteArray( "2 4 -52 -18 52 9" ) << false << QRectF( QPointF( -52, -18 ), QPointF( 52, 18 ) );
+    QTest::newRow( "the pitch" ) << QByteArray( "2 1 -52.5 -34 52.5 68" ) << false << none;
+    QTest::newRow( "larger than the pitch" ) << QByteArray( "2 1 -60 -40 60 80" ) << false << none;
+    // the ends of the cells do not have to be on the lines of the pitch
+    QTest::newRow( "26 x 17 cells of 4 m" ) << QByteArray( "26 17 -52 -34 4 4" ) << false << none;
+    QTest::newRow( "24 x 17 cells of 4 m" ) << QByteArray( "24 17 -48 -34 4 4" ) << false << QRectF( QPointF( -48, -34 ), QPointF( 48, 34 ) );
+    QTest::newRow( "24 x 16 cells of 4 m" ) << QByteArray( "24 16 -48 -32 4 4" ) << false << QRectF( QPointF( -48, -32 ), QPointF( 48, 32 ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the border of the grid that covers a part of the pitch (S30)
+void
+TestHeatmapPainter::border()
+{
+    QFETCH( QByteArray, grid );
+    QFETCH( bool, reverse );
+    QFETCH( QRectF, border );
+
+    const QList< QByteArray > size = grid.split( ' ' );
+    const int count = size[0].toInt() * size[1].toInt();
+    QVERIFY( openLines( "* 0 h a " + grid + " 0 1 v" + QByteArray( " 1" ).repeated( count ) + "\n" ) );
+    Options & opt = Options::instance();
+    if ( reverse ) opt.toggleReverseSide();
+
+    const QImage without = render( 0 );
+    opt.setShowHeatmapBorder( true );
+    const QImage with = render( 0 );
+    if ( border.isEmpty() )
+    {
+        QVERIFY( with == without );
+        return;
+    }
+
+    const QRect area = changed_area( without, with );
+    if ( reverse ) opt.toggleReverseSide(); // the area is given on the canvas
+    const QPoint left_top = pixel( border.left(), border.top() );
+    const QPoint right_bottom = pixel( border.right(), border.bottom() );
+    // the dashes do not start at all of the corners
+    QVERIFY2( ( area.topLeft() - left_top ).manhattanLength() <= 6,
+              qPrintable( QString( "%1 %2, not %3 %4" ).arg( area.left() ).arg( area.top() ).arg( left_top.x() ).arg( left_top.y() ) ) );
+    QVERIFY2( ( area.bottomRight() - right_bottom ).manhattanLength() <= 6,
+              qPrintable( QString( "%1 %2, not %3 %4" ).arg( area.right() ).arg( area.bottom() ).arg( right_bottom.x() ).arg( right_bottom.y() ) ) );
+    // white, and only a line
+    int changed = 0;
+    for ( int y = area.top(); y <= area.bottom(); ++y )
+    {
+        for ( int x = area.left(); x <= area.right(); ++x )
+        {
+            if ( with.pixel( x, y ) == without.pixel( x, y ) ) continue;
+            ++changed;
+            QCOMPARE( with.pixelColor( x, y ), QColor( Qt::white ) );
+        }
+    }
+    const int around = ( area.width() + area.height() ) * 2;
+    QVERIFY2( around / 4 < changed && changed < around, qPrintable( QString( "%1 of %2" ).arg( changed ).arg( around ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestHeatmapPainter::cellTexts_data()
+{
+    QTest::addColumn< bool >( "numbers" );
+    QTest::addColumn< bool >( "values" );
+    QTest::addColumn< bool >( "index" ); // whether the index numbers were written
+    QTest::addColumn< int >( "decimals" );
+    QTest::addColumn< bool >( "reverse" );
+    QTest::addColumn< QStringList >( "texts" );
+
+    // 16 nan 2.345 / -0.0001 -0.5 20: black on 16, and white on 20
+    QTest::newRow( "values" ) << false << true << false << 3 << false
+                              << QStringList( { "16.000", "", "2.345", "0.000", "-0.500", "20.000" } );
+    QTest::newRow( "values, 1 decimal place" ) << false << true << false << 1 << false
+                                               << QStringList( { "16.0", "", "2.3", "0.0", "-0.5", "20.0" } );
+    QTest::newRow( "values with the index numbers" ) << false << true << true << 1 << false
+                                                     << QStringList( { "16.0", "", "2.3", "0.0", "-0.5", "20.0" } );
+    QTest::newRow( "numbers" ) << true << false << false << 3 << false
+                               << QStringList( { "0", "1", "2", "3", "4", "5" } );
+    QTest::newRow( "both" ) << true << true << false << 2 << false
+                            << QStringList( { "0:16.00", "1", "2:2.35", "3:0.00", "4:-0.50", "5:20.00" } );
+    QTest::newRow( "index numbers" ) << true << false << true << 3 << false
+                                     << QStringList( { "7", "8", "", "10", "-11", "120" } );
+    QTest::newRow( "index numbers and values" ) << true << true << true << 1 << false
+                                                << QStringList( { "7:16.0", "8", "2.3", "10:0.0", "-11:-0.5", "120:20.0" } );
+    QTest::newRow( "both, reversed" ) << true << true << false << 1 << true
+                                      << QStringList( { "0:16.0", "1", "2:2.3", "3:0.0", "4:-0.5", "5:20.0" } );
+}
+
+/*-------------------------------------------------------------------*/
+//! the texts at the centers of the cells, black or white (S29)
+void
+TestHeatmapPainter::cellTexts()
+{
+    QFETCH( bool, numbers );
+    QFETCH( bool, values );
+    QFETCH( bool, index );
+    QFETCH( int, decimals );
+    QFETCH( bool, reverse );
+    QFETCH( QStringList, texts );
+
+    QByteArray lines = "* 0 h a 3 2 -30 -20 10 5 -0.5 20 v 16 nan 2.345 -0.0001 -0.5 20\n";
+    if ( index ) lines += "* 0 h a#index 3 2 -30 -20 10 5 -11 120 v 7 8 nan 10 -11 120\n";
+    QVERIFY( openLines( lines ) );
+
+    Options & opt = Options::instance();
+    if ( reverse ) opt.toggleReverseSide();
+    zoom( 38.0, -15.0, -15.0 ); // all the cells, 380 x 190 pixels
+    const QImage without = render( 0 );
+    opt.setShowHeatmapNumbers( numbers );
+    opt.setShowHeatmapValues( values );
+    opt.setHeatmapDecimals( decimals );
+    const QImage with = render( 0 );
+
+    // the luminance of WCAG 2
+    const auto luminance = []( const QColor & c ) {
+        const auto linear = []( const double v ) { return ( v <= 0.04045 ? v / 12.92 : std::pow( ( v + 0.055 ) / 1.055, 2.4 ) ); };
+        return 0.2126 * linear( c.redF() ) + 0.7152 * linear( c.greenF() ) + 0.0722 * linear( c.blueF() );
+    };
+
+    QImage expected = without;
+    M_main_data.updateViewState( SIZE.width(), SIZE.height() );
+    {
+        QPainter painter( &expected );
+        painter.setFont( DrawConfig::instance().debugLogMessageFont() );
+        for ( int i = 0; i < 6; ++i )
+        {
+            const double left = -30.0 + ( i % 3 ) * 10.0;
+            const double top = -20.0 + ( i / 3 ) * 5.0;
+            const QRectF cell = QRectF( QPointF( opt.screenX( left ), opt.screenY( top ) ),
+                                        QPointF( opt.screenX( left + 10.0 ), opt.screenY( top + 5.0 ) ) ).normalized();
+            const double base = luminance( without.pixelColor( cell.center().toPoint() ) );
+            painter.setPen( ( base + 0.05 ) / 0.05 > 1.05 / ( base + 0.05 ) ? Qt::black : Qt::white );
+            painter.drawText( cell, Qt::AlignCenter, texts[i] );
+        }
+    }
+    const QRect differs = changed_area( with, expected );
+    QVERIFY2( differs.isEmpty(),
+              qPrintable( QString( "from (%1, %2) to (%3, %4)" )
+                          .arg( differs.left() ).arg( differs.top() ).arg( differs.right() ).arg( differs.bottom() ) ) );
+    QVERIFY( with != without );
+}
+
+/*-------------------------------------------------------------------*/
+//! all of the texts, or none: they are not written if the longest one is larger than a cell
+void
+TestHeatmapPainter::textsThatDoNotFit()
+{
+    Options & opt = Options::instance();
+    const auto are_written = [&]() {
+        opt.setShowHeatmapValues( false );
+        const QImage without = render( 0 );
+        opt.setShowHeatmapValues( true );
+        return render( 0 ) != without;
+    };
+
+    QVERIFY( openLines( "* 0 h a 3 1 -30 -20 2 2 1 3 v 1 2 3\n" ) );
+    QVERIFY( ! are_written() ); // about 11 pixels / m
+    zoom( 30.0, -27.0, -19.0 );
+    QVERIFY( are_written() );
+    // "1.000" would fit
+    QVERIFY( openLines( "* 0 h a 3 1 -30 -20 2 2 -1000000 3 v 1 2 -1000000\n" ) );
+    QVERIFY( ! are_written() );
+    // the height
+    QVERIFY( openLines( "* 0 h a 3 1 -30 -20 2 0.2 1 3 v 1 2 3\n" ) );
+    QVERIFY( ! are_written() );
+
+    // a cell larger than the canvas, far from the corner of a fine grid
+    rcsc::Heatmap heatmap( "a", rcsc::Rect2D( rcsc::Vector2D( -55.0, -36.5 ), rcsc::Size2D( 110.0, 73.0 ) ), 0.25, 0.25 );
+    heatmap.setValue( rcsc::Vector2D( 47.1, 27.1 ), 1.0 );
+    QVERIFY( openLines( QByteArray::fromStdString( "* 0 h " + heatmap.encode() + "\n" ) ) );
+    zoom( 5000.0, 47.125, 27.125 );
+    QVERIFY( are_written() );
+    zoom( 5000.0, 47.375, 27.125 ); // no value
+    QVERIFY( ! are_written() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the cell at a point, for the status bar
+void
+TestHeatmapPainter::statusText()
+{
+    Options & opt = Options::instance();
+    const auto text = [&]( const double x, const double y ) {
+        const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap();
+        return ( current
+                 ? HeatmapPainter::get_status_text( *current, rcsc::Vector2D( x, y ) )
+                 : QStringLiteral( "no heatmap" ) );
+    };
+    const QByteArray values = "* 0 h a 3 2 -30 -20 10 5 -0.5 20 v 1 nan 2.345 -0.0001 -0.5 20\n";
+    QVERIFY( openLines( values ) );
+    QCOMPARE( text( -25.0, -17.0 ), QString( "a: 1.000" ) );
+    QCOMPARE( text( -15.0, -17.0 ), QString( "a: -" ) );
+    QCOMPARE( text( -5.0, -12.0 ), QString( "a: 20.000" ) );
+    QCOMPARE( text( -31.0, -17.0 ), QString() );
+    QCOMPARE( text( -5.0, -9.0 ), QString() );
+    // too small for the decimal places
+    QCOMPARE( text( -25.0, -12.0 ), QString( "a: -0.0001" ) );
+
+    opt.setHeatmapDecimals( 1 );
+    QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2.3" ) );
+    opt.setShowHeatmapNumbers( true );
+    QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2:2.3" ) );
+    QCOMPARE( text( -15.0, -17.0 ), QString( "a: 1:-" ) );
+
+    // the index numbers are shown even if they are not on the field
+    opt.setShowHeatmapNumbers( false );
+    QVERIFY( openLines( values + "* 0 h a#index 3 2 -30 -20 10 5 -11 120 v 7 8 nan 10 -11 120\n" ) );
+    QCOMPARE( text( -15.0, -12.0 ), QString( "a: -11:-0.5" ) );
+    QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2.3" ) );
+
+    // the point is that of the canvas: the cell drawn there
+    opt.toggleReverseSide();
+    QCOMPARE( text( 25.0, 17.0 ), QString( "a: 7:1.0" ) );
+    QCOMPARE( text( -25.0, -17.0 ), QString() );
+}
+
+/*-------------------------------------------------------------------*/
 //! the lines of the field are not changed by the heatmap (S5)
 void
 TestHeatmapPainter::underLines()
 {
-    QTemporaryDir dir;
-    QFile file( dir.path() + "/whole_field.txt" );
-    QVERIFY( file.open( QIODevice::WriteOnly ) );
-    file.write( "* 0 h a 2 1 -60 -40 60 80 1 2 v 1.5 2\n" );
-    file.close();
-    std::string error;
-    QVERIFY2( M_main_data.openHeatmap( file.fileName().toStdString(), &error ), error.c_str() );
+    QVERIFY( openLines( "* 0 h a 2 1 -60 -40 60 80 1 2 v 1.5 2\n" ) );
 
     const QImage image = render( 0 );
     Options::instance().setHeatmapName( "unknown" );
@@ -629,21 +1177,25 @@ TestHeatmapPainter::withoutLog()
 void
 TestHeatmapPainter::brokenData()
 {
-    QTemporaryDir dir;
-    QFile file( dir.path() + "/broken.txt" );
-    QVERIFY( file.open( QIODevice::WriteOnly ) );
-    file.write( "1 0 h a 1 1 0 0 5 5 1 2 v 2\n"
-                "2 0 h a 1 1 0 0 5 5 1 2 v 2 2\n"
-                "4 0 h a 1 1 0 0 5 5 1 2 v 2\n" );
-    file.close();
-    std::string error;
-    QVERIFY2( M_main_data.openHeatmap( file.fileName().toStdString(), &error ), error.c_str() );
+    QVERIFY( openLines( "1 0 h a 1 1 0 0 5 5 1 2 v 2\n"
+                        "2 0 h a 1 1 0 0 5 5 1 2 v 2 2\n"
+                        "4 0 h a 1 1 0 0 5 5 1 2 v 2\n"
+                        // the index numbers of another grid, and broken ones: the values are drawn
+                        "* 0 h b 1 1 0 0 5 5 1 2 v 2\n"
+                        "* 0 h b#index 2 1 0 0 5 5 1 2 v 1 2\n"
+                        "* 0 h c 1 1 0 0 5 5 1 2 v 2\n"
+                        "* 0 h c#index 1 1 0 0 5 5 1 2 v 1 2\n" ) );
 
     FieldCanvas canvas( M_main_data );
     const QPoint p = pixel( 2.5, 2.5 );
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( p ), blended( qRgb( 255, 0, 0 ) ) );
     COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( p ), DrawConfig::instance().fieldBrush().color() );
     COMPARE_COLOR( canvas.renderFrame( 2, SIZE, 1.0 ).pixelColor( p ), blended( qRgb( 255, 0, 0 ) ) );
+    for ( const char * name : { "b", "c" } )
+    {
+        Options::instance().setHeatmapName( name );
+        COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( p ), blended( qRgb( 255, 0, 0 ) ) );
+    }
 }
 
 /*-------------------------------------------------------------------*/

@@ -55,6 +55,9 @@
 #include "field_canvas.h"
 #include "frame_image.h"
 #include "formation_editor_window.h"
+#include "heatmap_painter.h"
+#include "heatmap_settings.h"
+#include "heatmap_window.h"
 #include "monitor_client.h"
 #include "monitor_transport.h"
 #include "label_editor_window.h"
@@ -187,6 +190,7 @@ MainWindow::MainWindow()
       M_debug_message_window( nullptr ),
       M_export_dialog( nullptr ),
       M_export_ranges( new ExportRangeList( this ) ),
+      M_heatmap_window( nullptr ),
       M_monitor_client( nullptr ),
       M_debug_server( nullptr ),
       M_last_gamelog_dir( "" ),
@@ -491,6 +495,9 @@ MainWindow::readSettings()
     }
 
     settings.endGroup();
+
+    // The command line options overwrite some of them later. HeatmapWindow writes them.
+    HeatmapSettings::read();
 }
 
 /*-------------------------------------------------------------------*/
@@ -948,6 +955,13 @@ MainWindow::createActionsView()
     connect( M_show_view_config_dialog_act, SIGNAL( triggered() ),
              this, SLOT( showViewConfigDialog() ) );
     this->addAction( M_show_view_config_dialog_act );
+    //
+    M_show_heatmap_window_act = new QAction( tr( "Heatmap..." ), this );
+    M_show_heatmap_window_act->setObjectName( "show_heatmap_window" );
+    M_show_heatmap_window_act->setStatusTip( tr( "Choose the heatmap drawn on the field, and its colors, range and legend" ) );
+    connect( M_show_heatmap_window_act, &QAction::triggered,
+             this, &MainWindow::showHeatmapWindow );
+    this->addAction( M_show_heatmap_window_act );
 }
 
 
@@ -1598,6 +1612,9 @@ MainWindow::createMenuView()
     menu->addAction( M_show_detail_dialog_act );
 
     menu->addSeparator();
+    menu->addAction( M_show_heatmap_window_act );
+
+    menu->addSeparator();
     {
         QMenu * submenu = menu->addMenu( tr( "Qt Style" ) );
         const QList< QAction * > actions = M_style_act_group->actions();
@@ -1770,6 +1787,7 @@ MainWindow::createStatusBar()
     this->statusBar()->showMessage( tr( "Ready" ) );
 
     M_position_label = new QLabel( tr( "(0.0, 0.0)" ) );
+    M_position_label->setObjectName( "position" );
 
     int min_width = M_position_label->fontMetrics().horizontalAdvance(  tr( "(-60.0, -30.0)" ) ) + 16;
     M_position_label->setMinimumWidth( min_width );
@@ -1804,6 +1822,19 @@ MainWindow::createFieldCanvas()
 
     connect( M_field_canvas, SIGNAL( mouseMoved( const QPoint & ) ),
              this, SLOT( updatePositionLabel( const QPoint & ) ) );
+    // the value of the heatmap at the mouse changes with the frames
+    connect( this, &MainWindow::viewUpdated,
+             this, [this]()
+               {
+                   if ( M_mouse_point
+                        && Options::instance().showHeatmap()
+                        && ! Options::instance().heatmapName().empty() )
+                   {
+                       // the focus and the scale with which the field is going to be drawn
+                       M_main_data.updateViewState( M_field_canvas->width(), M_field_canvas->height() );
+                       updatePositionLabel( *M_mouse_point );
+                   }
+               } );
 
     connect( M_field_canvas, SIGNAL( dropBall( const QPoint & ) ),
              this, SLOT( dropBall( const QPoint & ) ) );
@@ -2670,6 +2701,10 @@ MainWindow::openHeatmap( const QString & file_path )
     }
 
     Options::instance().setHeatmapFile( file_path.toStdString() );
+    if ( M_heatmap_window )
+    {
+        M_heatmap_window->updateNames();
+    }
     this->statusBar()->showMessage( tr( "Heatmap: %1" ).arg( QString::fromStdString( Options::instance().heatmapName() ) ), 3000 );
     M_field_canvas->update();
 }
@@ -3331,6 +3366,29 @@ MainWindow::showViewConfigDialog()
 
  */
 void
+MainWindow::showHeatmapWindow()
+{
+    if ( ! M_heatmap_window )
+    {
+        M_heatmap_window = new HeatmapWindow( M_main_data, this );
+        M_heatmap_window->setObjectName( "heatmap_window" );
+        connect( M_heatmap_window, &HeatmapWindow::openRequested,
+                 this, [this]() { openHeatmap(); } );
+        connect( M_heatmap_window, &HeatmapWindow::configured,
+                 M_field_canvas, QOverload<>::of( &QWidget::update ) );
+        connect( this, &MainWindow::viewUpdated,
+                 M_heatmap_window, &HeatmapWindow::updateState );
+    }
+    M_heatmap_window->show();
+    M_heatmap_window->raise();
+    M_heatmap_window->activateWindow();
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
 MainWindow::showFormationEditorWindow()
 {
     if ( M_formation_editor_window )
@@ -3752,6 +3810,8 @@ MainWindow::receiveMonitorPacket()
 void
 MainWindow::updatePositionLabel( const QPoint & point )
 {
+    M_mouse_point = point;
+
     if ( M_position_label
          && statusBar()
          && statusBar()->isVisible() )
@@ -3762,7 +3822,16 @@ MainWindow::updatePositionLabel( const QPoint & point )
         char buf[128];
         snprintf( buf, 128, "(%.2f, %.2f)", x, y );
 
-        M_position_label->setText( QString::fromLatin1( buf ) );
+        QString text = QString::fromLatin1( buf );
+        if ( const std::optional< MainData::CurrentHeatmap > heatmap = M_main_data.getCurrentHeatmap() )
+        {
+            const QString value = HeatmapPainter::get_status_text( *heatmap, rcsc::Vector2D( x, y ) );
+            if ( ! value.isEmpty() )
+            {
+                text = value + QStringLiteral( "  " ) + text;
+            }
+        }
+        M_position_label->setText( text );
     }
 }
 

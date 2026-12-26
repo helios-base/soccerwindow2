@@ -42,7 +42,22 @@
 #include "features_log.h"
 #include "mark_assignment_data.h"
 
+#include <rcsc/common/heatmap.h>
+
+#include <memory>
+#include <optional>
+
 class MainData {
+public:
+
+    //! the heatmap to be drawn in a frame, chosen by Options
+    struct CurrentHeatmap {
+        HeatmapHolder::Key key_; //!< who wrote it and its name
+        std::shared_ptr< const HeatmapHolder::Entry > entry_; //!< as it was written, with its time
+        std::shared_ptr< const rcsc::Heatmap > heatmap_; //!< its values and index numbers, or nullptr if the data are broken
+        rcsc::Heatmap::Range range_; //!< the values that decide the colors, by Options::heatmapRange()
+    };
+
 private:
 
     TrainerData M_trainer_data;
@@ -62,6 +77,9 @@ private:
     DrawDataHolder M_draw_data_holder;
 
     HeatmapHolder M_heatmap_holder;
+    // the last heatmap decoded by getCurrentHeatmap(), used again until another one is asked for
+    mutable std::shared_ptr< const HeatmapHolder::Entry > M_decoded_entry; //!< what M_decoded_heatmap was read from
+    mutable std::shared_ptr< const rcsc::Heatmap > M_decoded_heatmap; //!< nullptr if the data are broken
 
     // editor data
     std::shared_ptr< FormationEditData > M_formation_edit_data;
@@ -100,7 +118,8 @@ public:
     /*!
       \brief open a file of heatmaps (HeatmapHolder::openFile()), and choose
       the one to be drawn: if the file does not have that of
-      Options::heatmapName(), the first one in the file.
+      Options::heatmapName(), the first one in the file. It is shown even if
+      the heatmaps were hidden.
       The heatmaps are kept when another game log is opened.
       \param filepath the path of the file
       \param error set to the reason of the failure
@@ -162,6 +181,15 @@ public:
       {
           return M_heatmap_holder;
       }
+
+    /*!
+      \brief choose and decode the heatmap to be drawn in the current frame.
+      All of what shows the heatmap (the field, the legend, the status bar
+      and the window) uses this function (docs/plan/2026-12-25-00_heatmap.md S24).
+      \return nullopt if the heatmaps are hidden (Options::showHeatmap()), or
+      if there is no heatmap of the name and the time, or no value in any frame
+    */
+    std::optional< CurrentHeatmap > getCurrentHeatmap() const;
 
     void setFormationEditData( std::shared_ptr< FormationEditData > ptr )
       {

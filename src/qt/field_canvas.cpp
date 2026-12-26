@@ -661,6 +661,8 @@ FieldCanvas::draw( QPainter & painter )
         M_formation_editor_painter->draw( painter );
     }
 
+    M_heatmap_painter->drawLegend( painter );
+
     M_redraw_all = false;
 }
 

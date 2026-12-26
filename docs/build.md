@@ -253,7 +253,8 @@ The tests are:
 
 - `soccerwindow2_help` (CMake and Autotools): starts soccerwindow2 with `--help` and checks that no signal/slot connection error occurs.
 - `soccerwindow2_export` (CMake and Autotools): exports `test/data/head_v5.rcg` from the command line (`--export-images`, with one range and two ranges)
-  without a display, and checks the images, those with a heatmap, the exit status of a wrong option, and that `~/.soccerwindow2` is not written.
+  without a display, and checks the images, those with a heatmap (with the default settings, those saved in `~/.soccerwindow2`, and the options),
+  the exit status of a wrong option, and that `~/.soccerwindow2` is not written.
 - `check_icons` (CMake and Autotools): checks the icon files in `icons/` (see [icons.en.md](icons.en.md)). Inkscape is not needed.
 - `check_desktop_entry` (CMake and Autotools): checks the desktop entry with `desktop-file-validate` (skipped if it is not installed).
 - `gui_smoke` (CMake only, with Qt Test): opens the main window and the other windows and dialogs, and checks the signal/slot connections, the main shortcut keys, the color schemes, the icons, the tool buttons, the colors saved in the settings file, and the "Connect to ..." dialog.
@@ -295,12 +296,15 @@ The tests are:
   and the formats of `time` and `hear`.
 - `debug_log` (CMake only, with Qt Test): checks that the debug log files are read to the end of each cycle after lines longer than 8192 bytes,
   and that the lines of the heatmaps (the type `h`) are skipped.
-- `heatmap_holder` (CMake only, with Qt Test): checks the reading of the files of heatmaps ([heatmap.md](heatmap.md)): a file made by the
-  standard library of Python (`test/data/heatmap_python.txt`, made by `heatmap_python.py`), the times, the broken lines, the files that cannot
-  be used, and gzip.
+- `heatmap_holder` (CMake only, with Qt Test): checks the reading of the files of heatmaps ([heatmap.en.md](heatmap.en.md)): a file made by the
+  standard library of Python (`test/data/heatmap_python.txt`, made by `heatmap_python.py`), the times, the last heatmap before a time,
+  the numbers of the cells, the broken lines, the files that cannot be used, and gzip.
 - `heatmap_painter` (CMake only, with Qt Test): draws the heatmaps on the field and checks the colors of the pixels: the positions of the cells
-  (with the sides reversed, zoomed, and rotated), the cells not drawn, the heatmap of each frame, and that the lines are not hidden.
-  It also checks "File > Open Heatmap..." and `--heatmap-file`.
+  (with the sides reversed, zoomed, and rotated), the cells not drawn, the heatmap of each frame, the ranges of the colors, the smooth colors,
+  the legend, the border of the grid, the texts in the cells, and that the lines are not hidden.
+  It also checks the text of a cell for the status bar, "File > Open Heatmap..." and `--heatmap-file`.
+- `heatmap_window` (CMake only, with Qt Test): checks "View > Heatmap...": the choice of the heatmap, each option, the fixed range and its errors,
+  the settings saved in `~/.soccerwindow2` and read again (not those of the command line), and the value in the status bar at the mouse.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
