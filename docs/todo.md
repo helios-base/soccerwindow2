@@ -38,8 +38,9 @@
 - [ ] (2026-11-28) 表示やモードの切り替えの取り消し。(§8)
 - [ ] (2026-11-28) Ball Sync Move による移動の取り消し。(D1、§8)
 - [ ] (2026-11-28) データの選択 (一覧と番号) の取り消し。データの選択は、Player Auto Move がオンならフィールドの 1 組を上書きするが、取り消しの対象にしなかった。(D1、§8)
-- [ ] (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
+- [x] (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
   - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、LIB-02 の後の librcsc (2026-12-23、librcsc の PR https://github.com/helios-base/librcsc/pull/144 以降。`std::vector< std::string >` のオプション) も要るようになった。これも文書に書くだけにした。(S4、§8)
+  - (2026-12-26) `docs/plan/2026-12-25-00_heatmap.md` の Phase 2 とあわせて、CMake と `configure` が librcsc の版 (20261226.01 以降) を確かめるようにした。(S18、§4.2.2、https://github.com/helios-base/soccerwindow2/issues/134)
 
 ### マニュアルを書くときに見つけた点 (D10、S16)
 

@@ -23,7 +23,7 @@ For a quick start, see [README.md](../README.md).
 | Qt WebSockets | the same version as Qt | optional, for the WebSocket connection to rcssserver |
 | CMake | 3.16 or later | for the CMake build (recommended) |
 | Autoconf / Automake | | for the Autotools build |
-| librcsc | the latest version | https://github.com/helios-base/librcsc (the `develop` branch is the latest). 2026-12-23 (PR #144) or later is required |
+| librcsc | 20261226.01 or later | https://github.com/helios-base/librcsc (the `develop` branch is the latest). Both builds check the version (see [How librcsc is found](#how-librcsc-is-found)) |
 | zlib | | optional, to save game logs in gzip (gzip game logs are read by librcsc; see [How game logs are read](#how-game-logs-are-read)) |
 | libdeflate | | optional, for librcsc to read gzip game logs faster (see [How game logs are read](#how-game-logs-are-read)) |
 | ffmpeg | | optional, at run time: the videos of "File > Export Images / Video" ([export.md](export.md)), run as a program (`ffmpeg` on Ubuntu), with libx264 for H.264. The test of the videos (`ffmpeg_sink`) uses it if it is installed |
@@ -181,13 +181,24 @@ The CMake build looks for librcsc in the following order:
 The configuration shows which one is used, for example:
 
 ```
--- Found librcsc 2026 by librcscConfig.cmake:
+-- Found librcsc 20261226.02 by librcscConfig.cmake:
 --   librcsc_DIR=/home/user/.local/lib/cmake/librcsc
 --   library: /home/user/.local/lib/librcsc.so.20.0.0
 --   include directory: /home/user/.local/include
 ```
 
-or `Found librcsc by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
+or `Found librcsc 20261226.02 by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
+
+librcsc 20261226.01 or later is required. The configuration stops if the librcsc found is older, for example:
+
+```
+Could NOT find Librcsc: Found unsuitable version "20261225.01", but
+required is at least "20261226.01" (found
+/home/user/.local/lib/librcsc.so)
+```
+
+The version is `0` for a librcsc older than 20261225.01, which does not have the version in its header files.
+Update librcsc in that case ([librcsc](#librcsc)). `configure` of the Autotools build checks the same version.
 
 - `librcscConfig.cmake` is preferred to librcsc without it.
   For example, if librcsc is installed into `~/.local` by Autotools and into `~/local` by CMake, the one in `~/local` is used.
@@ -395,7 +406,8 @@ Configure options and variables:
 The Qt5 qmake of Ubuntu (`/usr/bin/qmake`) is managed by qtchooser.
 If Qt5 is not selected, set `QT_SELECT=qt5`.
 
-`configure` shows the directory where librcsc is found (`checking for the installation directory of librcsc... DIR`).
+`configure` shows the directory where librcsc is found (`checking for the installation directory of librcsc... DIR`),
+and stops if it is older than required (`checking whether librcsc is 20261226.01 or later... no`).
 It embeds the library path of librcsc in the executable (RPATH) and shows it
 (`checking for the library path of librcsc to embed (RPATH)... DIR/lib`), so `LD_LIBRARY_PATH` is not needed.
 `make check` runs the tests without adding librcsc to `LD_LIBRARY_PATH` in that case.

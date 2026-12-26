@@ -314,6 +314,9 @@ This file summarizes new features and major changes as they are merged.
     the classes used only by it, and the settings `evaluator_*` of `~/.soccerwindow2`
     (they are no longer read or written; those already in the file are left as they are).
   - New tests: `debug_server` and `debug_log`.
+- librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
+  https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
+  instead of an error of the compiler, if librcsc is older.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

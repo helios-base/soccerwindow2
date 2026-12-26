@@ -13,6 +13,9 @@
 #   Librcsc_FOUND
 #   Librcsc_LIBRARY
 #   Librcsc_INCLUDE_DIR
+#   Librcsc_VERSION      YYYYMMDD.NN, read from rcsc/version.h. It is 0 for a
+#                        librcsc older than 20261225.01, whose header does not
+#                        have the version, so any requested version rejects it.
 #
 # Imported target:
 #   librcsc::rcsc  the same name as the imported target of librcscConfig.cmake.
@@ -37,9 +40,25 @@ mark_as_advanced(
   Librcsc_LIBRARY
   )
 
+# the version in the installed header file
+unset(Librcsc_VERSION)
+if(Librcsc_INCLUDE_DIR)
+  set(Librcsc_VERSION 0)
+  if(EXISTS "${Librcsc_INCLUDE_DIR}/rcsc/version.h")
+    file(STRINGS "${Librcsc_INCLUDE_DIR}/rcsc/version.h" _librcsc_version_line
+      REGEX "^#define[ \t]+RCSC_VERSION_STRING[ \t]+\"[0-9.]+\""
+      )
+    if(_librcsc_version_line MATCHES "\"([0-9.]+)\"")
+      set(Librcsc_VERSION "${CMAKE_MATCH_1}")
+    endif()
+    unset(_librcsc_version_line)
+  endif()
+endif()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(Librcsc
   REQUIRED_VARS Librcsc_LIBRARY Librcsc_INCLUDE_DIR
+  VERSION_VAR Librcsc_VERSION
   )
 
 if(Librcsc_FOUND AND NOT TARGET librcsc::rcsc)
