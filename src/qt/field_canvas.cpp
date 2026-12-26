@@ -58,6 +58,7 @@
 #include "draw_data_painter.h"
 #include "features_log_painter.h"
 #include "formation_editor_painter.h"
+#include "heatmap_painter.h"
 
 #include "mark_assignment_painter.h"
 
@@ -119,6 +120,7 @@ FieldCanvas::FieldCanvas( MainData & main_data )
     //this->setAttribute( Qt::WA_PaintOnScreen );
 
     M_field_painter = std::make_shared< FieldPainter >();
+    M_heatmap_painter = std::make_shared< HeatmapPainter >( M_main_data );
     M_formation_editor_painter = std::make_shared< FormationEditorPainter >( M_main_data );
 
     createPainters();
@@ -642,8 +644,8 @@ FieldCanvas::draw( QPainter & painter )
     createPainters();
 
     M_field_painter->drawGround( painter );
-    // (a heatmap is to be drawn here, on the ground and under the lines:
-    // docs/plan/2026-12-25-00_heatmap.md S5)
+    // on the ground and under the lines (docs/plan/2026-12-25-00_heatmap.md S5)
+    M_heatmap_painter->draw( painter );
     M_field_painter->drawMarkings( painter );
 
     if ( M_main_data.getCurrentViewData() )

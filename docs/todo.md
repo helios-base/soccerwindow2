@@ -107,3 +107,4 @@
 - [ ] (2026-12-25) エージェントが書き込み中のデバッグログを、試合中に読むこと。試合中のヒートマップは、デバッグクライアントで受ける。(§8)
 - [ ] (2026-12-25) 全エージェントのデバッグログを一度に開くこと。今は、デバッグメッセージの窓で選んでいるエージェントのログだけを開く。(§8)
 - [ ] (2026-12-25) デバッグメッセージの窓のツールバー「FieldEvaluator Debug」(`DebugMessageWindow::createDebugEvaluatorToolBar()`) の名前を、中身に合わせて変えること。前身の評価の機能の名前のままで、今は `ActionSequenceSelector` を開くボタンだけがある。(§4.1.2)
+- [ ] (2026-12-26) `src/qt/mark_assignment_editor.cpp` の `SelectionToggleFilter::eventFilter()` が、表 (`QTableView`) が消される途中でも呼ばれ、すでに `QTableView` でなくなったオブジェクトのメンバ関数 `viewport()` を呼ぶ (未定義の動作。UndefinedBehaviorSanitizer を付けた `heatmap_painter` のテストで、メインウィンドウが消えるときに報告された)。前からある不具合で、ヒートマップとは関係がない。直すなら、表の `viewport()` をコンストラクタで覚えて比べるか、フィルタを表より先に外す。(§4.2.2)

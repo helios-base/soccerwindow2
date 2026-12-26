@@ -463,6 +463,76 @@ private slots:
           QCOMPARE( QFileInfo( tmp.filePath( "part-2-.mkv" ) ).size(), qint64( 160 * 120 * 4 * 2 ) );
       }
 
+    //! a heatmap in the images (docs/plan/2026-12-25-00_heatmap.md 4.2)
+    void heatmap()
+      {
+          const QString heatmaps = QStringLiteral( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt" );
+          Options & opt = Options::instance();
+          ExportBatch::Settings s;
+          QString error;
+          QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-file", heatmaps, "--heatmap", "frame" }, &s, &error ),
+                    qPrintable( error ) );
+          QCOMPARE( s.heatmap_file, heatmaps );
+          QCOMPARE( s.heatmap_name, QString( "frame" ) );
+          opt.setHeatmapFile( "" );
+          QVERIFY( ! readArgs( { "--export-images", "dir", "--heatmap", "frame" }, &s, &error ) );
+          QVERIFY2( error.contains( "give --heatmap-file FILE too" ), qPrintable( error ) );
+          opt.setHeatmapName( "" );
+
+          // the images of the cycles 1, 2 and 4 without a heatmap, and with each of them
+          QTemporaryDir tmp;
+          const auto images = [&]( const QString & dir, const QString & file, const QString & name ) {
+              ExportBatch::Settings settings;
+              settings.images = tmp.filePath( dir );
+              settings.width = 320;
+              settings.height = 240;
+              settings.heatmap_file = file;
+              settings.heatmap_name = name;
+              std::ostringstream log;
+              QList< QImage > result;
+              if ( ExportBatch( settings, log ).run( LOG ) != 0 )
+              {
+                  qWarning( "%s", log.str().c_str() );
+                  return result;
+              }
+              for ( int i = 0; i < 3; ++i )
+              {
+                  result << QImage( settings.images + QString( "/image-0000%1.png" ).arg( i ) );
+              }
+              return result;
+          };
+          const QList< QImage > none = images( "none", QString(), QString() );
+          const QList< QImage > first = images( "first", heatmaps, QString() );
+          const QList< QImage > whole = images( "whole", heatmaps, "whole" );
+          const QList< QImage > frame = images( "frame", heatmaps, "frame" );
+          QCOMPARE( none.size(), 3 );
+          QCOMPARE( first.size(), 3 );
+          QCOMPARE( frame.size(), 3 );
+          for ( int i = 0; i < 3; ++i )
+          {
+              QVERIFY( first[i] != none[i] );
+          }
+          QVERIFY( first == whole ); // the first one in the file
+          QVERIFY( frame[0] != none[0] );
+          QVERIFY( frame[1] != none[1] );
+          QVERIFY( frame[2] == none[2] ); // no heatmap of the cycle 4
+
+          // told, the exit code 1
+          s = ExportBatch::Settings();
+          s.images = tmp.filePath( "wrong" );
+          s.heatmap_file = heatmaps;
+          s.heatmap_name = "unknown";
+          std::ostringstream log;
+          QCOMPARE( ExportBatch( s, log ).run( LOG ), 1 );
+          QVERIFY2( log.str().find( "has no heatmap unknown: it has whole, frame, numbers, empty." ) != std::string::npos, log.str().c_str() );
+          s.heatmap_file = LOG;
+          std::ostringstream log2;
+          QCOMPARE( ExportBatch( s, log2 ).run( LOG ), 1 );
+          QVERIFY2( log2.str().find( "Could not read the heatmaps " ) != std::string::npos, log2.str().c_str() );
+          QVERIFY( ! QFile::exists( s.images ) );
+          opt.setHeatmapName( "" );
+      }
+
     //! what cannot be exported: told, the exit code 1
     void failures()
       {

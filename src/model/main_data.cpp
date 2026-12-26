@@ -54,6 +54,7 @@
 #include <rcsc/gz/gzfstream.h>
 #endif
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -230,6 +231,27 @@ bool
 MainData::openDrawData( const std::string & filepath )
 {
     return M_draw_data_holder.open( filepath );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+bool
+MainData::openHeatmap( const std::string & filepath,
+                       std::string * error )
+{
+    if ( ! M_heatmap_holder.openFile( filepath, error ) )
+    {
+        return false;
+    }
+
+    const std::vector< std::string > names = M_heatmap_holder.names( AgentID() );
+    if ( std::find( names.begin(), names.end(), Options::instance().heatmapName() ) == names.end() )
+    {
+        Options::instance().setHeatmapName( names.front() );
+    }
+    return true;
 }
 
 /*-------------------------------------------------------------------*/

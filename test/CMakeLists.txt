@@ -214,6 +214,23 @@ set_tests_properties(debug_server debug_log
   TIMEOUT 60
   )
 
+# the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.2): the files read by
+# HeatmapHolder, and the pixels drawn by HeatmapPainter, with
+# test/data/heatmap_python.txt (written by the standard library of Python)
+# and test/data/head_v5.rcg
+soccerwindow2_add_qt_test(heatmap_holder)
+soccerwindow2_add_qt_test(heatmap_painter)
+foreach(name heatmap_holder heatmap_painter)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(heatmap_holder heatmap_painter
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a

@@ -259,6 +259,13 @@ ExportBatch::readOptions( const Options & options,
     {
         s.ffmpeg = textOf( b.ffmpeg );
     }
+    s.heatmap_file = textOf( options.heatmapFile() );
+    s.heatmap_name = textOf( options.heatmapName() );
+    if ( s.heatmap_file.isEmpty() && ! s.heatmap_name.isEmpty() )
+    {
+        *error = QObject::tr( "--heatmap %1: give --heatmap-file FILE too." ).arg( s.heatmap_name );
+        return false;
+    }
     return true;
 }
 
@@ -450,6 +457,28 @@ ExportBatch::run( const QString & game_log )
         return fail( QObject::tr( "Could not read the game log %1." ).arg( game_log ) );
     }
     const ViewHolder & holder = M_main_data.viewHolder();
+
+    // the heatmap to draw (docs/plan/2026-12-25-00_heatmap.md 4.2)
+    if ( ! s.heatmap_file.isEmpty() )
+    {
+        const std::string name = s.heatmap_name.toStdString();
+        Options::instance().setHeatmapName( name );
+        std::string why;
+        if ( ! M_main_data.openHeatmap( QFile::encodeName( s.heatmap_file ).toStdString(), &why ) )
+        {
+            return fail( QObject::tr( "Could not read the heatmaps %1: %2." ).arg( s.heatmap_file, QString::fromStdString( why ) ) );
+        }
+        if ( ! name.empty() && Options::instance().heatmapName() != name )
+        {
+            QStringList names;
+            for ( const std::string & n : M_main_data.heatmapHolder().names( AgentID() ) )
+            {
+                names << QString::fromStdString( n );
+            }
+            return fail( QObject::tr( "%1 has no heatmap %2: it has %3." )
+                         .arg( s.heatmap_file, s.heatmap_name, names.join( QStringLiteral( ", " ) ) ) );
+        }
+    }
 
     // the ranges, and the frames of their images
     std::vector< NamedRange > ranges;

@@ -20,6 +20,7 @@ libsoccerwindow2_model_a_SOURCES = \
 	formation_edit_history.cpp \
 	game_event_holder.cpp \
 	game_event_log_parser.cpp \
+	heatmap_holder.cpp \
 	main_data.cpp \
 	mark_assignment_data.cpp \
 	mark_cost_features_log.cpp \
@@ -50,6 +51,7 @@ noinst_HEADERS = \
 	game_event.h \
 	game_event_holder.h \
 	game_event_log_parser.h \
+	heatmap_holder.h \
 	main_data.h \
 	mark_assignment_data.h \
 	mark_cost_features_log.h \

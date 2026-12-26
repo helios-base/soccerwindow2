@@ -124,6 +124,7 @@ private:
     QAction * M_open_debug_view_act;
     QAction * M_save_debug_view_act;
     QAction * M_open_draw_data_act;
+    QAction * M_open_heatmap_act;
     QAction * M_save_image_act; //!< File > Save Image of This Frame
     QAction * M_export_act; //!< File > Export Images / Video > Open the Export Dialog: enabled with frames, not connected
     QAction * M_mark_start_act; //!< File > Export Images / Video > Start the Range Here ([)
@@ -314,6 +315,7 @@ private:
     void showConnectionFailure( const QString & reason );
 
     void openDrawData( const QString & file_path );
+    void openHeatmap( const QString & file_path );
 
 private slots:
 
@@ -323,6 +325,7 @@ private slots:
     void openDebugView();
     void saveDebugView();
     void openDrawData();
+    void openHeatmap();
     void saveImage();
     // QWidget::close() is used as a quit action's slot.
 

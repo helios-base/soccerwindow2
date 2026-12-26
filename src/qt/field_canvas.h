@@ -54,6 +54,7 @@ class MainData;
 class PainterInterface;
 class FieldPainter;
 class FormationEditorPainter;
+class HeatmapPainter;
 
 //! main soccer field canvas class
 class FieldCanvas
@@ -83,6 +84,7 @@ private:
 
     int M_paint_style;
     std::shared_ptr< FieldPainter > M_field_painter;
+    std::shared_ptr< HeatmapPainter > M_heatmap_painter;
 
     std::vector< std::shared_ptr< PainterInterface > > M_painters;
 

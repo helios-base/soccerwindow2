@@ -289,6 +289,21 @@ MainWindow::init()
         openDrawData( QString::fromStdString( Options::instance().drawDataFile() ) );
     }
 
+    if ( ! Options::instance().heatmapFile().empty() )
+    {
+        const QString name = QString::fromStdString( Options::instance().heatmapName() );
+        openHeatmap( QString::fromStdString( Options::instance().heatmapFile() ) );
+        const QString chosen = QString::fromStdString( Options::instance().heatmapName() );
+        if ( ! name.isEmpty()
+             && chosen != name )
+        {
+            QMessageBox::warning( this,
+                                  tr( "Warning" ),
+                                  tr( "The heatmap [%1] is not in the file. [%2] is drawn." ).arg( name, chosen ),
+                                  QMessageBox::Ok, QMessageBox::NoButton );
+        }
+    }
+
     if ( ! Options::instance().gameLogFilePath().empty() )
     {
         //openRCG( QString::fromStdString( Options::instance().gameLogFilePath() ) );
@@ -633,6 +648,14 @@ MainWindow::createActionsFile()
     M_open_draw_data_act->setStatusTip( tr( "Open draw data file" ) );
     connect( M_open_draw_data_act, SIGNAL( triggered() ), this, SLOT( openDrawData() ) );
     this->addAction( M_open_draw_data_act );
+    //
+    M_open_heatmap_act = new QAction( UIIcon::fromName( "open_rcg" ),
+                                      tr( "Open Heatmap..." ), this );
+    M_open_heatmap_act->setObjectName( "open_heatmap" );
+    M_open_heatmap_act->setStatusTip( tr( "Open a file of heatmaps, drawn on the field." ) );
+    connect( M_open_heatmap_act, &QAction::triggered,
+             this, [this]() { openHeatmap(); } );
+    this->addAction( M_open_heatmap_act );
     //
     M_save_image_act = new QAction( tr( "Save Image of This Frame..." ), this );
     M_save_image_act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_I ) );
@@ -1476,6 +1499,7 @@ MainWindow::createMenuFile()
 
     menu->addSeparator();
     menu->addAction( M_open_draw_data_act );
+    menu->addAction( M_open_heatmap_act );
 
     menu->addSeparator();
     menu->addAction( M_save_image_act );
@@ -2605,6 +2629,49 @@ MainWindow::openDrawData( const QString & file_path )
     {
         Options::instance().toggleShowDrawData();
     }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+MainWindow::openHeatmap()
+{
+    const std::string & last_file = Options::instance().heatmapFile();
+    const QString file_path = QFileDialog::getOpenFileName( this,
+                                                            tr( "Choose a file of heatmaps" ),
+                                                            ( last_file.empty()
+                                                              ? M_last_gamelog_dir
+                                                              : QString::fromStdString( last_file ) ),
+                                                            tr( "Heatmap files (*.txt *.log *.gz);;"
+                                                                "All files (*)" ) );
+    if ( ! file_path.isEmpty() )
+    {
+        openHeatmap( file_path );
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+MainWindow::openHeatmap( const QString & file_path )
+{
+    std::string error;
+    if ( ! M_main_data.openHeatmap( file_path.toStdString(), &error ) )
+    {
+        QMessageBox::critical( this,
+                               tr( "Error" ),
+                               tr( "Failed to read [%1]: %2" ).arg( file_path, QString::fromStdString( error ) ),
+                               QMessageBox::Ok, QMessageBox::NoButton );
+        return;
+    }
+
+    Options::instance().setHeatmapFile( file_path.toStdString() );
+    this->statusBar()->showMessage( tr( "Heatmap: %1" ).arg( QString::fromStdString( Options::instance().heatmapName() ) ), 3000 );
+    M_field_canvas->update();
 }
 
 /*-------------------------------------------------------------------*/

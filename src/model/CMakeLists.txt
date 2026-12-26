@@ -16,6 +16,7 @@ add_library(model STATIC
   formation_edit_history.cpp
   game_event_holder.cpp
   game_event_log_parser.cpp
+  heatmap_holder.cpp
   main_data.cpp
   mark_assignment_data.cpp
   mark_cost_features_log.cpp

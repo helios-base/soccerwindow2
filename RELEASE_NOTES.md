@@ -314,6 +314,15 @@ This file summarizes new features and major changes as they are merged.
     the classes used only by it, and the settings `evaluator_*` of `~/.soccerwindow2`
     (they are no longer read or written; those already in the file are left as they are).
   - New tests: `debug_server` and `debug_log`.
+- Heatmaps (2026-12-26, `docs/plan/2026-12-25-00_heatmap.md`):
+  - "File > Open Heatmap..." and the command line option `--heatmap-file FILE` read a file of heatmaps (values on a grid, such as
+    the result of an analysis) and draw one of them on the field, under the lines and the players. `--heatmap NAME` chooses it by its name.
+  - A heatmap is of the whole game or of a cycle. Those of the cycles follow the replay, with the same range of the colors in all the frames.
+  - The low values, up to 25 % of the range, are faded into the ground, so that a cloud of probabilities has no dark edge.
+  - The exported images and videos have the heatmap too, also with `--export-images` and `--export-video` on the command line.
+  - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
+    `docs/heatmap.md` (in Japanese) describes the format, with examples.
+  - New tests: `heatmap_holder` and `heatmap_painter`.
 - librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
   https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
   instead of an error of the compiler, if librcsc is older.

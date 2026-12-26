@@ -140,6 +140,10 @@ Options::Options()
       M_show_team_graphic( true ),
       M_show_flags( false ),
       M_show_draw_data( true ),
+      M_heatmap_name( "" ),
+      M_heatmap_colors( HEATMAP_INFERNO ),
+      M_heatmap_opacity( 0.8 ),
+      M_heatmap_fade( 0.25 ),
       M_show_grid_coord( true ),
       M_grid_step( 0 ),
       M_show_ball( true ),
@@ -203,6 +207,7 @@ Options::Options()
       M_intercept_decision_file( "intercept_decision.csv" ),
       M_intercept_evaluate_file( "intercept_evaluate.csv" ),
       M_draw_data_file( "" ),
+      M_heatmap_file( "" ),
       // other options
       M_monitor_client_mode( false ),
       M_mouse_measure_mode( MEASURE_BALL_MOVE ),
@@ -682,6 +687,12 @@ Options::parseCmdLine( int argc,
         ( "draw-data-file", "",
           &M_draw_data_file,
           "the path to an additiona draw data file")
+        ( "heatmap-file", "",
+          &M_heatmap_file,
+          "the path to a file of heatmaps, drawn on the field (docs/heatmap.md)." )
+        ( "heatmap", "",
+          &M_heatmap_name,
+          "the name of the heatmap to be drawn (default: the first one in the file)." )
         ;
 
     rcsc::CmdLineParser parser( argc, argv );

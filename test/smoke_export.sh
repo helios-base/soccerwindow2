@@ -14,6 +14,7 @@
 #   - two ranges (--export-range given twice, also as --name=value) are
 #     written each in its own directory, by --export-image-prefix and
 #     --export-image-format,
+#   - a heatmap (--heatmap-file and --heatmap) is drawn in the images,
 #   - an option of the export without --export-video or --export-images
 #     exits with status 1 and tells why on the standard error, and
 #   - ~/.soccerwindow2 is not written.
@@ -91,6 +92,16 @@ run ranges 0 --export-images "$tmpdir/ranges" --export-range=-1 --export-range 2
 expect_files ranges "$tmpdir/ranges" -1 2-
 expect_files ranges "$tmpdir/ranges/-1" shot-00000.jpg
 expect_files ranges "$tmpdir/ranges/2-" shot-00000.jpg shot-00001.jpg
+
+# a heatmap in the images: the first image differs from that without it
+heatmaps="$(dirname "$game_log")/heatmap_python.txt"
+run heatmap 0 --export-images "$tmpdir/heatmap" --export-size 320x240 \
+    --heatmap-file "$heatmaps" --heatmap frame "$game_log"
+expect_files heatmap "$tmpdir/heatmap" image-00000.png image-00001.png image-00002.png
+if cmp -s "$tmpdir/images/image-00000.png" "$tmpdir/heatmap/image-00000.png"; then
+    echo "FAIL: heatmap: the image is the same as that without the heatmap" >&2
+    result=1
+fi
 
 run wrong 1 --export-fps 30 "$game_log"
 if ! grep -q 'soccerwindow2: --export-fps is an option of the export' "$tmpdir/wrong.err"; then

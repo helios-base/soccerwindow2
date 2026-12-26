@@ -37,6 +37,7 @@
 #include "view_holder.h"
 #include "action_sequence_description.h"
 #include "draw_data_holder.h"
+#include "heatmap_holder.h"
 #include "formation_edit_data.h"
 #include "features_log.h"
 #include "mark_assignment_data.h"
@@ -59,6 +60,8 @@ private:
     std::shared_ptr< const ActionSequenceHolder > M_action_sequence_holder;
 
     DrawDataHolder M_draw_data_holder;
+
+    HeatmapHolder M_heatmap_holder;
 
     // editor data
     std::shared_ptr< FormationEditData > M_formation_edit_data;
@@ -94,6 +97,17 @@ public:
 
     bool openDrawData( const std::string & filepath );
 
+    /*!
+      \brief open a file of heatmaps (HeatmapHolder::openFile()), and choose
+      the one to be drawn: if the file does not have that of
+      Options::heatmapName(), the first one in the file.
+      The heatmaps are kept when another game log is opened.
+      \param filepath the path of the file
+      \param error set to the reason of the failure
+      \return false if there is no heatmap to use in the file. Nothing is changed.
+    */
+    bool openHeatmap( const std::string & filepath,
+                      std::string * error );
 
     bool receiveMonitorPacket( const char * message,
                                const int client_version );
@@ -142,6 +156,11 @@ public:
     const DrawDataHolder & drawDataHolder() const
       {
           return M_draw_data_holder;
+      }
+
+    const HeatmapHolder & heatmapHolder() const
+      {
+          return M_heatmap_holder;
       }
 
     void setFormationEditData( std::shared_ptr< FormationEditData > ptr )

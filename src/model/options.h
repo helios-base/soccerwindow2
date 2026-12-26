@@ -83,6 +83,14 @@ public:
         MEASURE_PLAYER_MOVE,
     };
 
+    //! the colors of the values of the heatmaps, from the minimum to the maximum
+    enum HeatmapColors {
+        HEATMAP_THERMO, //!< black, blue, light blue, green, yellow and red
+        HEATMAP_INFERNO, //!< black, purple, orange and light yellow: always getting lighter
+        HEATMAP_RED, //!< light yellow, orange and dark red: always getting darker
+        HEATMAP_BLUE_RED, //!< blue for the negative values, white at 0, and red for the positive values
+    };
+
     //! color scheme of the widgets
     enum UIColorScheme {
         UI_COLOR_SCHEME_LIGHT, //!< the light palette
@@ -222,6 +230,10 @@ private:
     bool M_show_team_graphic;
     bool M_show_flags; // no cmd line option
     bool M_show_draw_data; // no cmd line option
+    std::string M_heatmap_name; //!< the name of the heatmap to be drawn
+    HeatmapColors M_heatmap_colors; // no cmd line option
+    double M_heatmap_opacity; // no cmd line option
+    double M_heatmap_fade; // no cmd line option
     bool M_show_grid_coord; // no cmd line option
     int M_grid_step; // no cmd line option
 
@@ -318,6 +330,7 @@ private:
     std::string M_intercept_evaluate_file;
 
     std::string M_draw_data_file;
+    std::string M_heatmap_file;
 
     // flag variable. if true, soccerwindow2 is a monitor client mode
     bool M_monitor_client_mode; // no cmd line option
@@ -667,6 +680,22 @@ public:
     void toggleShowDrawData() { M_show_draw_data = ! M_show_draw_data; }
     bool showDrawData() const { return M_show_draw_data; }
 
+    //! the name of the heatmap to be drawn (docs/plan/2026-12-25-00_heatmap.md D3)
+    void setHeatmapName( const std::string & name ) { M_heatmap_name = name; }
+    const std::string & heatmapName() const { return M_heatmap_name; }
+
+    void setHeatmapColors( const HeatmapColors value ) { M_heatmap_colors = value; }
+    HeatmapColors heatmapColors() const { return M_heatmap_colors; }
+
+    //! from 0 (transparent) to 1 (opaque)
+    void setHeatmapOpacity( const double value ) { M_heatmap_opacity = std::clamp( value, 0.0, 1.0 ); }
+    double heatmapOpacity() const { return M_heatmap_opacity; }
+
+    //! the part of the range of the values, from its minimum, that is faded into the ground:
+    //! from 0 (not faded) to 1 (all of the range). Not used for HEATMAP_BLUE_RED.
+    void setHeatmapFade( const double value ) { M_heatmap_fade = std::clamp( value, 0.0, 1.0 ); }
+    double heatmapFade() const { return M_heatmap_fade; }
+
     //
 
     void toggleEnlargeMode() { M_enlarge_mode = ! M_enlarge_mode; }
@@ -800,6 +829,8 @@ public:
     const std::string & interceptDecisionFile() const { return M_intercept_decision_file; }
     const std::string & interceptEvaluateFile() const { return M_intercept_evaluate_file; }
     const std::string & drawDataFile() const { return M_draw_data_file; }
+    void setHeatmapFile( const std::string & path ) { M_heatmap_file = path; }
+    const std::string & heatmapFile() const { return M_heatmap_file; }
 
     //
     // mouse measure

@@ -156,6 +156,18 @@ Use `--export-images DIR` for images instead, and see "Export Options" of `socce
 See [docs/export.md](docs/export.md) for the details: the export dialog, the options of the command line,
 the sizes of the files, and recipes of ffmpeg to edit the videos.
 
+### Heatmaps
+
+"File > Open Heatmap..." draws a heatmap (values on a grid, such as the result of an analysis) on the field, under the lines and the players.
+A file can have a heatmap of the whole game and those of each cycle, and is written by a few lines of Python.
+It can also be opened from the command line, and is drawn in the exported images and videos too:
+
+```
+soccerwindow2 --heatmap-file heatmaps.txt game.rcg.gz
+```
+
+See [docs/heatmap.md](docs/heatmap.md) (in Japanese) for the format of the file and examples in Python and C++.
+
 ### Formation editor
 
 "Editor > Formation Editor" (Ctrl+Alt+F) opens the formation editor.
