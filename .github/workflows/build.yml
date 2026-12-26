@@ -219,7 +219,7 @@ jobs:
         run: |
           set -o pipefail
           CMAKE_ARGS=-DCMAKE_DISABLE_FIND_PACKAGE_librcsc=ON ./cmake-helper.sh configure qt${{ matrix.qt }} | tee "$RUNNER_TEMP/configure-fallback.log"
-          grep -q 'Found librcsc by cmake/FindLibrcsc.cmake' "$RUNNER_TEMP/configure-fallback.log"
+          grep -q 'Found librcsc .* by cmake/FindLibrcsc.cmake' "$RUNNER_TEMP/configure-fallback.log"
           ./cmake-helper.sh test qt${{ matrix.qt }}
 
       # Autotools (librcsc in ~/local is found by configure)
