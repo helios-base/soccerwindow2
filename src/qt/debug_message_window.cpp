@@ -520,6 +520,9 @@ DebugMessageWindow::createActions()
     M_clear_data_act->setStatusTip( tr( "Clear all data" ) );
     connect( M_clear_data_act, SIGNAL( triggered() ),
              this, SLOT( clearAll() ) );
+    // not in clearAll(), which is also called while a game log is being opened
+    connect( M_clear_data_act, SIGNAL( triggered() ),
+             this, SIGNAL( configured() ) );
 
     //////////////////////////////////////////////
     // cycle control
@@ -981,7 +984,11 @@ DebugMessageWindow::openDebugLogDir( const rcsc::SideID side,
                                          M_tab_widget->currentIndex() + 1,
                                          dir_path ) )
         {
-            return syncCycle();
+            const bool is_synchronized = syncCycle();
+            // the field and the window of the heatmaps show the cycle read
+            // (docs/plan/2026-12-25-00_heatmap.md 4.4)
+            emit configured();
+            return is_synchronized;
         }
     }
     else if ( side == rcsc::RIGHT )
@@ -1002,7 +1009,11 @@ DebugMessageWindow::openDebugLogDir( const rcsc::SideID side,
                                          M_tab_widget->currentIndex() + 1,
                                          dir_path ) )
         {
-            return syncCycle();
+            const bool is_synchronized = syncCycle();
+            // the field and the window of the heatmaps show the cycle read
+            // (docs/plan/2026-12-25-00_heatmap.md 4.4)
+            emit configured();
+            return is_synchronized;
         }
     }
 

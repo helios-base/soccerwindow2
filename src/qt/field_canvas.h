@@ -84,7 +84,7 @@ private:
 
     int M_paint_style;
     std::shared_ptr< FieldPainter > M_field_painter;
-    std::shared_ptr< HeatmapPainter > M_heatmap_painter;
+    std::vector< std::shared_ptr< HeatmapPainter > > M_heatmap_painters; //!< of each Options::HeatmapSource, from the bottom
 
     std::vector< std::shared_ptr< PainterInterface > > M_painters;
 

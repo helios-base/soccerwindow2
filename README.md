@@ -162,6 +162,8 @@ the sizes of the files, and recipes of ffmpeg to edit the videos.
 A file can have a heatmap of the whole game and those of each cycle, and is written by a few lines of Python.
 "View > Heatmap..." chooses the one to draw, and its colors, their range, the legend, and the values written in the cells.
 The value of the cell at the mouse is shown in the status bar.
+The heatmaps that an agent wrote in its debug log are drawn too, as the figures in the log are: those of the cycle read by "Debug > Debug Message".
+They are chosen and set separately from those of the file, and both can be shown at the same time.
 A file can also be opened from the command line, and the heatmap is drawn in the exported images and videos too:
 
 ```

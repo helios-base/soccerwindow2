@@ -76,6 +76,8 @@
 
 #include <rcsc/common/server_param.h>
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <iostream>
 #include <sstream>
@@ -295,9 +297,10 @@ MainWindow::init()
 
     if ( ! Options::instance().heatmapFile().empty() )
     {
-        const QString name = QString::fromStdString( Options::instance().heatmapName() );
+        const Options::HeatmapOptions & heatmap = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE );
+        const QString name = QString::fromStdString( heatmap.name_ );
         openHeatmap( QString::fromStdString( Options::instance().heatmapFile() ) );
-        const QString chosen = QString::fromStdString( Options::instance().heatmapName() );
+        const QString chosen = QString::fromStdString( heatmap.name_ );
         if ( ! name.isEmpty()
              && chosen != name )
         {
@@ -1822,19 +1825,8 @@ MainWindow::createFieldCanvas()
 
     connect( M_field_canvas, SIGNAL( mouseMoved( const QPoint & ) ),
              this, SLOT( updatePositionLabel( const QPoint & ) ) );
-    // the value of the heatmap at the mouse changes with the frames
     connect( this, &MainWindow::viewUpdated,
-             this, [this]()
-               {
-                   if ( M_mouse_point
-                        && Options::instance().showHeatmap()
-                        && ! Options::instance().heatmapName().empty() )
-                   {
-                       // the focus and the scale with which the field is going to be drawn
-                       M_main_data.updateViewState( M_field_canvas->width(), M_field_canvas->height() );
-                       updatePositionLabel( *M_mouse_point );
-                   }
-               } );
+             this, &MainWindow::updateHeatmapViews );
 
     connect( M_field_canvas, SIGNAL( dropBall( const QPoint & ) ),
              this, SLOT( dropBall( const QPoint & ) ) );
@@ -2701,11 +2693,9 @@ MainWindow::openHeatmap( const QString & file_path )
     }
 
     Options::instance().setHeatmapFile( file_path.toStdString() );
-    if ( M_heatmap_window )
-    {
-        M_heatmap_window->updateNames();
-    }
-    this->statusBar()->showMessage( tr( "Heatmap: %1" ).arg( QString::fromStdString( Options::instance().heatmapName() ) ), 3000 );
+    updateHeatmapViews();
+    const std::string & name = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE ).name_;
+    this->statusBar()->showMessage( tr( "Heatmap: %1" ).arg( QString::fromStdString( name ) ), 3000 );
     M_field_canvas->update();
 }
 
@@ -3376,8 +3366,6 @@ MainWindow::showHeatmapWindow()
                  this, [this]() { openHeatmap(); } );
         connect( M_heatmap_window, &HeatmapWindow::configured,
                  M_field_canvas, QOverload<>::of( &QWidget::update ) );
-        connect( this, &MainWindow::viewUpdated,
-                 M_heatmap_window, &HeatmapWindow::updateState );
     }
     M_heatmap_window->show();
     M_heatmap_window->raise();
@@ -3808,6 +3796,39 @@ MainWindow::receiveMonitorPacket()
 
  */
 void
+MainWindow::updateHeatmapViews()
+{
+    const bool is_value_shown = M_mouse_point
+        && std::any_of( std::begin( Options::HEATMAP_SOURCES ), std::end( Options::HEATMAP_SOURCES ),
+                        []( const Options::HeatmapSource source )
+                          {
+                              const Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( source );
+                              return opt.is_shown_ && ! opt.name_.empty();
+                          } );
+    if ( ! is_value_shown
+         && ! M_heatmap_window )
+    {
+        return;
+    }
+
+    // the focus, the scale and the agent with which the field is going to be drawn
+    M_main_data.updateViewState( M_field_canvas->width(), M_field_canvas->height() );
+
+    if ( is_value_shown )
+    {
+        updatePositionLabel( *M_mouse_point );
+    }
+    if ( M_heatmap_window )
+    {
+        M_heatmap_window->updateState();
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
 MainWindow::updatePositionLabel( const QPoint & point )
 {
     M_mouse_point = point;
@@ -3822,16 +3843,18 @@ MainWindow::updatePositionLabel( const QPoint & point )
         char buf[128];
         snprintf( buf, 128, "(%.2f, %.2f)", x, y );
 
-        QString text = QString::fromLatin1( buf );
-        if ( const std::optional< MainData::CurrentHeatmap > heatmap = M_main_data.getCurrentHeatmap() )
+        // the values of the heatmaps of all the sources, and the point
+        QStringList texts;
+        for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
         {
-            const QString value = HeatmapPainter::get_status_text( *heatmap, rcsc::Vector2D( x, y ) );
-            if ( ! value.isEmpty() )
+            if ( const std::optional< MainData::CurrentHeatmap > heatmap = M_main_data.getCurrentHeatmap( source ) )
             {
-                text = value + QStringLiteral( "  " ) + text;
+                texts << HeatmapPainter::get_status_text( *heatmap, rcsc::Vector2D( x, y ) );
             }
         }
-        M_position_label->setText( text );
+        texts << QString::fromLatin1( buf );
+        texts.removeAll( QString() );
+        M_position_label->setText( texts.join( QStringLiteral( "  " ) ) );
     }
 }
 

@@ -118,31 +118,30 @@ get_canvas_rect( const rcsc::Heatmap & heatmap,
 QString
 get_cell_text( const int number,
                const double value,
-               const bool with_number,
-               const bool with_value )
+               const Options::HeatmapOptions & opt )
 {
     QString text;
-    if ( with_number
+    if ( opt.has_numbers_
          && number != rcsc::Heatmap::NO_INDEX )
     {
         text = QString::number( number );
     }
-    if ( with_value
+    if ( opt.has_values_
          && ! std::isnan( value ) )
     {
         if ( ! text.isEmpty() ) text += QLatin1Char( ':' );
-        text += HeatmapPainter::get_value_text( value, Options::instance().heatmapDecimals() );
+        text += HeatmapPainter::get_value_text( value, opt.decimals_ );
     }
     return text;
 }
 
 /*-------------------------------------------------------------------*/
-//! black or white, whichever is easier to read on a color of the image drawn on the ground
+//! black or white, whichever is easier to read on a color of the image drawn on the ground by the opacity
 QColor
-get_text_color( const QRgb pixel )
+get_text_color( const QRgb pixel,
+                const double opacity )
 {
     const QRgb ground = DrawConfig::instance().fieldBrush().color().rgb();
-    const double opacity = Options::instance().heatmapOpacity();
     const double ground_rate = 1.0 - opacity * qAlpha( pixel ) / 255.0;
     // the pixel is premultiplied by its alpha
     const auto linear = [&]( const int color, const int ground_color ) {
@@ -163,8 +162,11 @@ get_text_color( const QRgb pixel )
 /*!
 
 */
-HeatmapPainter::HeatmapPainter( const MainData & main_data )
+HeatmapPainter::HeatmapPainter( const MainData & main_data,
+                                const Options::HeatmapSource source )
     : M_main_data( main_data ),
+      M_source( source ),
+      M_options( Options::instance().getHeatmapOptions( source ) ),
       M_style{ { 0.0, 0.0 }, Options::HEATMAP_THERMO, 0.0, false }
 {
 
@@ -261,6 +263,18 @@ HeatmapPainter::get_time_text( const rcsc::GameTime & time )
 
 */
 QString
+HeatmapPainter::get_agent_text( const AgentID & agent )
+{
+    const bool is_left = ( ( agent.side() == rcsc::LEFT ) != Options::instance().reverseSide() );
+    return ( is_left ? QStringLiteral( "left " ) : QStringLiteral( "right " ) )
+        + ( agent.unum() == 12 ? QStringLiteral( "coach" ) : QString::number( agent.unum() ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+QString
 HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
                                  const rcsc::Vector2D & pos )
 {
@@ -269,6 +283,7 @@ HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
         return QString();
     }
 
+    const Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( current.source_ );
     const rcsc::Heatmap & heatmap = *current.heatmap_;
     const std::optional< rcsc::Heatmap::Cell > cell = heatmap.cellAt( get_style( current ).rotated_ ? pos * -1.0 : pos );
     if ( ! cell )
@@ -277,7 +292,7 @@ HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
     }
 
     int number = heatmap.index( cell->col_, cell->row_ );
-    if ( Options::instance().showHeatmapNumbers()
+    if ( opt.has_numbers_
          && ! heatmap.hasIndex() )
     {
         number = heatmap.cellNumber( cell->col_, cell->row_ );
@@ -287,7 +302,7 @@ HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
     QString value_text = QStringLiteral( "-" ); // no value
     if ( ! std::isnan( value ) )
     {
-        value_text = get_value_text( value, Options::instance().heatmapDecimals() );
+        value_text = get_value_text( value, opt.decimals_ );
         if ( value != 0.0
              && value_text.toDouble() == 0.0 )
         {
@@ -296,7 +311,9 @@ HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
         }
     }
 
-    return QString::fromStdString( current.key_.name_ ) + QStringLiteral( ": " )
+    return QString::fromStdString( current.name_ )
+        + ( current.agent_.isNull() ? QString() : QStringLiteral( " (%1)" ).arg( get_agent_text( current.agent_ ) ) )
+        + QStringLiteral( ": " )
         + ( number == rcsc::Heatmap::NO_INDEX ? QString() : QString::number( number ) + QLatin1Char( ':' ) )
         + value_text;
 }
@@ -308,13 +325,13 @@ HeatmapPainter::get_status_text( const MainData::CurrentHeatmap & current,
 HeatmapPainter::Style
 HeatmapPainter::get_style( const MainData::CurrentHeatmap & current )
 {
-    const Options & opt = Options::instance();
+    const Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( current.source_ );
     // the heatmaps of an agent of the right team are written in its
     // coordinates, rotated by 180 degrees from those of the game log (S10)
-    return Style{ get_color_range( current.range_, opt.heatmapColors() ),
-                  opt.heatmapColors(),
-                  opt.heatmapFade(),
-                  ( current.key_.agent_.side() == rcsc::RIGHT ) != opt.reverseSide() };
+    return Style{ get_color_range( current.range_, opt.colors_ ),
+                  opt.colors_,
+                  opt.fade_,
+                  ( current.agent_.side() == rcsc::RIGHT ) != Options::instance().reverseSide() };
 }
 
 /*-------------------------------------------------------------------*/
@@ -324,7 +341,7 @@ HeatmapPainter::get_style( const MainData::CurrentHeatmap & current )
 void
 HeatmapPainter::draw( QPainter & painter )
 {
-    const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap();
+    const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap( M_source );
     if ( ! current
          || ! current->heatmap_ )
     {
@@ -340,20 +357,19 @@ HeatmapPainter::draw( QPainter & painter )
         M_image = make_image( *M_heatmap, style );
     }
 
-    const Options & opt = Options::instance();
     painter.save();
     painter.setRenderHint( QPainter::Antialiasing, false );
-    painter.setRenderHint( QPainter::SmoothPixmapTransform, opt.heatmapSmooth() );
-    painter.setOpacity( opt.heatmapOpacity() );
+    painter.setRenderHint( QPainter::SmoothPixmapTransform, M_options.is_smooth_ );
+    painter.setOpacity( M_options.opacity_ );
     painter.drawImage( get_canvas_rect( *M_heatmap, style.rotated_ ), M_image );
     painter.restore();
 
-    if ( opt.showHeatmapBorder() )
+    if ( M_options.has_border_ )
     {
         drawBorder( painter );
     }
-    if ( opt.showHeatmapValues()
-         || opt.showHeatmapNumbers() )
+    if ( M_options.has_values_
+         || M_options.has_numbers_ )
     {
         drawCellTexts( painter );
     }
@@ -402,8 +418,6 @@ HeatmapPainter::drawCellTexts( QPainter & painter ) const
 {
     const Options & opt = Options::instance();
     const rcsc::Heatmap & heatmap = *M_heatmap;
-    const bool with_number = opt.showHeatmapNumbers();
-    const bool with_value = opt.showHeatmapValues();
 
     painter.save();
     painter.setFont( DrawConfig::instance().debugLogMessageFont() );
@@ -413,7 +427,7 @@ HeatmapPainter::drawCellTexts( QPainter & painter ) const
     // only of those on the canvas: they do not go in and out as the field is moved
     const bool has_index = heatmap.hasIndex();
     int text_width = 0;
-    if ( with_number )
+    if ( M_options.has_numbers_ )
     {
         int min_number = 0;
         int max_number = heatmap.cols() * heatmap.rows() - 1;
@@ -434,16 +448,16 @@ HeatmapPainter::drawCellTexts( QPainter & painter ) const
         text_width += std::max( metrics.horizontalAdvance( QString::number( min_number ) ),
                                 metrics.horizontalAdvance( QString::number( max_number ) ) );
     }
-    if ( with_value )
+    if ( M_options.has_values_ )
     {
         const std::optional< rcsc::Heatmap::Range > range = heatmap.valueRange();
         if ( range )
         {
-            text_width += std::max( metrics.horizontalAdvance( get_value_text( range->min_, opt.heatmapDecimals() ) ),
-                                    metrics.horizontalAdvance( get_value_text( range->max_, opt.heatmapDecimals() ) ) );
+            text_width += std::max( metrics.horizontalAdvance( get_value_text( range->min_, M_options.decimals_ ) ),
+                                    metrics.horizontalAdvance( get_value_text( range->max_, M_options.decimals_ ) ) );
         }
     }
-    if ( with_number && with_value )
+    if ( M_options.has_numbers_ && M_options.has_values_ )
     {
         text_width += metrics.horizontalAdvance( QLatin1Char( ':' ) );
     }
@@ -474,13 +488,14 @@ HeatmapPainter::drawCellTexts( QPainter & painter ) const
         {
             const QString text = get_cell_text( has_index ? heatmap.index( col, row ) : heatmap.cellNumber( col, row ),
                                                 heatmap.value( col, row ),
-                                                with_number, with_value );
+                                                M_options );
             if ( text.isEmpty() ) continue;
 
             const double left = heatmap.left() + col * heatmap.cellWidth();
             const double top = heatmap.top() + row * heatmap.cellHeight();
             painter.setPen( get_text_color( M_image.pixel( M_style.rotated_ ? heatmap.cols() - 1 - col : col,
-                                                           M_style.rotated_ ? heatmap.rows() - 1 - row : row ) ) );
+                                                           M_style.rotated_ ? heatmap.rows() - 1 - row : row ),
+                                            M_options.opacity_ ) );
             painter.drawText( get_canvas_rect( left, top, left + heatmap.cellWidth(), top + heatmap.cellHeight(), M_style.rotated_ ),
                               Qt::AlignCenter | Qt::TextSingleLine,
                               text );
@@ -493,20 +508,21 @@ HeatmapPainter::drawCellTexts( QPainter & painter ) const
 /*!
 
 */
-void
-HeatmapPainter::drawLegend( QPainter & painter ) const
+int
+HeatmapPainter::drawLegend( QPainter & painter,
+                            const int bottom ) const
 {
-    const Options & opt = Options::instance();
-    if ( ! opt.showHeatmapLegend() )
+    if ( ! M_options.has_legend_ )
     {
-        return;
+        return bottom;
     }
-    const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap();
+    const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap( M_source );
     if ( ! current
          || ! current->heatmap_ )
     {
-        return;
+        return bottom;
     }
+    const Options & opt = Options::instance();
 
     painter.save();
     painter.setRenderHint( QPainter::Antialiasing, false );
@@ -515,13 +531,22 @@ HeatmapPainter::drawLegend( QPainter & painter ) const
 
     // one line: the name, the minimum, the colors and the maximum
     const Style style = get_style( *current );
-    QString title = metrics.elidedText( QString::fromStdString( current->key_.name_ ), Qt::ElideRight, opt.canvasWidth() / 4 );
+    QString title = metrics.elidedText( QString::fromStdString( current->name_ ), Qt::ElideRight, opt.canvasWidth() / 4 );
+    QStringList notes;
+    if ( ! current->agent_.isNull() )
+    {
+        notes << get_agent_text( current->agent_ );
+    }
     const MonitorViewData::ConstPtr view = M_main_data.getCurrentViewData();
-    if ( const std::optional< rcsc::GameTime > & time = current->entry_->time_;
+    if ( const std::optional< rcsc::GameTime > & time = current->time_;
          time && view && *time != view->time() )
     {
         // the last one is kept
-        title += QStringLiteral( " (%1)" ).arg( get_time_text( *time ) );
+        notes << get_time_text( *time );
+    }
+    if ( ! notes.isEmpty() )
+    {
+        title += QStringLiteral( " (%1)" ).arg( notes.join( QStringLiteral( ", " ) ) );
     }
     const QString min_text = QString::number( style.range_.min_, 'g', 4 );
     const QString max_text = QString::number( style.range_.max_, 'g', 4 );
@@ -535,7 +560,7 @@ HeatmapPainter::drawLegend( QPainter & painter ) const
     const int width = title_width + min_width + bar_width + max_width + space * 5;
 
     const int margin = 4;
-    const int top = opt.canvasHeight() - height - margin;
+    const int top = bottom - margin - height;
     int x = opt.canvasWidth() - width - margin;
     painter.fillRect( x, top, width, height, QColor( 0, 0, 0, 160 ) );
     painter.setPen( Qt::white );
@@ -551,11 +576,12 @@ HeatmapPainter::drawLegend( QPainter & painter ) const
     // the colors as they are seen on the ground
     const QRect bar( x, top + height / 4, bar_width, height - height / 4 * 2 );
     painter.fillRect( bar, DrawConfig::instance().fieldBrush() );
-    painter.setOpacity( opt.heatmapOpacity() );
+    painter.setOpacity( M_options.opacity_ );
     painter.drawImage( bar, make_color_bar( style, bar_width ) );
     painter.setOpacity( 1.0 );
     x += bar_width;
     draw_text( max_text, max_width );
 
     painter.restore();
+    return top;
 }

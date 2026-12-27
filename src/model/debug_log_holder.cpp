@@ -63,6 +63,9 @@ DebugLogHolder::clear()
     for ( int i = 1; i <= 12; ++i )
     {
         M_data_entity[i-1].clear();
+        // what is drawn is cleared too (docs/plan/2026-12-25-00_heatmap.md D15).
+        // DataEntity::clear() keeps it, for setDir() opening the log again.
+        M_data_entity[i-1].data_.reset();
     }
 }
 

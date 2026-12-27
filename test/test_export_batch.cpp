@@ -469,6 +469,7 @@ private slots:
       {
           const QString heatmaps = QStringLiteral( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt" );
           Options & opt = Options::instance();
+          Options::HeatmapOptions & file_opt = opt.getHeatmapOptions( Options::HEATMAP_FILE );
           ExportBatch::Settings s;
           QString error;
           QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-file", heatmaps, "--heatmap", "frame" }, &s, &error ),
@@ -478,7 +479,7 @@ private slots:
           opt.setHeatmapFile( "" );
           QVERIFY( ! readArgs( { "--export-images", "dir", "--heatmap", "frame" }, &s, &error ) );
           QVERIFY2( error.contains( "give --heatmap-file FILE too" ), qPrintable( error ) );
-          opt.setHeatmapName( "" );
+          file_opt.name_.clear();
 
           // the images of the cycles 1, 2 and 4 without a heatmap, and with each of them
           QTemporaryDir tmp;
@@ -519,23 +520,24 @@ private slots:
           QVERIFY( frame[2] == none[2] ); // no heatmap of the cycle 4
 
           // --heatmap-colors and --heatmap-opacity (D7)
-          opt.setHeatmapName( "" );
-          QCOMPARE( opt.heatmapColorsName(), std::string( "inferno" ) );
-          const double opacity = opt.heatmapOpacity();
+          file_opt.name_.clear();
+          QCOMPARE( file_opt.colorsName(), std::string( "inferno" ) );
+          const double opacity = file_opt.opacity_;
           for ( const char * name : { "thermo", "red", "blue-red", "inferno" } )
           {
               QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-colors", name }, &s, &error ), qPrintable( error ) );
-              QCOMPARE( opt.heatmapColorsName(), std::string( name ) );
-              QCOMPARE( opt.heatmapOpacity(), opacity );
+              QCOMPARE( file_opt.colorsName(), std::string( name ) );
+              QCOMPARE( opt.getHeatmapOptions( Options::HEATMAP_DEBUG_LOG ).colorsName(), std::string( "inferno" ) );
+              QCOMPARE( file_opt.opacity_, opacity );
           }
-          QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
+          QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
           QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-opacity", "0.25" }, &s, &error ), qPrintable( error ) );
-          QCOMPARE( opt.heatmapOpacity(), 0.25 );
-          QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
+          QCOMPARE( file_opt.opacity_, 0.25 );
+          QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
           const QList< QImage > light = images( "light", heatmaps, "whole" );
           QCOMPARE( light.size(), 3 );
           QVERIFY( light[0] != whole[0] );
-          opt.setHeatmapName( "" );
+          file_opt.name_.clear();
           // the wrong ones: told, and the options are kept
           for ( const QStringList & wrong : { QStringList( { "--heatmap-colors", "Inferno" } ),
                                               QStringList( { "--heatmap-colors", "" } ),
@@ -548,10 +550,15 @@ private slots:
               std::cerr.rdbuf( cerr_buf );
               QVERIFY2( ! result, qPrintable( wrong.join( ' ' ) ) );
               QVERIFY2( err.str().find( wrong[0].toStdString() + " " + wrong[1].toStdString() + ": " ) != std::string::npos, err.str().c_str() );
-              QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
-              QCOMPARE( opt.heatmapOpacity(), 0.25 );
+              QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
+              QCOMPARE( file_opt.opacity_, 0.25 );
           }
-          opt.setHeatmapOpacity( opacity );
+          file_opt.opacity_ = opacity;
+          // they are not for the heatmaps of the debug logs (D11)
+          const Options::HeatmapOptions & log_opt = opt.getHeatmapOptions( Options::HEATMAP_DEBUG_LOG );
+          QVERIFY( log_opt.name_.empty() );
+          QCOMPARE( log_opt.colorsName(), std::string( "inferno" ) );
+          QCOMPARE( log_opt.opacity_, 0.8 );
 
           // told, the exit code 1
           s = ExportBatch::Settings();
@@ -566,7 +573,7 @@ private slots:
           QCOMPARE( ExportBatch( s, log2 ).run( LOG ), 1 );
           QVERIFY2( log2.str().find( "Could not read the heatmaps " ) != std::string::npos, log2.str().c_str() );
           QVERIFY( ! QFile::exists( s.images ) );
-          opt.setHeatmapName( "" );
+          file_opt.name_.clear();
       }
 
     //! what cannot be exported: told, the exit code 1

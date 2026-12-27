@@ -106,8 +106,7 @@ unite( const std::optional< rcsc::Heatmap::Range > & a,
 
 */
 bool
-HeatmapHolder::add( const AgentID & agent,
-                    const std::optional< rcsc::GameTime > & time,
+HeatmapHolder::add( const std::optional< rcsc::GameTime > & time,
                     const std::string_view text,
                     const int line,
                     std::string * error )
@@ -119,11 +118,11 @@ HeatmapHolder::add( const AgentID & agent,
     }
 
     const bool is_index = rcsc::Heatmap::is_index_name( header->name_ );
-    const Key key{ agent, ( is_index
-                            ? header->name_.substr( 0, header->name_.rfind( '#' ) )
-                            : header->name_ ) };
+    const std::string name = ( is_index
+                               ? header->name_.substr( 0, header->name_.rfind( '#' ) )
+                               : header->name_ );
     auto series = std::find_if( M_series.begin(), M_series.end(),
-                                [&]( const Series & s ) { return s.key_ == key; } );
+                                [&]( const Series & s ) { return s.name_ == name; } );
 
     if ( is_index )
     {
@@ -154,7 +153,7 @@ HeatmapHolder::add( const AgentID & agent,
         {
             return false;
         }
-        M_series.push_back( Series{ key, {}, nullptr, std::nullopt } );
+        M_series.push_back( Series{ name, {}, nullptr, std::nullopt } );
         series = std::prev( M_series.end() );
     }
 
@@ -202,7 +201,7 @@ HeatmapHolder::addLine( std::string_view line,
     }
 
     const std::string_view time_text = next_item( &line );
-    next_item( &line ); // the level of the debug log, which does not choose the heatmaps (S9)
+    next_item( &line ); // the level of a debug log, which is not used for a file
     if ( next_item( &line ) != "h" )
     {
         return true;
@@ -223,7 +222,7 @@ HeatmapHolder::addLine( std::string_view line,
     line.remove_prefix( std::min( line.find_first_not_of( SPACES ), line.size() ) );
     line = line.substr( 0, line.find_last_not_of( SPACES ) + 1 );
 
-    return add( AgentID(), time, line, number, error );
+    return add( time, line, number, error );
 }
 
 /*-------------------------------------------------------------------*/
@@ -281,8 +280,7 @@ HeatmapHolder::openFile( const std::string & path,
         return false;
     }
 
-    std::erase_if( M_series, []( const Series & s ) { return s.key_.agent_ == AgentID(); } );
-    std::move( file.M_series.begin(), file.M_series.end(), std::back_inserter( M_series ) );
+    M_series = std::move( file.M_series );
     return true;
 }
 
@@ -291,15 +289,12 @@ HeatmapHolder::openFile( const std::string & path,
 
 */
 std::vector< std::string >
-HeatmapHolder::names( const AgentID & agent ) const
+HeatmapHolder::names() const
 {
     std::vector< std::string > result;
     for ( const Series & s : M_series )
     {
-        if ( s.key_.agent_ == agent )
-        {
-            result.push_back( s.key_.name_ );
-        }
+        result.push_back( s.name_ );
     }
     return result;
 }
@@ -309,10 +304,10 @@ HeatmapHolder::names( const AgentID & agent ) const
 
 */
 const HeatmapHolder::Series *
-HeatmapHolder::findSeries( const Key & key ) const
+HeatmapHolder::findSeries( const std::string & name ) const
 {
     const auto it = std::find_if( M_series.begin(), M_series.end(),
-                                  [&]( const Series & s ) { return s.key_ == key; } );
+                                  [&]( const Series & s ) { return s.name_ == name; } );
     return ( it != M_series.end()
              ? &( *it )
              : nullptr );
@@ -323,10 +318,10 @@ HeatmapHolder::findSeries( const Key & key ) const
 
 */
 std::shared_ptr< const HeatmapHolder::Entry >
-HeatmapHolder::find( const Key & key,
+HeatmapHolder::find( const std::string & name,
                      const rcsc::GameTime & time ) const
 {
-    const Series * series = findSeries( key );
+    const Series * series = findSeries( name );
     if ( ! series )
     {
         return nullptr;
@@ -343,10 +338,10 @@ HeatmapHolder::find( const Key & key,
 
 */
 std::shared_ptr< const HeatmapHolder::Entry >
-HeatmapHolder::findLast( const Key & key,
+HeatmapHolder::findLast( const std::string & name,
                          const rcsc::GameTime & time ) const
 {
-    const Series * series = findSeries( key );
+    const Series * series = findSeries( name );
     if ( ! series )
     {
         return nullptr;
@@ -363,9 +358,9 @@ HeatmapHolder::findLast( const Key & key,
 
 */
 std::optional< rcsc::Heatmap::Range >
-HeatmapHolder::range( const Key & key ) const
+HeatmapHolder::range( const std::string & name ) const
 {
-    const Series * series = findSeries( key );
+    const Series * series = findSeries( name );
     return ( series
              ? series->range_
              : std::nullopt );

@@ -148,21 +148,6 @@ Options::Options()
       M_show_team_graphic( true ),
       M_show_flags( false ),
       M_show_draw_data( true ),
-      M_show_heatmap( true ),
-      M_heatmap_name( "" ),
-      M_heatmap_colors( HEATMAP_INFERNO ),
-      M_heatmap_opacity( 0.8 ),
-      M_heatmap_fade( 0.25 ),
-      M_heatmap_smooth( false ),
-      M_heatmap_range( HEATMAP_RANGE_ALL ),
-      M_heatmap_fixed_min( 0.0 ),
-      M_heatmap_fixed_max( 1.0 ),
-      M_heatmap_keep_last( false ),
-      M_show_heatmap_legend( true ),
-      M_show_heatmap_border( true ),
-      M_show_heatmap_values( false ),
-      M_show_heatmap_numbers( false ),
-      M_heatmap_decimals( 3 ),
       M_show_grid_coord( true ),
       M_grid_step( 0 ),
       M_show_ball( true ),
@@ -247,7 +232,9 @@ Options::Options()
       M_fedit_show_shoot_lines( false ),
       M_fedit_show_free_kick_circle( false )
 {
-
+    // the range of all the frames is not found for the debug logs
+    // (docs/plan/2026-12-25-00_heatmap.md D14)
+    getHeatmapOptions( HEATMAP_DEBUG_LOG ).range_ = HEATMAP_RANGE_FRAME;
 }
 
 /*-------------------------------------------------------------------*/
@@ -292,7 +279,7 @@ Options::setTransport( const std::string & name )
 
  */
 bool
-Options::setHeatmapColors( const std::string & name )
+Options::HeatmapOptions::setColors( const std::string & name )
 {
     const auto it = std::find( std::begin( HEATMAP_COLORS_NAMES ), std::end( HEATMAP_COLORS_NAMES ), name );
     if ( it == std::end( HEATMAP_COLORS_NAMES ) )
@@ -300,7 +287,7 @@ Options::setHeatmapColors( const std::string & name )
         return false;
     }
 
-    M_heatmap_colors = static_cast< HeatmapColors >( std::distance( std::begin( HEATMAP_COLORS_NAMES ), it ) );
+    colors_ = static_cast< HeatmapColors >( std::distance( std::begin( HEATMAP_COLORS_NAMES ), it ) );
     return true;
 }
 
@@ -309,9 +296,9 @@ Options::setHeatmapColors( const std::string & name )
 
  */
 std::string
-Options::heatmapColorsName() const
+Options::HeatmapOptions::colorsName() const
 {
-    return HEATMAP_COLORS_NAMES[ M_heatmap_colors ];
+    return HEATMAP_COLORS_NAMES[ colors_ ];
 }
 
 /*-------------------------------------------------------------------*/
@@ -341,8 +328,10 @@ Options::parseCmdLine( int argc,
     std::string field_grass_type;
     std::string paint_style;
     std::string ui_color_scheme;
-    std::string heatmap_colors = heatmapColorsName();
-    double heatmap_opacity = M_heatmap_opacity;
+    // the options of the heatmaps are for those of the file
+    HeatmapOptions & heatmap = getHeatmapOptions( HEATMAP_FILE );
+    std::string heatmap_colors = heatmap.colorsName();
+    double heatmap_opacity = heatmap.opacity_;
 
     system_options.add()
         ( "help", "h",
@@ -739,15 +728,15 @@ Options::parseCmdLine( int argc,
           &M_heatmap_file,
           "the path to a file of heatmaps, drawn on the field (docs/heatmap.en.md)." )
         ( "heatmap", "",
-          &M_heatmap_name,
-          "the name of the heatmap to be drawn (default: the first one in the file)." )
+          &heatmap.name_,
+          "the name of the heatmap of the file to be drawn (default: the first one in the file)." )
         ( "heatmap-colors", "",
           &heatmap_colors,
-          "the colors of the heatmap: inferno, thermo, red or blue-red"
+          "the colors of the heatmap of the file: inferno, thermo, red or blue-red"
           " (default: the one chosen in the window of the heatmaps)." )
         ( "heatmap-opacity", "",
           &heatmap_opacity,
-          "the opacity of the heatmap: 0.0 (transparent) to 1.0"
+          "the opacity of the heatmap of the file: 0.0 (transparent) to 1.0"
           " (default: the one chosen in the window of the heatmaps)." )
         ;
 
@@ -832,7 +821,7 @@ Options::parseCmdLine( int argc,
         return false;
     }
 
-    if ( ! setHeatmapColors( heatmap_colors ) )
+    if ( ! heatmap.setColors( heatmap_colors ) )
     {
         std::cerr << "--heatmap-colors " << heatmap_colors
                   << ": inferno, thermo, red or blue-red is expected." << std::endl;
@@ -845,7 +834,7 @@ Options::parseCmdLine( int argc,
                   << ": a number from 0.0 to 1.0 is expected." << std::endl;
         return false;
     }
-    M_heatmap_opacity = heatmap_opacity;
+    heatmap.opacity_ = heatmap_opacity;
 
     for ( const std::string & opt : parser.positionalOptions() )
     {

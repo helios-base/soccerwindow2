@@ -43,6 +43,7 @@ add_library(soccerwindow2_gui STATIC
   frame_sink.cpp
   heatmap_color_map.cpp
   heatmap_painter.cpp
+  heatmap_panel.cpp
   heatmap_settings.cpp
   heatmap_window.cpp
   image_sequence_sink.cpp

@@ -328,6 +328,16 @@ This file summarizes new features and major changes as they are merged.
   - The status bar shows the value of the cell at the mouse. The values and the numbers of the cells can be written in the cells, when they are zoomed in.
     The numbers are those written in the file (the heatmap `NAME#index`), or are counted from the top left cell.
   - The command line options `--heatmap-colors NAME` and `--heatmap-opacity RATE` are used instead of the settings only in that run.
+  - The heatmaps that an agent wrote in its debug log by `rcsc::dlog.addHeatmap()` are drawn as the figures in the debug log are (2026-12-27):
+    those of the player or the coach selected, of the cycle read by the window of "Debug Message", in the frame of the same time.
+    The buttons of the levels in the window hide them too. Those of the right team are rotated to the direction of the game log.
+    The legend and the status bar have the agent that wrote the heatmap (e.g. "left 7"), and the window of the heatmaps tells why nothing is drawn.
+    The range of the colors is that in the header of the heatmap, which `rcsc::Heatmap::setHeaderRange()` of librcsc 20261227.01 or later sets
+    (e.g. the theoretical one, for the same colors in every cycle).
+  - "Clear data" of the window of "Debug Message" and opening another game log remove the figures and the heatmaps of the debug logs drawn on the field (2026-12-27).
+  - The heatmaps of the file and those of the debug logs are chosen and set separately, in the two tabs of the window ("File" and "Debug Log") (2026-12-27).
+    Both can be shown at the same time: that of the debug log is drawn over that of the file, and each of them has its legend and its value in the status bar.
+    The options of the command line are for the heatmaps of the file.
   - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
     `docs/heatmap.en.md` (`docs/heatmap.md` in Japanese) describes the settings and the format, with examples.
   - New tests: `heatmap_holder`, `heatmap_painter` and `heatmap_window`.

@@ -3,7 +3,8 @@
 /*!
   \file test_heatmap_painter.cpp
   \brief unit test of drawing the heatmaps
-  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3, S4, S5, S8, S10, S24, S27 to S30)
+  (docs/plan/2026-12-25-00_heatmap.md 4.2 to 4.4, D11 to D15, S4, S5, S8,
+  S10, S24, S27 to S30, S37)
 */
 
 /*
@@ -53,7 +54,10 @@
 #include <rcsc/geom/vector_2d.h>
 
 #include <cmath>
+#include <cstdlib>
+#include <iostream>
 #include <optional>
+#include <sstream>
 #include <string>
 
 #ifndef SOCCERWINDOW2_TEST_DATA_DIR
@@ -67,11 +71,25 @@ const std::string HEATMAPS = SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt";
 const QSize SIZE( 1200, 800 );
 constexpr double OPACITY = 0.6;
 
-//! the color of the ground under a heatmap color of OPACITY
-QColor
-blended( const QRgb color )
+//! the options of the heatmaps of the file
+Options::HeatmapOptions &
+file_options()
 {
-    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    return Options::instance().getHeatmapOptions( Options::HEATMAP_FILE );
+}
+
+//! the options of the heatmaps of the debug logs
+Options::HeatmapOptions &
+log_options()
+{
+    return Options::instance().getHeatmapOptions( Options::HEATMAP_DEBUG_LOG );
+}
+
+//! the color of the ground, or of another one, under a heatmap color of OPACITY
+QColor
+blended( const QRgb color,
+         const QColor & ground = DrawConfig::instance().fieldBrush().color() )
+{
     const auto blend = []( const int over, const int under ) {
         return static_cast< int >( std::lround( over * OPACITY + under * ( 1.0 - OPACITY ) ) );
     };
@@ -147,6 +165,17 @@ private:
     //! open a file of the lines
     bool openLines( const QByteArray & lines );
 
+    QTemporaryDir M_log_dir; //!< the debug logs
+
+    /*!
+      \brief write the debug log of an agent, open it, read a cycle as the
+      window of the debug messages does, and draw only its heatmap
+    */
+    bool openAgentLog( const AgentID & agent,
+                       const std::string & name,
+                       const QByteArray & lines,
+                       const rcsc::GameTime & time = rcsc::GameTime( 1, 0 ) );
+
 private slots:
 
     void initTestCase();
@@ -172,6 +201,15 @@ private slots:
     void ranges();
     void hidden();
     void keptLast();
+    void agents_data();
+    void agents();
+    void bothSources();
+    void legendsOfBothSources();
+    void cycleRead();
+    void levels();
+    void headerRange();
+    void removedLog();
+    void brokenDataOfLog();
     void legend_data();
     void legend();
     void legendTexts();
@@ -238,6 +276,34 @@ TestHeatmapPainter::openLines( const QByteArray & lines )
 }
 
 /*-------------------------------------------------------------------*/
+bool
+TestHeatmapPainter::openAgentLog( const AgentID & agent,
+                                  const std::string & name,
+                                  const QByteArray & lines,
+                                  const rcsc::GameTime & time )
+{
+    QFile file( M_log_dir.path() + ( agent.unum() == 12
+                                     ? QStringLiteral( "/Test-coach.log" )
+                                     : QStringLiteral( "/Test-%1.log" ).arg( agent.unum() ) ) );
+    if ( ! file.open( QIODevice::WriteOnly )
+         || file.write( lines ) != lines.size() )
+    {
+        return false;
+    }
+    file.close();
+    if ( ! M_main_data.setDebugLogDir( "Test", agent.side(), agent.unum(), M_log_dir.path().toStdString() )
+         || ! M_main_data.seekDebugLogData( agent.unum(), time ) )
+    {
+        return false;
+    }
+
+    file_options().is_shown_ = false;
+    log_options().name_ = name;
+    Options::instance().setSelectedNumber( agent.side(), agent.unum() );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
 void
 TestHeatmapPainter::initTestCase()
 {
@@ -251,19 +317,26 @@ TestHeatmapPainter::initTestCase()
     if ( opt.showBall() ) opt.toggleShowBall();
     if ( opt.showOffsideLine() ) opt.toggleShowOffsideLine();
 
-    // the defaults (D4, D5, S8, S27 to S30)
-    QVERIFY( opt.showHeatmap() );
-    QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
-    QCOMPARE( opt.heatmapOpacity(), 0.8 );
-    QCOMPARE( opt.heatmapFade(), 0.25 );
-    QVERIFY( ! opt.heatmapSmooth() );
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_ALL );
-    QVERIFY( ! opt.heatmapKeepLast() );
-    QVERIFY( opt.showHeatmapLegend() );
-    QVERIFY( opt.showHeatmapBorder() );
-    QVERIFY( ! opt.showHeatmapValues() );
-    QVERIFY( ! opt.showHeatmapNumbers() );
-    QCOMPARE( opt.heatmapDecimals(), 3 );
+    // the defaults (D4, D5, D11, D14, S8, S27 to S30)
+    for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
+    {
+        const Options::HeatmapOptions & heatmap_opt = opt.getHeatmapOptions( source );
+        QVERIFY( heatmap_opt.is_shown_ );
+        QVERIFY( heatmap_opt.name_.empty() );
+        QCOMPARE( heatmap_opt.colors_, Options::HEATMAP_INFERNO );
+        QCOMPARE( heatmap_opt.opacity_, 0.8 );
+        QCOMPARE( heatmap_opt.fade_, 0.25 );
+        QVERIFY( ! heatmap_opt.is_smooth_ );
+        QCOMPARE( heatmap_opt.range_, ( source == Options::HEATMAP_FILE
+                                        ? Options::HEATMAP_RANGE_ALL
+                                        : Options::HEATMAP_RANGE_FRAME ) );
+        QVERIFY( ! heatmap_opt.keeps_last_ );
+        QVERIFY( heatmap_opt.has_legend_ );
+        QVERIFY( heatmap_opt.has_border_ );
+        QVERIFY( ! heatmap_opt.has_values_ );
+        QVERIFY( ! heatmap_opt.has_numbers_ );
+        QCOMPARE( heatmap_opt.decimals_, 3 );
+    }
 }
 
 /*-------------------------------------------------------------------*/
@@ -275,22 +348,24 @@ TestHeatmapPainter::init()
     opt.setFocusType( Options::FOCUS_POINT );
     opt.updateFocusPoint( 0.0, 0.0 );
     if ( opt.reverseSide() ) opt.toggleReverseSide();
-    opt.setHeatmapColors( Options::HEATMAP_THERMO );
-    opt.setHeatmapOpacity( OPACITY );
-    opt.setHeatmapFade( 0.0 );
-    // only the cells
-    opt.setHeatmapSmooth( false );
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_ALL );
-    opt.setHeatmapKeepLast( false );
-    opt.setShowHeatmapLegend( false );
-    opt.setShowHeatmapBorder( false );
-    opt.setShowHeatmapValues( false );
-    opt.setShowHeatmapNumbers( false );
-    opt.setHeatmapDecimals( 3 );
-    opt.setHeatmapName( "whole" );
+    for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
+    {
+        Options::HeatmapOptions & heatmap_opt = opt.getHeatmapOptions( source );
+        heatmap_opt = Options::HeatmapOptions();
+        if ( source == Options::HEATMAP_DEBUG_LOG ) heatmap_opt.range_ = Options::HEATMAP_RANGE_FRAME;
+        heatmap_opt.colors_ = Options::HEATMAP_THERMO;
+        heatmap_opt.opacity_ = OPACITY;
+        heatmap_opt.fade_ = 0.0;
+        // only the cells
+        heatmap_opt.has_legend_ = false;
+        heatmap_opt.has_border_ = false;
+    }
+    opt.setSelectedNumber( rcsc::LEFT, 0 );
+    M_main_data.clearDebugLog();
+    M_main_data.setDebugLogLevel( 0xffffffff, true );
     std::string error;
     QVERIFY2( M_main_data.openHeatmap( HEATMAPS, &error ), error.c_str() );
-    QCOMPARE( opt.heatmapName(), std::string( "whole" ) );
+    QCOMPARE( file_options().name_, std::string( "whole" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -588,7 +663,7 @@ TestHeatmapPainter::fineCells()
 void
 TestHeatmapPainter::frames()
 {
-    Options::instance().setHeatmapName( "frame" ); // -1 to 3
+    file_options().name_ = "frame"; // -1 to 3
     const HeatmapColorMap colors( Options::HEATMAP_THERMO );
     const QColor ground = DrawConfig::instance().fieldBrush().color();
 
@@ -619,36 +694,37 @@ TestHeatmapPainter::frames()
 void
 TestHeatmapPainter::otherHeatmap()
 {
-    Options & opt = Options::instance();
+    Options::HeatmapOptions & opt = file_options();
     FieldCanvas canvas( M_main_data );
     const QPoint whole = pixel( -5.0, -5.0 ); // 6, the maximum
     const QPoint numbers = pixel( 0.5, 0.5 ); // 2, the maximum
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( whole ), blended( qRgb( 255, 0, 0 ) ) );
 
-    opt.setHeatmapColors( Options::HEATMAP_INFERNO );
+    opt.colors_ = Options::HEATMAP_INFERNO;
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( whole ),
                    blended( HeatmapColorMap( Options::HEATMAP_INFERNO ).color( 1.0 ) ) );
 
-    opt.setHeatmapOpacity( 1.0 );
+    opt.opacity_ = 1.0;
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( whole ),
                    QColor( HeatmapColorMap( Options::HEATMAP_INFERNO ).color( 1.0 ) ) );
-    opt.setHeatmapOpacity( OPACITY );
+    opt.opacity_ = OPACITY;
 
-    opt.setHeatmapName( "numbers" );
+    opt.name_ = "numbers";
     const QImage image = canvas.renderFrame( 0, SIZE, 1.0 );
     COMPARE_COLOR( image.pixelColor( whole ), DrawConfig::instance().fieldBrush().color() );
     COMPARE_COLOR( image.pixelColor( numbers ), blended( HeatmapColorMap( Options::HEATMAP_INFERNO ).color( 1.0 ) ) );
 
     // no value, and no such name
-    const QImage none = [&]() { opt.setHeatmapName( "unknown" ); return canvas.renderFrame( 0, SIZE, 1.0 ); }();
-    opt.setHeatmapName( "empty" );
+    opt.name_ = "unknown";
+    const QImage none = canvas.renderFrame( 0, SIZE, 1.0 );
+    opt.name_ = "empty";
     QVERIFY( canvas.renderFrame( 0, SIZE, 1.0 ) == none );
 
     // a file without the name chosen: the first one in the file
     std::string error;
-    opt.setHeatmapName( "unknown" );
+    opt.name_ = "unknown";
     QVERIFY( M_main_data.openHeatmap( HEATMAPS, &error ) );
-    QCOMPARE( opt.heatmapName(), std::string( "whole" ) );
+    QCOMPARE( opt.name_, std::string( "whole" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -656,7 +732,6 @@ TestHeatmapPainter::otherHeatmap()
 void
 TestHeatmapPainter::faded()
 {
-    Options & opt = Options::instance();
     FieldCanvas canvas( M_main_data );
     const HeatmapColorMap colors( Options::HEATMAP_THERMO );
     const QColor ground = DrawConfig::instance().fieldBrush().color();
@@ -664,7 +739,7 @@ TestHeatmapPainter::faded()
     const QPoint high = pixel( -25.0, -5.0 ); // 4
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( low ), blended( colors.color( 1.0 / 6.0 ) ) );
 
-    opt.setHeatmapFade( 1.0 / 3.0 ); // up to 2: the half of the opacity at 1
+    file_options().fade_ = 1.0 / 3.0; // up to 2: the half of the opacity at 1
     const QImage image = canvas.renderFrame( 0, SIZE, 1.0 );
     const QColor full = blended( colors.color( 1.0 / 6.0 ) );
     COMPARE_COLOR( image.pixelColor( low ), QColor( ( full.red() + ground.red() ) / 2,
@@ -690,7 +765,7 @@ TestHeatmapPainter::smooth()
     COMPARE_COLOR( cells.pixelColor( pixel( -10.2, -5.0 ) ), left );
     COMPARE_COLOR( cells.pixelColor( pixel( -9.8, -5.0 ) ), right );
 
-    Options::instance().setHeatmapSmooth( true );
+    file_options().is_smooth_ = true;
     const QImage smooth = canvas.renderFrame( 0, SIZE, 1.0 );
     COMPARE_COLOR( smooth.pixelColor( pixel( -15.0, -5.0 ) ), left );
     COMPARE_COLOR( smooth.pixelColor( pixel( -10.0, -5.0 ) ), middle );
@@ -705,8 +780,8 @@ TestHeatmapPainter::smooth()
 void
 TestHeatmapPainter::ranges()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapName( "frame" );
+    Options::HeatmapOptions & opt = file_options();
+    opt.name_ = "frame";
     const HeatmapColorMap colors( Options::HEATMAP_THERMO );
     const QColor ground = DrawConfig::instance().fieldBrush().color();
     const QPoint first = pixel( 17.5, 12.5 ); // the cycle 1: 1 in -1 to 1
@@ -717,19 +792,19 @@ TestHeatmapPainter::ranges()
     FieldCanvas canvas( M_main_data );
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 0.5 ) ) );
 
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_FRAME );
+    opt.range_ = Options::HEATMAP_RANGE_FRAME;
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 1.0 ) ) );
     COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_low ), ground );
     COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_high ), blended( colors.color( 1.0 ) ) );
 
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_FIXED );
-    opt.setHeatmapFixedRange( 0.0, 2.0 );
+    opt.range_ = Options::HEATMAP_RANGE_FIXED;
+    opt.fixed_max_ = 2.0; // from 0
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ), blended( colors.color( 0.5 ) ) );
     COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_low ), blended( colors.color( 0.25 ) ) );
     COMPARE_COLOR( canvas.renderFrame( 1, SIZE, 1.0 ).pixelColor( second_high ), blended( colors.color( 1.0 ) ) );
 
     // 0 is at the center of the colors of the both signs: -2 to 2
-    opt.setHeatmapColors( Options::HEATMAP_BLUE_RED );
+    opt.colors_ = Options::HEATMAP_BLUE_RED;
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( first ),
                    blended( HeatmapColorMap( Options::HEATMAP_BLUE_RED ).color( 0.75 ) ) );
 }
@@ -739,26 +814,26 @@ TestHeatmapPainter::ranges()
 void
 TestHeatmapPainter::hidden()
 {
-    Options & opt = Options::instance();
-    opt.setShowHeatmapLegend( true );
+    Options::HeatmapOptions & opt = file_options();
+    opt.has_legend_ = true;
     const QImage shown = render( 0 );
-    opt.setHeatmapName( "unknown" );
+    opt.name_ = "unknown";
     const QImage none = render( 0 );
     QVERIFY( shown != none );
 
-    opt.setHeatmapName( "whole" );
-    opt.setShowHeatmap( false );
+    opt.name_ = "whole";
+    opt.is_shown_ = false;
     QVERIFY( render( 0 ) == none );
-    QVERIFY( ! M_main_data.getCurrentHeatmap() );
+    QVERIFY( ! M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE ) );
 
     std::string error;
     QVERIFY( M_main_data.openHeatmap( HEATMAPS, &error ) );
-    QVERIFY( opt.showHeatmap() );
+    QVERIFY( opt.is_shown_ );
     QVERIFY( render( 0 ) == shown );
 
     // decoded once for all of what shows it (S24)
-    const std::optional< MainData::CurrentHeatmap > a = M_main_data.getCurrentHeatmap();
-    const std::optional< MainData::CurrentHeatmap > b = M_main_data.getCurrentHeatmap();
+    const std::optional< MainData::CurrentHeatmap > a = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
+    const std::optional< MainData::CurrentHeatmap > b = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
     QVERIFY( a && a->heatmap_ && b );
     QVERIFY( a->heatmap_ == b->heatmap_ );
 }
@@ -768,8 +843,7 @@ TestHeatmapPainter::hidden()
 void
 TestHeatmapPainter::keptLast()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapName( "frame" );
+    file_options().name_ = "frame";
     FieldCanvas canvas( M_main_data );
     const QImage first = canvas.renderFrame( 0, SIZE, 1.0 );
     const QImage second = canvas.renderFrame( 1, SIZE, 1.0 );
@@ -777,10 +851,352 @@ TestHeatmapPainter::keptLast()
     QVERIFY( first != second );
     QVERIFY( second != none );
 
-    opt.setHeatmapKeepLast( true );
+    file_options().keeps_last_ = true;
     QVERIFY( canvas.renderFrame( 0, SIZE, 1.0 ) == first );
     QVERIFY( canvas.renderFrame( 1, SIZE, 1.0 ) == second );
     QVERIFY( canvas.renderFrame( 2, SIZE, 1.0 ) == second );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestHeatmapPainter::agents_data()
+{
+    QTest::addColumn< int >( "number" ); // that of the right team is negative
+    QTest::addColumn< bool >( "reverse" );
+    QTest::addColumn< QString >( "text" );
+
+    QTest::newRow( "left" ) << 7 << false << "left 7";
+    QTest::newRow( "left, reversed" ) << 7 << true << "right 7";
+    QTest::newRow( "right" ) << -7 << false << "right 7";
+    QTest::newRow( "right, reversed" ) << -7 << true << "left 7";
+    QTest::newRow( "left coach" ) << 12 << false << "left coach";
+    QTest::newRow( "right coach" ) << -12 << false << "right coach";
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmap in the debug log of an agent, whose team always attacks to +x in its coordinates (S10)
+void
+TestHeatmapPainter::agents()
+{
+    QFETCH( int, number );
+    QFETCH( bool, reverse );
+    QFETCH( QString, text );
+
+    Options & opt = Options::instance();
+    if ( reverse ) opt.toggleReverseSide();
+    const AgentID agent( number > 0 ? rcsc::LEFT : rcsc::RIGHT, std::abs( number ) );
+    // the cells differ from each other: 4 x 2 from (-40, -20), 10 m x 10 m
+    QVERIFY( openAgentLog( agent, "value", "1,0 262144 h value 4 2 -40 -20 10 10 0 8 v 1 2 3 4 5 6 7 8\n" ) );
+
+    const HeatmapColorMap colors( Options::HEATMAP_THERMO );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const QImage image = render( 0 );
+    // pixel() turns the field by Options::reverseSide()
+    const double sign = ( number > 0 ? 1.0 : -1.0 );
+    for ( int i = 0; i < 8; ++i )
+    {
+        const double x = -38.0 + 10.0 * ( i % 4 );
+        const double y = -13.0 + 10.0 * ( i / 4 );
+        COMPARE_COLOR( image.pixelColor( pixel( x * sign, y * sign ) ), blended( colors.color( ( i + 1 ) / 8.0 ) ) );
+        COMPARE_COLOR( image.pixelColor( pixel( -x * sign, -y * sign ) ), ground );
+    }
+
+    QCOMPARE( HeatmapPainter::get_agent_text( agent ), text );
+    // the point is that of the canvas
+    const double canvas_sign = ( reverse ? -sign : sign );
+    const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG );
+    QVERIFY( current );
+    QCOMPARE( HeatmapPainter::get_status_text( *current, rcsc::Vector2D( -38.0 * canvas_sign, -13.0 * canvas_sign ) ),
+              QString( "value (%1): 1.000" ).arg( text ) );
+
+    // the other agents selected, and no one. The side of the log is not
+    // checked, as that of the shapes is not: the agent of the same number on
+    // the other side has it, turned by 180 degrees (docs/plan/2026-12-25-00_heatmap.md 4.4)
+    opt.setSelectedNumber( number > 0 ? rcsc::RIGHT : rcsc::LEFT, std::abs( number ) );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( 38.0 * sign, 13.0 * sign ) ), blended( colors.color( 1.0 / 8.0 ) ) );
+    opt.setSelectedNumber( agent.side(), 1 );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( -38.0 * sign, -13.0 * sign ) ), ground );
+    opt.setSelectedNumber( rcsc::LEFT, 0 );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( -38.0 * sign, -13.0 * sign ) ), ground );
+
+    // the same heatmap in a file is in the coordinates of the game log, whoever is selected
+    QVERIFY( openLines( "1,0 262144 h value 4 2 -40 -20 10 10 0 8 v 1 2 3 4 5 6 7 8\n" ) );
+    opt.setSelectedNumber( agent.side(), agent.unum() );
+    log_options().is_shown_ = false;
+    const QImage of_file = render( 0 );
+    COMPARE_COLOR( of_file.pixelColor( pixel( -38.0, -13.0 ) ), blended( colors.color( 1.0 / 8.0 ) ) );
+    COMPARE_COLOR( of_file.pixelColor( pixel( 38.0, 13.0 ) ), ground );
+    const std::optional< MainData::CurrentHeatmap > current_of_file = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
+    QVERIFY( current_of_file );
+    QVERIFY( current_of_file->agent_.isNull() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmaps of the file and of the debug log, each with its own options:
+//! that of the log is drawn on that of the file (D11)
+void
+TestHeatmapPainter::bothSources()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::LEFT, 7 ), "value", "1,0 262144 h value 2 1 -20 -10 10 10 0 2 v 1 2\n" ) );
+    QVERIFY( openLines( "* 0 h a 2 1 -10 -10 10 10 0 4 v 4 2\n" ) );
+    QCOMPARE( file_options().name_, std::string( "a" ) );
+    QCOMPARE( log_options().name_, std::string( "value" ) );
+    log_options().colors_ = Options::HEATMAP_INFERNO;
+
+    const HeatmapColorMap thermo( Options::HEATMAP_THERMO );
+    const HeatmapColorMap inferno( Options::HEATMAP_INFERNO );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const QPoint log_only = pixel( -15.0, -5.0 ); // 1 in 0 to 2
+    const QPoint both = pixel( -5.0, -5.0 ); // 2 in 0 to 2, on 4 in 0 to 4
+    const QPoint file_only = pixel( 5.0, -5.0 ); // 2 in 0 to 4
+
+    // drawn by one canvas, which keeps the images of the heatmaps
+    FieldCanvas canvas( M_main_data );
+    QImage image = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( image.pixelColor( log_only ), blended( inferno.color( 0.5 ) ) );
+    COMPARE_COLOR( image.pixelColor( both ), blended( inferno.color( 1.0 ), blended( thermo.color( 1.0 ) ) ) );
+    COMPARE_COLOR( image.pixelColor( file_only ), blended( thermo.color( 0.5 ) ) );
+
+    log_options().opacity_ = 1.0;
+    image = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( image.pixelColor( log_only ), QColor( inferno.color( 0.5 ) ) );
+    COMPARE_COLOR( image.pixelColor( both ), QColor( inferno.color( 1.0 ) ) );
+    COMPARE_COLOR( image.pixelColor( file_only ), blended( thermo.color( 0.5 ) ) );
+    log_options().opacity_ = OPACITY;
+
+    // the cycle 2: only that of the whole game in the file
+    image = canvas.renderFrame( 1, SIZE, 1.0 );
+    COMPARE_COLOR( image.pixelColor( log_only ), ground );
+    COMPARE_COLOR( image.pixelColor( both ), blended( thermo.color( 1.0 ) ) );
+
+    log_options().is_shown_ = false;
+    image = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( image.pixelColor( log_only ), ground );
+    COMPARE_COLOR( image.pixelColor( both ), blended( thermo.color( 1.0 ) ) );
+    log_options().is_shown_ = true;
+    file_options().is_shown_ = false;
+    image = canvas.renderFrame( 0, SIZE, 1.0 );
+    COMPARE_COLOR( image.pixelColor( both ), blended( inferno.color( 1.0 ) ) );
+    COMPARE_COLOR( image.pixelColor( file_only ), ground );
+
+    // each of them is decoded once, though the other is asked for between them (S24)
+    file_options().is_shown_ = true;
+    const std::optional< MainData::CurrentHeatmap > first = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
+    const std::optional< MainData::CurrentHeatmap > log = M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG );
+    const std::optional< MainData::CurrentHeatmap > second = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
+    QVERIFY( first && first->heatmap_ && log && log->heatmap_ && second );
+    QVERIFY( first->heatmap_ == second->heatmap_ );
+    QVERIFY( first->heatmap_ != log->heatmap_ );
+}
+
+/*-------------------------------------------------------------------*/
+//! the legends of the file and of the debug log are piled up from the bottom (S28)
+void
+TestHeatmapPainter::legendsOfBothSources()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::LEFT, 7 ), "value", "1,0 262144 h value 1 1 -20 -10 10 10 0 1 v 1\n" ) );
+    QVERIFY( openLines( "* 0 h a 1 1 -10 -10 10 10 0 1 v 1\n" ) );
+    log_options().colors_ = Options::HEATMAP_INFERNO;
+    const QImage without = render( 0 );
+    const auto draw = [&]( const bool of_file, const bool of_log ) {
+        file_options().has_legend_ = of_file;
+        log_options().has_legend_ = of_log;
+        return render( 0 );
+    };
+    // whether the color of the maximum is in the color bar on the row
+    const auto is_drawn = [&]( const QImage & image, const int y, const Options::HeatmapColors colors ) {
+        const QColor color = blended( HeatmapColorMap( colors ).color( 1.0 ) );
+        for ( int x = SIZE.width() / 2; x < SIZE.width(); ++x )
+        {
+            if ( is_same( image.pixelColor( x, y ), color ) ) return true;
+        }
+        return false;
+    };
+
+    const QImage of_file = draw( true, false );
+    const QRect area = changed_area( without, of_file );
+    const int y = area.center().y();
+    QVERIFY( is_drawn( of_file, y, Options::HEATMAP_THERMO ) );
+    // that of the log comes to the bottom without that of the file
+    const QImage of_log = draw( false, true );
+    QCOMPARE( changed_area( without, of_log ).bottom(), area.bottom() );
+    QCOMPARE( changed_area( without, of_log ).height(), area.height() );
+    QVERIFY( is_drawn( of_log, y, Options::HEATMAP_INFERNO ) );
+
+    const QImage both = draw( true, true );
+    const QRect area_of_both = changed_area( without, both );
+    const int step = area.height() + 4;
+    QCOMPARE( area_of_both.bottom(), area.bottom() );
+    QCOMPARE( area_of_both.top(), area.top() - step );
+    QVERIFY( is_drawn( both, y, Options::HEATMAP_THERMO ) );
+    QVERIFY( ! is_drawn( both, y, Options::HEATMAP_INFERNO ) );
+    QVERIFY( is_drawn( both, y - step, Options::HEATMAP_INFERNO ) );
+    QVERIFY( ! is_drawn( both, y - step, Options::HEATMAP_THERMO ) );
+    // that of the file is not moved
+    QCOMPARE( both.copy( area ), of_file.copy( area ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmap of the debug log is that in the cycle that the window of the
+//! debug messages has read, drawn only in the frame of its time, as the
+//! shapes in the log are (D12)
+void
+TestHeatmapPainter::cycleRead()
+{
+    const AgentID agent( rcsc::LEFT, 7 );
+    QVERIFY( openAgentLog( agent, "value",
+                           "1,0 1 M message\n"
+                           "1,0 262144 h value 1 1 0 0 5 5 0 4 v 1\n"
+                           "2,0 262144 h value 1 1 0 0 5 5 0 4 v 4\n"
+                           "3,0 262144 h value 1 1 0 0 5 5 0 4 v 2\n" ) );
+
+    const HeatmapColorMap colors( Options::HEATMAP_THERMO );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const QPoint p = pixel( 2.5, 2.5 );
+    FieldCanvas canvas( M_main_data );
+    const auto color = [&]( const int index ) { return canvas.renderFrame( index, SIZE, 1.0 ).pixelColor( p ); };
+    // the frames are the cycles 1, 2 and 4
+    COMPARE_COLOR( color( 0 ), blended( colors.color( 0.25 ) ) );
+    COMPARE_COLOR( color( 1 ), ground );
+    COMPARE_COLOR( color( 2 ), ground );
+
+    QVERIFY( M_main_data.incrementDebugLogCycle( agent.unum() ) );
+    COMPARE_COLOR( color( 0 ), ground );
+    COMPARE_COLOR( color( 1 ), blended( colors.color( 1.0 ) ) );
+    // the cycle 3, which is not in the game log
+    QVERIFY( M_main_data.incrementDebugLogCycle( agent.unum() ) );
+    for ( int index = 0; index < 3; ++index )
+    {
+        COMPARE_COLOR( color( index ), ground );
+    }
+    QVERIFY( M_main_data.decrementDebugLogCycle( agent.unum() ) );
+    COMPARE_COLOR( color( 1 ), blended( colors.color( 1.0 ) ) );
+    QVERIFY( M_main_data.seekDebugLogData( agent.unum(), rcsc::GameTime( 1, 0 ) ) );
+    COMPARE_COLOR( color( 0 ), blended( colors.color( 0.25 ) ) );
+
+    // the option of the file does nothing
+    log_options().keeps_last_ = true;
+    COMPARE_COLOR( color( 1 ), ground );
+
+    // the logs are closed: Clear data, or another game log (D15)
+    M_main_data.clearDebugLog();
+    COMPARE_COLOR( color( 0 ), ground );
+    QVERIFY( ! M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmap of a level turned off in the window of the debug messages is not drawn (D13)
+void
+TestHeatmapPainter::levels()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::LEFT, 7 ), "a",
+                           "1,0 262144 h a 1 1 0 0 5 5 0 1 v 1\n"
+                           "1,0 3 h b 1 1 0 0 5 5 0 1 v 1\n" ) );
+    const QColor red = blended( qRgb( 255, 0, 0 ) );
+    const QColor ground = DrawConfig::instance().fieldBrush().color();
+    const QPoint p = pixel( 2.5, 2.5 );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), red );
+
+    M_main_data.setDebugLogLevel( 262144, false );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), ground );
+    QVERIFY( ! M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG ) );
+    M_main_data.setDebugLogLevel( 262144, true );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), red );
+
+    // a heatmap of two levels: drawn if one of them is on
+    log_options().name_ = "b";
+    M_main_data.setDebugLogLevel( 1, false );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), red );
+    M_main_data.setDebugLogLevel( 2, false );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), ground );
+}
+
+/*-------------------------------------------------------------------*/
+//! the range of the frame is that in the header, which the writer may make
+//! wider than that of the values (S37)
+void
+TestHeatmapPainter::headerRange()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::LEFT, 7 ), "a",
+                           "1,0 1 h a 2 1 0 0 5 5 0 1 v 0.25 0.5\n"
+                           "1,0 1 h none 2 1 0 0 5 5 nan nan v nan nan\n" ) );
+    const HeatmapColorMap colors( Options::HEATMAP_THERMO );
+    const QPoint p = pixel( 7.5, 2.5 ); // 0.5
+
+    std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG );
+    QVERIFY( current );
+    QCOMPARE( current->range_.min_, 0.0 );
+    QCOMPARE( current->range_.max_, 1.0 );
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), blended( colors.color( 0.5 ) ) );
+
+    // that of all the frames is not found for the debug logs (D14)
+    log_options().range_ = Options::HEATMAP_RANGE_ALL;
+    current = M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG );
+    QVERIFY( current );
+    QCOMPARE( current->range_.max_, 1.0 );
+
+    log_options().range_ = Options::HEATMAP_RANGE_FIXED;
+    log_options().fixed_min_ = 0.0;
+    log_options().fixed_max_ = 0.5;
+    COMPARE_COLOR( render( 0 ).pixelColor( p ), blended( colors.color( 1.0 ) ) );
+
+    // no value: not drawn, with any range
+    log_options().name_ = "none";
+    QVERIFY( ! M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG ) );
+    log_options().range_ = Options::HEATMAP_RANGE_FRAME;
+    QVERIFY( ! M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmap read is drawn after the file of the log is removed: the file is not read to draw it
+void
+TestHeatmapPainter::removedLog()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::LEFT, 7 ), "a", "1,0 1 h a 1 1 0 0 5 5 0 1 v 1\n" ) );
+    QVERIFY( QFile::remove( M_log_dir.path() + "/Test-7.log" ) );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( 2.5, 2.5 ) ), blended( qRgb( 255, 0, 0 ) ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the data of the debug log found to be broken when it is drawn: told with
+//! the agent and the time, and nothing is drawn. The index numbers are used.
+void
+TestHeatmapPainter::brokenDataOfLog()
+{
+    QVERIFY( openAgentLog( AgentID( rcsc::RIGHT, 7 ), "a",
+                           "1,0 1 h a 1 1 0 0 5 5 1 2 v 2 2\n"
+                           "1,0 1 h b 2 1 0 0 5 5 1 2 v 1 2\n"
+                           "1,0 1 h b#index 2 1 0 0 5 5 3 4 v 3 4\n"
+                           "1,0 1 h c 1 1 0 0 5 5 1 2 v 2\n"
+                           "1,0 1 h c#index 2 1 0 0 5 5 3 4 v 3 4\n" ) );
+    std::ostringstream err;
+    const auto current = [&]() {
+        err.str( std::string() );
+        std::streambuf * const cerr_buf = std::cerr.rdbuf( err.rdbuf() );
+        const std::optional< MainData::CurrentHeatmap > result = M_main_data.getCurrentHeatmap( Options::HEATMAP_DEBUG_LOG );
+        std::cerr.rdbuf( cerr_buf );
+        return result;
+    };
+
+    std::optional< MainData::CurrentHeatmap > a = current();
+    QVERIFY( a );
+    QVERIFY( ! a->heatmap_ );
+    QVERIFY2( QString::fromStdString( err.str() ).startsWith( "heatmap [a], the debug log of right 7, time 1,0: " ),
+              err.str().c_str() );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( -2.5, -2.5 ) ), DrawConfig::instance().fieldBrush().color() );
+
+    log_options().name_ = "b";
+    const std::optional< MainData::CurrentHeatmap > b = current();
+    QVERIFY( b && b->heatmap_ );
+    QCOMPARE( QString::fromStdString( err.str() ), QString() );
+    QCOMPARE( b->heatmap_->index( 1, 0 ), 4 );
+
+    log_options().name_ = "c";
+    const std::optional< MainData::CurrentHeatmap > c = current();
+    QVERIFY( c && c->heatmap_ );
+    QCOMPARE( QString::fromStdString( err.str() ),
+              QString( "heatmap [c], the debug log of right 7, time 1,0: the index numbers are of another grid\n" ) );
+    COMPARE_COLOR( render( 0 ).pixelColor( pixel( -2.5, -2.5 ) ), blended( qRgb( 255, 0, 0 ) ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -803,11 +1219,11 @@ TestHeatmapPainter::legend()
     QFETCH( int, colors );
     QFETCH( double, fade );
 
-    Options & opt = Options::instance();
-    opt.setHeatmapColors( static_cast< Options::HeatmapColors >( colors ) );
-    opt.setHeatmapFade( fade );
+    Options::HeatmapOptions & opt = file_options();
+    opt.colors_ = static_cast< Options::HeatmapColors >( colors );
+    opt.fade_ = fade;
 
-    const HeatmapColorMap color_map( opt.heatmapColors() );
+    const HeatmapColorMap color_map( opt.colors_ );
     const QColor ground = DrawConfig::instance().fieldBrush().color();
     const int bar_width = 200; // 1/6 of the width of the canvas
     const auto expected = [&]( const int x ) {
@@ -833,7 +1249,7 @@ TestHeatmapPainter::legend()
     };
 
     const QImage without = render( 0 );
-    opt.setShowHeatmapLegend( true );
+    opt.has_legend_ = true;
     const QImage with = render( 0 );
     const QRect area = changed_area( without, with );
     QCOMPARE( area.right(), SIZE.width() - 5 );
@@ -846,7 +1262,7 @@ TestHeatmapPainter::legend()
     const double scale = 20.0;
     zoom( scale, 0.0, 34.0 - ( area.center().y() + 0.5 - SIZE.height() / 2 ) / scale );
     const QImage zoomed = render( 0 );
-    opt.setShowHeatmapLegend( false );
+    opt.has_legend_ = false;
     COMPARE_COLOR( render( 0 ).pixelColor( area.center() ), QColor( Qt::white ) );
     check_bar( zoomed, area );
 }
@@ -859,8 +1275,7 @@ TestHeatmapPainter::legendTexts()
     QVERIFY( openLines( "* 0 h whole 2 1 -20 -10 10 10 -1.25 100000 v -1.25 100000\n"
                         "2,0 0 h time 2 1 -20 -10 10 10 0 1 v 0 1\n"
                         "* 0 h name_that_is_very_long_name_that_is_very_long_name_that_is_very 2 1 -20 -10 10 10 0 1 v 0 1\n" ) );
-    Options & opt = Options::instance();
-    opt.setHeatmapKeepLast( true );
+    file_options().keeps_last_ = true;
 
     QImage device( 1, 1, QImage::Format_ARGB32_Premultiplied );
     QPainter painter( &device );
@@ -868,12 +1283,12 @@ TestHeatmapPainter::legendTexts()
     const QFontMetrics metrics = painter.fontMetrics();
 
     // the width on the left of the color bar, and that on the right
-    const auto widths = [&]( const std::string & name, const int index, const QSize & size ) {
+    const auto widths = [&]( Options::HeatmapOptions & opt, const std::string & name, const int index, const QSize & size ) {
         FieldCanvas canvas( M_main_data );
-        opt.setHeatmapName( name );
-        opt.setShowHeatmapLegend( false );
+        opt.name_ = name;
+        opt.has_legend_ = false;
         const QImage without = canvas.renderFrame( index, size, 1.0 );
-        opt.setShowHeatmapLegend( true );
+        opt.has_legend_ = true;
         const QImage with = canvas.renderFrame( index, size, 1.0 );
         const QRect area = changed_area( without, with );
         int right = area.right();
@@ -886,16 +1301,20 @@ TestHeatmapPainter::legendTexts()
         return QPoint( space * 3 + metrics.horizontalAdvance( title ) + metrics.horizontalAdvance( min ),
                        space * 2 + metrics.horizontalAdvance( max ) );
     };
-    QCOMPARE( widths( "whole", 2, SIZE ), expected( "whole", "-1.25", "1e+05" ) );
-    QCOMPARE( widths( "time", 1, SIZE ), expected( "time", "0", "1" ) );
-    QCOMPARE( widths( "time", 2, SIZE ), expected( "time (2)", "0", "1" ) );
+    QCOMPARE( widths( file_options(), "whole", 2, SIZE ), expected( "whole", "-1.25", "1e+05" ) );
+    QCOMPARE( widths( file_options(), "time", 1, SIZE ), expected( "time", "0", "1" ) );
+    QCOMPARE( widths( file_options(), "time", 2, SIZE ), expected( "time (2)", "0", "1" ) );
 
     // a long name is cut, and the legend is in a small canvas
     const std::string long_name = "name_that_is_very_long_name_that_is_very_long_name_that_is_very";
     const QSize small( 320, 240 );
     const QString cut_name = metrics.elidedText( QString::fromStdString( long_name ), Qt::ElideRight, small.width() / 4 );
     QVERIFY( cut_name.size() < int( long_name.size() ) );
-    QCOMPARE( widths( long_name, 0, small ), expected( cut_name, "0", "1" ) );
+    QCOMPARE( widths( file_options(), long_name, 0, small ), expected( cut_name, "0", "1" ) );
+
+    // the agent that wrote it
+    QVERIFY( openAgentLog( AgentID( rcsc::RIGHT, 7 ), "agent", "1,0 1 h agent 2 1 -20 -10 10 10 0 1 v 0 1\n" ) );
+    QCOMPARE( widths( log_options(), "agent", 0, SIZE ), expected( "agent (right 7)", "0", "1" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -935,7 +1354,7 @@ TestHeatmapPainter::border()
     if ( reverse ) opt.toggleReverseSide();
 
     const QImage without = render( 0 );
-    opt.setShowHeatmapBorder( true );
+    file_options().has_border_ = true;
     const QImage with = render( 0 );
     if ( border.isEmpty() )
     {
@@ -1017,9 +1436,9 @@ TestHeatmapPainter::cellTexts()
     if ( reverse ) opt.toggleReverseSide();
     zoom( 38.0, -15.0, -15.0 ); // all the cells, 380 x 190 pixels
     const QImage without = render( 0 );
-    opt.setShowHeatmapNumbers( numbers );
-    opt.setShowHeatmapValues( values );
-    opt.setHeatmapDecimals( decimals );
+    file_options().has_numbers_ = numbers;
+    file_options().has_values_ = values;
+    file_options().decimals_ = decimals;
     const QImage with = render( 0 );
 
     // the luminance of WCAG 2
@@ -1056,11 +1475,10 @@ TestHeatmapPainter::cellTexts()
 void
 TestHeatmapPainter::textsThatDoNotFit()
 {
-    Options & opt = Options::instance();
     const auto are_written = [&]() {
-        opt.setShowHeatmapValues( false );
+        file_options().has_values_ = false;
         const QImage without = render( 0 );
-        opt.setShowHeatmapValues( true );
+        file_options().has_values_ = true;
         return render( 0 ) != without;
     };
 
@@ -1090,9 +1508,9 @@ TestHeatmapPainter::textsThatDoNotFit()
 void
 TestHeatmapPainter::statusText()
 {
-    Options & opt = Options::instance();
+    Options::HeatmapOptions & opt = file_options();
     const auto text = [&]( const double x, const double y ) {
-        const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap();
+        const std::optional< MainData::CurrentHeatmap > current = M_main_data.getCurrentHeatmap( Options::HEATMAP_FILE );
         return ( current
                  ? HeatmapPainter::get_status_text( *current, rcsc::Vector2D( x, y ) )
                  : QStringLiteral( "no heatmap" ) );
@@ -1107,20 +1525,20 @@ TestHeatmapPainter::statusText()
     // too small for the decimal places
     QCOMPARE( text( -25.0, -12.0 ), QString( "a: -0.0001" ) );
 
-    opt.setHeatmapDecimals( 1 );
+    opt.decimals_ = 1;
     QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2.3" ) );
-    opt.setShowHeatmapNumbers( true );
+    opt.has_numbers_ = true;
     QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2:2.3" ) );
     QCOMPARE( text( -15.0, -17.0 ), QString( "a: 1:-" ) );
 
     // the index numbers are shown even if they are not on the field
-    opt.setShowHeatmapNumbers( false );
+    opt.has_numbers_ = false;
     QVERIFY( openLines( values + "* 0 h a#index 3 2 -30 -20 10 5 -11 120 v 7 8 nan 10 -11 120\n" ) );
     QCOMPARE( text( -15.0, -12.0 ), QString( "a: -11:-0.5" ) );
     QCOMPARE( text( -5.0, -17.0 ), QString( "a: 2.3" ) );
 
     // the point is that of the canvas: the cell drawn there
-    opt.toggleReverseSide();
+    Options::instance().toggleReverseSide();
     QCOMPARE( text( 25.0, 17.0 ), QString( "a: 7:1.0" ) );
     QCOMPARE( text( -25.0, -17.0 ), QString() );
 }
@@ -1133,7 +1551,7 @@ TestHeatmapPainter::underLines()
     QVERIFY( openLines( "* 0 h a 2 1 -60 -40 60 80 1 2 v 1.5 2\n" ) );
 
     const QImage image = render( 0 );
-    Options::instance().setHeatmapName( "unknown" );
+    file_options().name_ = "unknown";
     const QImage without = render( 0 );
 
     const QColor ground = DrawConfig::instance().fieldBrush().color();
@@ -1167,7 +1585,7 @@ TestHeatmapPainter::withoutLog()
     FieldCanvas canvas( main_data );
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( pixel( -5.0, -5.0 ) ),
                    blended( qRgb( 255, 0, 0 ) ) );
-    Options::instance().setHeatmapName( "frame" );
+    file_options().name_ = "frame";
     COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( pixel( 17.5, 12.5 ) ),
                    DrawConfig::instance().fieldBrush().color() );
 }
@@ -1193,7 +1611,7 @@ TestHeatmapPainter::brokenData()
     COMPARE_COLOR( canvas.renderFrame( 2, SIZE, 1.0 ).pixelColor( p ), blended( qRgb( 255, 0, 0 ) ) );
     for ( const char * name : { "b", "c" } )
     {
-        Options::instance().setHeatmapName( name );
+        file_options().name_ = name;
         COMPARE_COLOR( canvas.renderFrame( 0, SIZE, 1.0 ).pixelColor( p ), blended( qRgb( 255, 0, 0 ) ) );
     }
 }
@@ -1207,7 +1625,7 @@ void
 TestHeatmapPainter::mainWindow()
 {
     Options & opt = Options::instance();
-    opt.setHeatmapName( "" );
+    file_options().name_.clear();
     opt.setHeatmapFile( "" );
 
     MainWindow window;
@@ -1239,7 +1657,7 @@ TestHeatmapPainter::mainWindow()
         return closer.messages();
     };
     QCOMPARE( open( HEATMAPS ), QStringList() );
-    QCOMPARE( opt.heatmapName(), std::string( "whole" ) );
+    QCOMPARE( file_options().name_, std::string( "whole" ) );
     QCOMPARE( opt.heatmapFile(), HEATMAPS );
     const QImage whole = canvas->grab().toImage();
     QVERIFY( whole != none );
@@ -1252,21 +1670,21 @@ TestHeatmapPainter::mainWindow()
     QVERIFY( canvas->grab().toImage() == whole );
 
     // the options of the command line
-    opt.setHeatmapName( "numbers" );
+    file_options().name_ = "numbers";
     {
         MainWindow another;
         ModalCloser closer;
         another.init();
         QCOMPARE( closer.messages(), QStringList() );
-        QCOMPARE( opt.heatmapName(), std::string( "numbers" ) );
+        QCOMPARE( file_options().name_, std::string( "numbers" ) );
     }
-    opt.setHeatmapName( "unknown" );
+    file_options().name_ = "unknown";
     {
         MainWindow another;
         ModalCloser closer;
         another.init();
         QCOMPARE( closer.messages(), QStringList( "The heatmap [unknown] is not in the file. [whole] is drawn." ) );
-        QCOMPARE( opt.heatmapName(), std::string( "whole" ) );
+        QCOMPARE( file_options().name_, std::string( "whole" ) );
     }
     opt.setHeatmapFile( "" );
 }

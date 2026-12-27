@@ -32,11 +32,13 @@
 #ifndef SOCCERWINDOW2_DEBUG_LOG_DATA_H
 #define SOCCERWINDOW2_DEBUG_LOG_DATA_H
 
+#include <rcsc/common/heatmap.h>
 #include <rcsc/game_time.h>
 
 #include <string>
 #include <list>
 #include <map>
+#include <optional>
 #include <cstdint>
 
 //! one cycle debug data snapshot
@@ -174,6 +176,18 @@ public:
               y_( 0.0 )
           { }
     };
+    //! a heatmap. Only its header is read: it is decoded when it is drawn
+    //! (docs/plan/2026-12-25-00_heatmap.md 4.4, S7)
+    struct HeatmapT {
+        std::int32_t level_;
+        std::string name_;
+        std::optional< rcsc::Heatmap::Range > range_; //!< the minimum and the maximum in the header (S37), or nullopt if no cell has a value
+        std::string text_; //!< the text from the name to the data, compressed (docs/heatmap.md)
+        std::string index_text_; //!< the text of the index numbers of its cells ("<name>#index"), or empty (S26)
+        HeatmapT()
+            : level_( 0 )
+          { }
+    };
 
     /**********************************************************
     Log Message Line Format
@@ -194,7 +208,7 @@ public:
         s: sector
         S: filled sector
         m: displayed message
-        h: heatmap (skipped here)
+        h: heatmap
     Text := <Str>
     Point := <x:Real> <y:Real>[ <Color>]
     Line := <x1:Real> <y1:Real> <x2:Real> <y2:Real>[ <Color>]
@@ -204,6 +218,7 @@ public:
     Rectangle := <leftX:Real> <topY:Real> <width:Real> <height:Real>[ <Color>]
     Sector := <x:Real> <y:Real> <minRadius:Real> <maxRadius:Real> <angle:Real> <span:Real>[ <Color>]
     Message := <x:Real> <y:Real>[ (c <Color>)] <Str>
+    Heatmap := <name> <cols> <rows> <left> <top> <cellWidth> <cellHeight> <min> <max> <encoding> <data> (docs/heatmap.md)
     **********************************************************/
 
     using TextCont = std::list< TextT >;
@@ -216,6 +231,7 @@ public:
     using RectCont = std::list< RectT >;
     using SectorCont = std::list< SectorT >;
     using MessageCont = std::list< MessageT >;
+    using HeatmapCont = std::list< HeatmapT >;
 private:
     rcsc::GameTime M_time;
 
@@ -234,6 +250,7 @@ private:
     SectorCont M_sector_cont;
     SectorCont M_filled_sector_cont;
     MessageCont M_message_cont;
+    HeatmapCont M_heatmap_cont;
 
 public:
 
@@ -259,6 +276,13 @@ public:
     const SectorCont & sectorCont() const { return M_sector_cont; }
     const SectorCont & filledSectorCont() const { return M_filled_sector_cont; }
     const MessageCont & messageCont() const { return M_message_cont; }
+    const HeatmapCont & heatmapCont() const { return M_heatmap_cont; }
+
+    /*!
+      \brief find a heatmap by its name
+      \return the last one of the name, or nullptr
+    */
+    const HeatmapT * findHeatmap( const std::string & name ) const;
 
 private:
 
@@ -281,6 +305,8 @@ private:
                     const char * buf,
                     const bool fill );
     bool addMessage( const std::int32_t level,
+                     const char * buf );
+    bool addHeatmap( const std::int32_t level,
                      const char * buf );
 };
 

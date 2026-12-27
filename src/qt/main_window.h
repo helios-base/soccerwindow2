@@ -322,6 +322,9 @@ private:
     void openDrawData( const QString & file_path );
     void openHeatmap( const QString & file_path );
 
+    //! show the heatmaps of the current frame in the status bar and in the window of the heatmaps
+    void updateHeatmapViews();
+
 private slots:
 
     // file menu actions slots
@@ -387,7 +390,7 @@ public slots:
 
     void receiveMonitorPacket();
 
-    //! show the position of the mouse and the value of the heatmap there
+    //! show the position of the mouse and the values of the heatmaps there
     void updatePositionLabel( const QPoint & point );
 
     void dropBallThere();

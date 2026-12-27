@@ -35,7 +35,11 @@
 
 #include "debug_log_data.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
+#include <string_view>
+#include <utility>
 #include <cstdio>
 #include <cstring>
 
@@ -100,9 +104,7 @@ DebugLogData::parse( const char * buf )
     case 'm':
         return addMessage( level, buf );
     case 'h':
-        // a heatmap is not a part of this data
-        // (docs/plan/2026-12-25-00_heatmap.md 4.1, 4.6)
-        return true;
+        return addHeatmap( level, buf );
     default:
         break;
     }
@@ -426,4 +428,74 @@ DebugLogData::addMessage( const std::int32_t level,
 
     M_message_cont.push_back( mes );
     return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+bool
+DebugLogData::addHeatmap( const std::int32_t level,
+                          const char * buf )
+{
+    // <name> <cols> <rows> <left> <top> <cell width> <cell height> <min> <max> <encoding> <data>
+    // the text is from the name to the data, as rcsc::Heatmap writes it
+    const std::string_view spaces = " \t\r\n";
+    std::string_view text( buf );
+    text.remove_prefix( std::min( text.find_first_not_of( spaces ), text.size() ) );
+    text = text.substr( 0, text.find_last_not_of( spaces ) + 1 );
+
+    // only the header: the data are checked when it is drawn (docs/plan/2026-12-25-00_heatmap.md 4.4)
+    std::string error;
+    const std::optional< rcsc::Heatmap::Header > header = rcsc::Heatmap::parse_header( text, &error );
+    if ( ! header )
+    {
+        // not all of the line, which can be hundreds of kilobytes
+        const std::size_t head = rcsc::Heatmap::MAX_NAME_LENGTH;
+        std::cerr << __FILE__ << ": (addHeatmap) Illegal heatmap ["
+                  << text.substr( 0, head )
+                  << ( text.size() > head ? "..." : "" )
+                  << "]: " << error << std::endl;
+        return false;
+    }
+
+    if ( rcsc::Heatmap::is_index_name( header->name_ ) )
+    {
+        // the index numbers of the cells are for the last heatmap of the
+        // name written before them in this cycle, and ignored if there is none (S26)
+        const std::string name = header->name_.substr( 0, header->name_.rfind( '#' ) );
+        const auto it = std::find_if( M_heatmap_cont.rbegin(), M_heatmap_cont.rend(),
+                                      [&]( const HeatmapT & h ) { return h.name_ == name; } );
+        if ( it != M_heatmap_cont.rend() )
+        {
+            it->index_text_ = text;
+        }
+        return true;
+    }
+
+    HeatmapT heatmap;
+    heatmap.level_ = level;
+    heatmap.name_ = header->name_;
+    if ( ! std::isnan( header->min_value_ ) )
+    {
+        heatmap.range_ = rcsc::Heatmap::Range{ header->min_value_, header->max_value_ };
+    }
+    heatmap.text_ = text;
+
+    M_heatmap_cont.push_back( std::move( heatmap ) );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+const DebugLogData::HeatmapT *
+DebugLogData::findHeatmap( const std::string & name ) const
+{
+    const auto it = std::find_if( M_heatmap_cont.rbegin(), M_heatmap_cont.rend(),
+                                  [&]( const HeatmapT & h ) { return h.name_ == name; } );
+    return ( it != M_heatmap_cont.rend()
+             ? &( *it )
+             : nullptr );
 }

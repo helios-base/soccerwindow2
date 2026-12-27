@@ -39,6 +39,8 @@
 #include <rcsc/geom/vector_2d.h>
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -91,12 +93,22 @@ public:
         HEATMAP_BLUE_RED, //!< blue for the negative values, white at 0, and red for the positive values
     };
 
+    //! what a heatmap is read from. That of each source is chosen and drawn by
+    //! itself (docs/plan/2026-12-25-00_heatmap.md D11)
+    enum HeatmapSource {
+        HEATMAP_FILE, //!< the file of heatmaps (heatmapFile())
+        HEATMAP_DEBUG_LOG, //!< the debug log of the agent selected (selectedAgent())
+    };
+
+    //! all the sources, in the order in which their heatmaps are drawn, from the bottom
+    static constexpr HeatmapSource HEATMAP_SOURCES[] = { HEATMAP_FILE, HEATMAP_DEBUG_LOG };
+
     //! the values that have the first and the last colors of a heatmap
     //! (docs/plan/2026-12-25-00_heatmap.md S8)
     enum HeatmapRange {
-        HEATMAP_RANGE_ALL, //!< the minimum and the maximum of all the frames
-        HEATMAP_RANGE_FRAME, //!< the minimum and the maximum of the frame shown
-        HEATMAP_RANGE_FIXED, //!< heatmapFixedMin() and heatmapFixedMax()
+        HEATMAP_RANGE_ALL, //!< the minimum and the maximum of all the frames. Not for HEATMAP_DEBUG_LOG (D14).
+        HEATMAP_RANGE_FRAME, //!< the minimum and the maximum in the header of the heatmap of the frame shown (S37)
+        HEATMAP_RANGE_FIXED, //!< HeatmapOptions::fixed_min_ and fixed_max_
     };
 
     //! color scheme of the widgets
@@ -150,6 +162,41 @@ public:
           {
               return std::find( given.begin(), given.end(), name ) != given.end();
           }
+    };
+
+    /*!
+      \struct HeatmapOptions
+      \brief which heatmap of a source is drawn, and how
+      (docs/plan/2026-12-25-00_heatmap.md D11). The name, the colors and the
+      opacity of HEATMAP_FILE have the options of the command line.
+    */
+    struct HeatmapOptions {
+        bool is_shown_ = true;
+        std::string name_; //!< the name of the heatmap to be drawn
+        HeatmapColors colors_ = HEATMAP_INFERNO;
+        double opacity_ = 0.8; //!< from 0 (transparent) to 1 (opaque)
+        //! the part of the range of the values, from its minimum, that is faded into the ground:
+        //! from 0 (not faded) to 1 (all of the range). Not used for HEATMAP_BLUE_RED.
+        double fade_ = 0.25;
+        bool is_smooth_ = false; //!< the colors between the centers of the cells are interpolated
+        HeatmapRange range_ = HEATMAP_RANGE_ALL; //!< HEATMAP_RANGE_FRAME for HEATMAP_DEBUG_LOG
+        double fixed_min_ = 0.0; //!< the range of HEATMAP_RANGE_FIXED
+        double fixed_max_ = 1.0;
+        bool keeps_last_ = false; //!< the last heatmap before the frame is drawn in the frames that have none. Not for HEATMAP_DEBUG_LOG (D12).
+        bool has_legend_ = true;
+        bool has_border_ = true; //!< that of the grid that covers only a part of the pitch
+        bool has_values_ = false; //!< the values are written in the cells (D6)
+        bool has_numbers_ = false; //!< the numbers of the cells are written in them (D6)
+        int decimals_ = 3; //!< the number of the decimal places of the values written (0 to 9)
+
+        /*!
+          \brief set the colors by their name in the settings and on the command line.
+          \param name "thermo", "inferno", "red" or "blue-red"
+          \return false if the name is unknown. the current value is kept.
+        */
+        bool setColors( const std::string & name );
+        //! the name of the colors that setColors() reads
+        std::string colorsName() const;
     };
 
 private:
@@ -238,21 +285,7 @@ private:
     bool M_show_team_graphic;
     bool M_show_flags; // no cmd line option
     bool M_show_draw_data; // no cmd line option
-    bool M_show_heatmap; // no cmd line option
-    std::string M_heatmap_name; //!< the name of the heatmap to be drawn
-    HeatmapColors M_heatmap_colors;
-    double M_heatmap_opacity;
-    double M_heatmap_fade; // no cmd line option
-    bool M_heatmap_smooth; // no cmd line option
-    HeatmapRange M_heatmap_range; // no cmd line option
-    double M_heatmap_fixed_min; // no cmd line option
-    double M_heatmap_fixed_max; // no cmd line option
-    bool M_heatmap_keep_last; // no cmd line option
-    bool M_show_heatmap_legend; // no cmd line option
-    bool M_show_heatmap_border; // no cmd line option
-    bool M_show_heatmap_values; // no cmd line option
-    bool M_show_heatmap_numbers; // no cmd line option
-    int M_heatmap_decimals; // no cmd line option
+    std::array< HeatmapOptions, std::size( HEATMAP_SOURCES ) > M_heatmap_options; //!< of each HeatmapSource
     bool M_show_grid_coord; // no cmd line option
     int M_grid_step; // no cmd line option
 
@@ -699,69 +732,9 @@ public:
     void toggleShowDrawData() { M_show_draw_data = ! M_show_draw_data; }
     bool showDrawData() const { return M_show_draw_data; }
 
-    void setShowHeatmap( const bool on ) { M_show_heatmap = on; }
-    bool showHeatmap() const { return M_show_heatmap; }
-
-    //! the name of the heatmap to be drawn (docs/plan/2026-12-25-00_heatmap.md D3)
-    void setHeatmapName( const std::string & name ) { M_heatmap_name = name; }
-    const std::string & heatmapName() const { return M_heatmap_name; }
-
-    void setHeatmapColors( const HeatmapColors value ) { M_heatmap_colors = value; }
-    /*!
-      \brief set the colors by their name in the settings and on the command line.
-      \param name "thermo", "inferno", "red" or "blue-red"
-      \return false if the name is unknown. the current value is kept.
-     */
-    bool setHeatmapColors( const std::string & name );
-    HeatmapColors heatmapColors() const { return M_heatmap_colors; }
-    //! the name of the colors that setHeatmapColors() reads
-    std::string heatmapColorsName() const;
-
-    //! from 0 (transparent) to 1 (opaque)
-    void setHeatmapOpacity( const double value ) { M_heatmap_opacity = std::clamp( value, 0.0, 1.0 ); }
-    double heatmapOpacity() const { return M_heatmap_opacity; }
-
-    //! the part of the range of the values, from its minimum, that is faded into the ground:
-    //! from 0 (not faded) to 1 (all of the range). Not used for HEATMAP_BLUE_RED.
-    void setHeatmapFade( const double value ) { M_heatmap_fade = std::clamp( value, 0.0, 1.0 ); }
-    double heatmapFade() const { return M_heatmap_fade; }
-
-    //! whether the colors between the centers of the cells are interpolated
-    void setHeatmapSmooth( const bool on ) { M_heatmap_smooth = on; }
-    bool heatmapSmooth() const { return M_heatmap_smooth; }
-
-    void setHeatmapRange( const HeatmapRange value ) { M_heatmap_range = value; }
-    HeatmapRange heatmapRange() const { return M_heatmap_range; }
-
-    //! the range of HEATMAP_RANGE_FIXED
-    void setHeatmapFixedRange( const double min, const double max )
-      {
-          M_heatmap_fixed_min = min;
-          M_heatmap_fixed_max = max;
-      }
-    double heatmapFixedMin() const { return M_heatmap_fixed_min; }
-    double heatmapFixedMax() const { return M_heatmap_fixed_max; }
-
-    //! whether the last heatmap before the frame is drawn in the frames that have none
-    void setHeatmapKeepLast( const bool on ) { M_heatmap_keep_last = on; }
-    bool heatmapKeepLast() const { return M_heatmap_keep_last; }
-
-    void setShowHeatmapLegend( const bool on ) { M_show_heatmap_legend = on; }
-    bool showHeatmapLegend() const { return M_show_heatmap_legend; }
-
-    //! the border of the grid that covers only a part of the pitch
-    void setShowHeatmapBorder( const bool on ) { M_show_heatmap_border = on; }
-    bool showHeatmapBorder() const { return M_show_heatmap_border; }
-
-    //! the values and the numbers of the cells, written in them (docs/plan/2026-12-25-00_heatmap.md D6)
-    void setShowHeatmapValues( const bool on ) { M_show_heatmap_values = on; }
-    bool showHeatmapValues() const { return M_show_heatmap_values; }
-    void setShowHeatmapNumbers( const bool on ) { M_show_heatmap_numbers = on; }
-    bool showHeatmapNumbers() const { return M_show_heatmap_numbers; }
-
-    //! the number of the decimal places of the values written (0 to 9)
-    void setHeatmapDecimals( const int value ) { M_heatmap_decimals = std::clamp( value, 0, 9 ); }
-    int heatmapDecimals() const { return M_heatmap_decimals; }
+    //! the options of the heatmaps of a source, independent of those of the others
+    HeatmapOptions & getHeatmapOptions( const HeatmapSource source ) { return M_heatmap_options[ source ]; }
+    const HeatmapOptions & getHeatmapOptions( const HeatmapSource source ) const { return M_heatmap_options[ source ]; }
 
     //
 

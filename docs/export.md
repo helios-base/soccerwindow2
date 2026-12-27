@@ -148,7 +148,7 @@ The images are drawn by the field view, as it draws on the screen, with the opti
 
 - The debug drawings that belong to a time are drawn for each image: the view of the debug server, the draw data (`File` -> `Open Draw Data`), the traces of the ball and the players, and the other drawings of the field view.
 - The heatmap opened by `File` -> `Open Heatmap...` ([heatmap.en.md](heatmap.en.md)) is drawn in each image, that of its time, with the settings of `View` -> `Heatmap...` (the colors, the legend, ...).
-- The debug log of an agent (the `Debug Message` window) is drawn only in the frame synchronized with it, as on the screen: it does not follow the images of the export.
+- The debug log of an agent (the `Debug Message` window), with its heatmaps, is drawn only in the frame synchronized with it, as on the screen: it does not follow the images of the export. A heatmap of the debug log is drawn over that of the file if both are shown.
 - The formation editor is not changed by an export.
 - The command line draws the game log with the options given ([below](#the-command-line)): the debug server, the draw data and the debug logs are opened only by a window. A heatmap is drawn with `--heatmap-file FILE` (and `--heatmap NAME` to choose one in the file, `--heatmap-colors` and `--heatmap-opacity`).
 

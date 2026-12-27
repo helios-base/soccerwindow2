@@ -37,6 +37,7 @@
 
 #include "action_sequence_description.h"
 #include "debug_client_parser.h"
+#include "debug_log_data.h"
 #include "monitor_view_data.h"
 #include "options.h"
 #include "view_holder.h"
@@ -64,31 +65,40 @@
 namespace {
 
 /*-------------------------------------------------------------------*/
-//! read the values and the index numbers of a heatmap. The broken data are told on the standard error.
+/*!
+  \brief read the values and the index numbers of a heatmap. The broken data
+  are told on the standard error.
+  \param name the name of the heatmap
+  \param text the text of the heatmap
+  \param index_text the text of the index numbers of its cells, or empty
+  \param place where it was written, for the messages, or empty
+*/
 std::shared_ptr< const rcsc::Heatmap >
 decode_heatmap( const std::string & name,
-                const HeatmapHolder::Entry & entry )
+                const std::string & text,
+                const std::string & index_text,
+                const std::string & place )
 {
     const auto print_error = [&]( const std::string & reason ) {
         std::cerr << "heatmap [" << name << "]";
-        if ( entry.line_ > 0 )
+        if ( ! place.empty() )
         {
-            std::cerr << ", line " << entry.line_;
+            std::cerr << ", " << place;
         }
         std::cerr << ": " << reason << std::endl;
     };
 
     std::string error;
-    std::optional< rcsc::Heatmap > heatmap = rcsc::Heatmap::parse( entry.text_, &error );
+    std::optional< rcsc::Heatmap > heatmap = rcsc::Heatmap::parse( text, &error );
     if ( ! heatmap )
     {
         print_error( error );
         return nullptr;
     }
 
-    if ( ! entry.index_text_.empty() )
+    if ( ! index_text.empty() )
     {
-        const std::optional< rcsc::Heatmap > index_map = rcsc::Heatmap::parse( entry.index_text_, &error );
+        const std::optional< rcsc::Heatmap > index_map = rcsc::Heatmap::parse( index_text, &error );
         if ( ! index_map )
         {
             print_error( "the index numbers: " + error );
@@ -99,6 +109,29 @@ decode_heatmap( const std::string & name,
         }
     }
     return std::make_shared< const rcsc::Heatmap >( std::move( *heatmap ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! where a heatmap was written, for the messages: e.g. "line 12", "the debug log of left 7, time 100,0"
+std::string
+get_heatmap_place( const MainData::CurrentHeatmap & current,
+                   const int line )
+{
+    if ( current.source_ == Options::HEATMAP_FILE )
+    {
+        return ( line > 0
+                 ? "line " + std::to_string( line )
+                 : std::string() );
+    }
+
+    std::string place = "the debug log of ";
+    place += ( current.agent_.side() == rcsc::LEFT ? "left " : "right " );
+    place += ( current.agent_.unum() == 12 ? std::string( "coach" ) : std::to_string( current.agent_.unum() ) );
+    if ( current.time_ )
+    {
+        place += ", time " + std::to_string( current.time_->cycle() ) + ',' + std::to_string( current.time_->stopped() );
+    }
+    return place;
 }
 
 }
@@ -288,12 +321,13 @@ MainData::openHeatmap( const std::string & filepath,
         return false;
     }
 
-    const std::vector< std::string > names = M_heatmap_holder.names( AgentID() );
-    if ( std::find( names.begin(), names.end(), Options::instance().heatmapName() ) == names.end() )
+    Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE );
+    const std::vector< std::string > names = M_heatmap_holder.names();
+    if ( std::find( names.begin(), names.end(), opt.name_ ) == names.end() )
     {
-        Options::instance().setHeatmapName( names.front() );
+        opt.name_ = names.front();
     }
-    Options::instance().setShowHeatmap( true );
+    opt.is_shown_ = true;
     return true;
 }
 
@@ -301,48 +335,183 @@ MainData::openHeatmap( const std::string & filepath,
 /*!
 
 */
-std::optional< MainData::CurrentHeatmap >
-MainData::getCurrentHeatmap() const
+bool
+MainData::seekDebugLogData( const int unum,
+                            const rcsc::GameTime & time )
 {
-    const Options & opt = Options::instance();
-    if ( ! opt.showHeatmap() )
+    const bool result = M_debug_log_holder.seekData( unum, time );
+    chooseDebugLogHeatmap( unum );
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+bool
+MainData::decrementDebugLogCycle( const int unum )
+{
+    const bool result = M_debug_log_holder.decrementCycle( unum );
+    chooseDebugLogHeatmap( unum );
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+bool
+MainData::incrementDebugLogCycle( const int unum )
+{
+    const bool result = M_debug_log_holder.incrementCycle( unum );
+    chooseDebugLogHeatmap( unum );
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+void
+MainData::chooseDebugLogHeatmap( const int unum )
+{
+    Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( Options::HEATMAP_DEBUG_LOG );
+    const std::shared_ptr< const DebugLogData > data = M_debug_log_holder.getData( unum );
+    if ( opt.name_.empty()
+         && data
+         && ! data->heatmapCont().empty() )
+    {
+        opt.name_ = data->heatmapCont().front().name_;
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::vector< std::string >
+MainData::getHeatmapNames( const Options::HeatmapSource source ) const
+{
+    if ( source == Options::HEATMAP_FILE )
+    {
+        return M_heatmap_holder.names();
+    }
+
+    std::vector< std::string > names;
+    const AgentID agent = Options::instance().selectedAgent();
+    const std::shared_ptr< const DebugLogData > data = ( agent.isNull()
+                                                         ? nullptr
+                                                         : M_debug_log_holder.getData( agent.unum() ) );
+    if ( data )
+    {
+        for ( const DebugLogData::HeatmapT & heatmap : data->heatmapCont() )
+        {
+            if ( std::find( names.begin(), names.end(), heatmap.name_ ) == names.end() )
+            {
+                names.push_back( heatmap.name_ );
+            }
+        }
+    }
+    return names;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::optional< MainData::CurrentHeatmap >
+MainData::getCurrentHeatmap( const Options::HeatmapSource source ) const
+{
+    const Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( source );
+    if ( ! opt.is_shown_ )
     {
         return std::nullopt;
     }
 
-    // without a game log, only the heatmap of the whole game is found
     const MonitorViewData::ConstPtr view = getCurrentViewData();
-    const rcsc::GameTime time = ( view ? view->time() : rcsc::GameTime( -1, 0 ) );
 
     CurrentHeatmap current;
-    current.key_ = HeatmapHolder::Key{ AgentID(), opt.heatmapName() };
-    current.entry_ = ( opt.heatmapKeepLast()
-                       ? M_heatmap_holder.findLast( current.key_, time )
-                       : M_heatmap_holder.find( current.key_, time ) );
-    const std::optional< rcsc::Heatmap::Range > all = M_heatmap_holder.range( current.key_ );
-    if ( ! current.entry_
-         || ! all )
+    current.source_ = source;
+    current.name_ = opt.name_;
+
+    // the text to be decoded, which keeps its owner (DecodedHeatmap)
+    std::shared_ptr< const std::string > text;
+    const std::string * index_text = nullptr;
+    std::optional< rcsc::Heatmap::Range > range; // by the options, but the fixed one
+    int line = 0;
+
+    if ( source == Options::HEATMAP_FILE )
     {
-        return std::nullopt;
+        // without a game log, only the heatmap of the whole game is found
+        const rcsc::GameTime time = ( view ? view->time() : rcsc::GameTime( -1, 0 ) );
+        const std::shared_ptr< const HeatmapHolder::Entry > entry = ( opt.keeps_last_
+                                                                      ? M_heatmap_holder.findLast( opt.name_, time )
+                                                                      : M_heatmap_holder.find( opt.name_, time ) );
+        if ( ! entry )
+        {
+            return std::nullopt;
+        }
+
+        range = M_heatmap_holder.range( opt.name_ );
+        if ( ! range )
+        {
+            // no value in any frame
+            return std::nullopt;
+        }
+        if ( opt.range_ == Options::HEATMAP_RANGE_FRAME
+             && entry->range_ )
+        {
+            range = entry->range_;
+        }
+
+        current.time_ = entry->time_;
+        text = std::shared_ptr< const std::string >( entry, &entry->text_ );
+        index_text = &entry->index_text_;
+        line = entry->line_;
+    }
+    else
+    {
+        // as the shapes of the debug log are drawn (DebugLogPainter, D12, D13)
+        const AgentID agent = Options::instance().selectedAgent();
+        const std::shared_ptr< const DebugLogData > data = ( agent.isNull()
+                                                             ? nullptr
+                                                             : M_debug_log_holder.getData( agent.unum() ) );
+        if ( ! data
+             || ! view
+             || data->time() != view->time() )
+        {
+            return std::nullopt;
+        }
+
+        const DebugLogData::HeatmapT * const heatmap = data->findHeatmap( opt.name_ );
+        if ( ! heatmap
+             || ( heatmap->level_ & M_debug_log_holder.level() ) == 0
+             || ! heatmap->range_ )
+        {
+            return std::nullopt;
+        }
+
+        // the range in the header, which the writer may have made wider (S37).
+        // the range of all the frames is not found (D14).
+        range = heatmap->range_;
+
+        current.agent_ = agent;
+        current.time_ = data->time();
+        text = std::shared_ptr< const std::string >( data, &heatmap->text_ );
+        index_text = &heatmap->index_text_;
     }
 
-    current.range_ = *all;
-    if ( opt.heatmapRange() == Options::HEATMAP_RANGE_FRAME
-         && current.entry_->range_ )
-    {
-        current.range_ = *current.entry_->range_;
-    }
-    else if ( opt.heatmapRange() == Options::HEATMAP_RANGE_FIXED )
-    {
-        current.range_ = rcsc::Heatmap::Range{ opt.heatmapFixedMin(), opt.heatmapFixedMax() };
-    }
+    current.range_ = ( opt.range_ == Options::HEATMAP_RANGE_FIXED
+                       ? rcsc::Heatmap::Range{ opt.fixed_min_, opt.fixed_max_ }
+                       : *range );
 
-    if ( current.entry_ != M_decoded_entry )
+    DecodedHeatmap & decoded = M_decoded_heatmaps[ source ];
+    if ( text != decoded.text_ )
     {
-        M_decoded_entry = current.entry_;
-        M_decoded_heatmap = decode_heatmap( current.key_.name_, *current.entry_ );
+        decoded = DecodedHeatmap{ text, decode_heatmap( current.name_, *text, *index_text,
+                                                        get_heatmap_place( current, line ) ) };
     }
-    current.heatmap_ = M_decoded_heatmap;
+    current.heatmap_ = decoded.heatmap_;
     return current;
 }
 

@@ -2,12 +2,13 @@
 
 [日本語](heatmap.md) | English
 
-This document describes how to draw values on a grid, such as the result of an analysis, as a heatmap on the field of soccerwindow2,
+This document describes how to draw values on a grid, such as the result of an analysis or the evaluation by an agent, as a heatmap on the field of soccerwindow2,
 and the format of its files.
 
 - [Overview](#overview)
 - [Usage](#usage)
   - [Opening a File in the Window](#opening-a-file-in-the-window)
+  - [Showing the Debug Log of an Agent](#showing-the-debug-log-of-an-agent)
   - [Changing the View](#changing-the-view)
   - [Reading the Values of the Cells](#reading-the-values-of-the-cells)
   - [Opening a File from the Command Line](#opening-a-file-from-the-command-line)
@@ -16,18 +17,23 @@ and the format of its files.
   - [The Lines](#the-lines)
   - [The Items of a Heatmap](#the-items-of-a-heatmap)
   - [The Values](#the-values)
+  - [The Range in the Header](#the-range-in-the-header)
   - [The Numbers of the Cells](#the-numbers-of-the-cells)
 - [Writing a File in Python](#writing-a-file-in-python)
   - [Only with the Standard Library](#only-with-the-standard-library)
   - [Counting Positions with NumPy](#counting-positions-with-numpy)
-- [Writing a File in C++](#writing-a-file-in-c)
+- [Writing in C++](#writing-in-c)
+  - [To a File](#to-a-file)
+  - [To the Debug Log of an Agent](#to-the-debug-log-of-an-agent)
 - [Troubleshooting](#troubleshooting)
 
 ## Overview
 
 - A heatmap divides the field into cells of the same size, and has one value for each cell.
 - A file written by an external tool, such as a Python script, is opened by soccerwindow2 and drawn on the field while the game log is replayed.
-- A file can have any number of heatmaps with different names. Only the one chosen by its name is drawn.
+- The heatmaps that an agent wrote in its debug log are drawn in the same way.
+- A file or a debug log can have any number of heatmaps with different names. The one chosen by its name is drawn.
+- The heatmaps of the file and those of the debug logs are chosen and set separately. Both can be shown at the same time.
 - A heatmap is either of the whole game (e.g. the distribution of positions) or of a cycle (e.g. evaluation values that change every cycle).
 
 ## Usage
@@ -40,21 +46,46 @@ If the file has a heatmap of the same name as that of the file opened before, th
 
 Another file replaces the heatmaps. They are kept when another game log is opened.
 
+### Showing the Debug Log of an Agent
+
+The heatmaps that an agent [wrote in its debug log](#to-the-debug-log-of-an-agent) are drawn as the figures in the debug log are: those of the cycle read by the window of "Debug Message".
+
+1. Open the game log, and show a frame of a cycle that is in the debug log.
+2. Select the player. The keys for the left team are `1` to `9`, `0` (10), `-` (11) and `=` (the coach), and those for the right team are the same with `Ctrl`.
+3. Open the window by "Debug Message" of the Debug menu. It opens the log of the player selected (`<team name>-<uniform number>.log`, or `<team name>-coach.log` of the coach), and reads the cycle of the frame shown.
+
+- The logs are read from the directory given by `--debug-log-dir DIR` at the start, or from the one used before. For the first time, choose it by "Open log dir..." below.
+- For another directory, choose the side of the team and the directory by "Open log dir..." of the window. The log of the number of the tab chosen in the window is read.
+- To open the log of another player too, select the player, and close and open the window again.
+- The heatmap of the player (or the coach) selected is drawn, only when the cycle read by the window has the time of the frame shown. Choosing a tab of the window selects that player, and reads the cycle of the log of the player.
+- When the frame changes in the replay, the heatmap disappears with the figures. "Synchronize with Field" of the window reads the cycle of the frame shown, and it is drawn again. Moving to the previous or the next cycle in the window moves the field to that frame too, and the heatmap of that cycle is drawn.
+- Turning off a button of a level in the window hides the heatmaps written with that level too.
+- The heatmaps of an agent of the right team are rotated by 180 degrees, to the direction of the game log.
+- The name to draw is the one written first in the first cycle read. Choose another name in [the tab "Debug Log" of the window of the heatmaps](#changing-the-view). The list has the names in the cycle read. The name chosen is kept when the cycle or the player changes, and nothing is drawn in a cycle without it.
+- If the heatmap of a file is shown, that of the log is drawn over it ([how it is drawn](#how-it-is-drawn)).
+- In the exported images and videos ("Export Images / Video" of the File menu), it is drawn only in the frame of the cycle read by the window, as the figures are. The export from the command line cannot open the debug logs.
+- The figures and the heatmaps of the debug logs are removed by opening another game log, and by "Clear data" of the window.
+
+> [!WARNING]
+> If the time of the frame shown is not in the debug log, the window of "Debug Message" tries to make the log again by the offline client, and removes the file of the log. Copy the logs you need to another place before you open them.
+
 ### Changing the View
 
 "Heatmap..." of the View menu opens the window of the heatmaps. The game log can be replayed while it is open. A change is seen on the field at once.
 
+The window has two tabs: "File" for the heatmaps of the file, and "Debug Log" for those of the debug logs. Each of them has the following items, and a change in one tab does not change the other.
+
 | Item | Description | Default |
 |---|---|---|
-| Show the heatmap | Shows or hides the heatmap. It is turned on when a file is opened | On |
-| The list of the names | Chooses the heatmap to draw by its name | |
-| Keep the last one in the frames without a heatmap | In a frame without a heatmap, the last one before it is drawn. Its time is shown in the legend | Off |
+| Show the heatmap | Shows or hides the heatmap. That of "File" is turned on when a file is opened | On |
+| The list of the names | Chooses the heatmap to draw by its name. The text under the list tells which heatmap is drawn, or why nothing is drawn | |
+| Keep the last one in the frames without a heatmap | In a frame without a heatmap, the last one before it is drawn. Its time is shown in the legend. Only the tab "File" has it | Off |
 | Colors | The colors (the table below) | Inferno |
 | Opacity | The opacity | 80 % |
 | Fade the low values | The part of the range of the colors, from its minimum, in which a lower value is more transparent. 0 %: not faded | 25 % |
 | Smooth the colors between the cells | The colors change smoothly between the neighboring cells | Off |
-| Range of the colors | The values of the first and the last colors: of all the frames, of the frame shown, or fixed. "Now" takes the range used now as the fixed one | All the frames |
-| Legend | Draws the name and the range of the colors at the bottom right | On |
+| Range of the colors | The values of the first and the last colors: of all the frames, of the frame shown, or fixed. "Now" takes the range used now as the fixed one. The tab "Debug Log" does not have "All the frames" ([how it is drawn](#how-it-is-drawn)) | File: All the frames, Debug Log: The frame shown |
+| Legend | Draws the name and the range of the colors at the bottom right. Those of the debug logs have the agent after the name (e.g. `evaluation (left 7)`) | On |
 | Border of the grid | Draws the border (a white dashed line) of a grid that covers only a part of the field | On |
 | Numbers in the cells, Values in the cells | Writes the numbers and the values in the cells ([the next section](#reading-the-values-of-the-cells)) | Off |
 | Decimal places | The number of the decimal places of the values in the cells and in the status bar | 3 |
@@ -66,18 +97,21 @@ Another file replaces the heatmaps. They are kept when another game log is opene
 | Red | How large the values are. From light yellow to dark red: a larger value is darker |
 | Blue and red | Positive and negative values. Blue is negative, white is 0, and red is positive. The range of the colors is widened to have 0 at its center. "Fade the low values" is not used |
 
-The settings are saved in `~/.soccerwindow2` when the window is closed. They are used the next time soccerwindow2 is started, and in the exported images and videos.
+The settings of each tab are saved in `~/.soccerwindow2` when the window is closed or another tab is chosen. They are used the next time soccerwindow2 is started, and in the exported images and videos.
 The file opened, the name chosen, and whether the heatmap is shown are not saved.
 
 ### Reading the Values of the Cells
 
 - The status bar shows the value of the cell at the mouse (e.g. `evaluation: 0.345  (32.10, -4.50)`). It is `-` for a cell without a value.
+  That of a debug log has the agent that wrote it (e.g. `evaluation (left 7): 0.345`). If both are shown, that of the file is the first.
 - "Values in the cells" and "Numbers in the cells" write the value (`0.345`), the number (`12`), or both (`12:0.345`) in each cell.
   They are written only when the field is zoomed in enough for the texts of all the cells to fit. Zoom in on the field if no text is written.
 - The number is that written in the file ([the numbers of the cells](#the-numbers-of-the-cells)).
   Without it, the cells are counted row by row, to the right, from 0 at the top left cell.
 
 ### Opening a File from the Command Line
+
+These options are for the heatmaps of the file.
 
 | Option | Description |
 |---|---|
@@ -97,7 +131,7 @@ soccerwindow2 --export-images images --heatmap-file heatmaps.txt --heatmap posit
 ```
 
 - The colors and the opacity given on the command line are used only in that run. The settings saved are not changed.
-- The export draws the heatmap with the settings saved by the window (the legend, the range of the colors, the texts in the cells, ...).
+- The export draws the heatmap with the settings saved by the tab "File" of the window (the legend, the range of the colors, the texts in the cells, ...).
 - The export tells the reason and quits with the exit code 1 if the file cannot be read, or if it does not have the name given by `--heatmap`.
 
 ## How It Is Drawn
@@ -107,12 +141,16 @@ With the default [settings](#changing-the-view), a heatmap is drawn as follows.
 - It is drawn half-transparently on the ground and under the lines of the field. The lines, the players and the ball are not hidden.
 - The minimum is black and the maximum is light yellow: a larger value is lighter.
 - The range of the colors is from the minimum to the maximum of all the heatmaps of the same name. A color means the same value in any frame.
+- The whole debug log is not searched, so that the range of the colors of a heatmap of a debug log is from `min` to `max` in its header. For a color to mean the same value in every cycle, the writer gives the same range in the header of every cycle ([the range in the header](#the-range-in-the-header)), or choose "Fixed" of "Range of the colors".
 - The cells without a value, and those of the minimum of the range or less, are not drawn (the ground is seen). "Blue and red" draws the minimum too.
 - In the lowest 25 % of the range, a lower value is more transparent and is blended with the ground.
   This is for the data with a large area of low values, such as a distribution of probabilities, not to look like a blob with a dark edge.
 - If all the values are the same, they are drawn in the color of the maximum. They are not drawn if all of them are 0.
-- The heatmap of the time of the frame is drawn, or that of the whole game if there is none. Nothing is drawn without both of them.
+- For a file, the heatmap of the time of the frame is drawn, or that of the whole game if there is none. Nothing is drawn without both of them.
 - The colors in the legend are those seen on the ground, after they are blended with it.
+- If both the heatmap of the file and that of a debug log are shown, that of the debug log is drawn over that of the file. Their legends are piled up in the same order from the bottom.
+- Where they overlap, the colors are mixed and are not those of the legends. The texts in the cells of the lower one are hard to see too.
+  Turn off "Show the heatmap" of one of them, or change "Colors" and "Opacity", if they are hard to read.
 - "Reverse Side" of the View menu reverses the heatmap too.
 
 ## The Format of the File
@@ -135,9 +173,9 @@ It is a text file that has a heatmap in each line. A file compressed by gzip (`.
 | Item | Description |
 |---|---|
 | time | `1234,0` (the cycle, and the time while the game is stopped). `1234` is the same as `1234,0`. `*` is the whole game |
-| level | An integer. It is not used for the view: write `0` (it is there to have the same form as the debug logs of the agents) |
+| level | An integer. It is not used for a file: write `0` (it is there to have the same form as the debug logs of the agents). In a debug log, the buttons of the levels in the window of "Debug Message" hide the heatmaps with the figures |
 
-- The lines that start with `#`, the empty lines, and those whose third item is not `h` are skipped. A debug log of an agent (`.log`) can be opened as it is.
+- The lines that start with `#`, the empty lines, and those whose third item is not `h` are skipped. A debug log of an agent (`.log`) can be opened as it is. However, a file is never rotated, so that the heatmaps of an agent of the right team are drawn in the opposite direction. Open the logs of the right team by [the window of "Debug Message"](#showing-the-debug-log-of-an-agent).
 - If there are two or more heatmaps of the same name and the same time, the last one is used.
 - A wrong line is skipped, and its number and the reason are printed on the standard error (up to 10 lines). It is an error if no heatmap can be read.
 
@@ -155,7 +193,7 @@ These items are written in this order, with spaces between them.
 | `cols`, `rows` | The numbers of the columns and the rows. Up to 1,000,000 cells in all |
 | `left`, `top` | The outer corner of the first cell (m), not its center |
 | `cell_width`, `cell_height` | The size of a cell (m) |
-| `min`, `max` | The minimum and the maximum of the values. Both are `nan` if no cell has a value |
+| `min`, `max` | The range of the values: their minimum and maximum, or a wider range that contains all of them ([the range in the header](#the-range-in-the-header)). Both are `nan` if no cell has a value |
 | `encoding`, `data` | How the values are written, and the values ([the next section](#the-values)) |
 
 - The coordinates are those of the game log: the center of the field is (0, 0), x is positive to the right, and y is positive downward. The left team attacks to the right.
@@ -175,6 +213,15 @@ These items are written in this order, with spaces between them.
 - The codes divide the range equally: 0 is `min`, and 254 (65534 for `z16`) is `max`. 255 (65535 for `z16`) is no value.
 - `z8` is enough for the colors (the errors are 0.2 % of `max - min` or less).
 - `v` is easy to write for a few heatmaps. For those of every cycle, `z8` makes a smaller file that is opened faster.
+
+### The Range in the Header
+
+`min` and `max` can be wider than the minimum and the maximum of the values, if the range contains all the values.
+For example, evaluation values that are always from 0 to 1 can have `0 1`, even if those of the cycle are from 0.0 to 0.5.
+
+- The range in the header is the range of the colors of "The frame shown". If the same range is written in every cycle, a color means the same value for the heatmaps of a debug log too ([how it is drawn](#how-it-is-drawn)).
+- The codes of `z8` and `z16` divide the range equally, so that a wider range makes the errors larger as well.
+- librcsc gives it by `rcsc::Heatmap::setHeaderRange()` (20261227.01 or later) ([writing in C++](#writing-in-c)).
 
 ### The Numbers of the Cells
 
@@ -237,9 +284,11 @@ with open('heatmaps.txt', 'w') as file:
 
 The first argument of `np.histogram2d()` is the direction of the rows, so `y` is given before `x`.
 
-## Writing a File in C++
+## Writing in C++
 
 Use `rcsc::Heatmap` (`<rcsc/common/heatmap.h>`) of librcsc (20261226.01 or later).
+
+### To a File
 
 ```cpp
 #include <rcsc/common/heatmap.h>
@@ -269,16 +318,65 @@ fout << "1234,0 0 h " << heatmap.encode() << '\n';
 fout << "1234,0 0 h " << heatmap.encodeIndex() << '\n';
 ```
 
+### To the Debug Log of an Agent
+
+An agent writes a heatmap by `addHeatmap()` of `rcsc::dlog` (`<rcsc/common/logger.h>`), in the same debug log as the messages and the figures.
+
+```cpp
+#include <rcsc/common/heatmap.h>
+#include <rcsc/common/logger.h>
+
+if ( rcsc::dlog.isEnabled( rcsc::Logger::ROLE ) )
+{
+    // 20 m x 20 m around the agent, cells of 0.5 m x 0.5 m
+    rcsc::Heatmap heatmap( "evaluation", rcsc::Rect2D::from_center( self_pos, 20.0, 20.0 ), 0.5, 0.5 );
+    for ( int row = 0; row < heatmap.rows(); ++row )
+    {
+        for ( int col = 0; col < heatmap.cols(); ++col )
+        {
+            heatmap.setValue( col, row, evaluate( heatmap.cellCenter( col, row ) ) );
+        }
+    }
+    rcsc::dlog.addHeatmap( rcsc::Logger::ROLE, heatmap );
+}
+```
+
+- Use the coordinates of the agent as they are: its team attacks to the right. soccerwindow2 rotates those of the right team.
+- `dlog` writes the time of the cycle. `addHeatmap()` also writes the numbers given by `setIndex()`.
+- Nothing is written if the level is not enabled. With `isEnabled()`, the values are not calculated in vain either. In soccerwindow2, turning off a button of a level in the window of "Debug Message" hides the heatmaps of that level too.
+- Any number of heatmaps with different names can be written in a cycle. If the same name is written twice or more, the last one is used.
+- `addHeatmap( level, heatmap, rcsc::Heatmap::Precision::bits8() )` makes the file of the log smaller.
+
+soccerwindow2 decides the range of the colors of a heatmap of a debug log by the range in its header.
+For a color to mean the same value in every cycle, give the same range in every cycle by `setHeaderRange()` (librcsc 20261227.01 or later) before `addHeatmap()` ([the range in the header](#the-range-in-the-header)).
+If some values are out of the range, it is widened to contain them.
+
+```cpp
+heatmap.setHeaderRange( 0.0, 1.0 ); // the evaluation values are always from 0 to 1
+```
+
 ## Troubleshooting
 
 - "there is no line of a heatmap" is shown: check that the lines start with `<time> <level> h`. The level cannot be omitted.
 - "the data are not base64, or do not match the number of the cells" is shown: check that the number of the values is `cols` × `rows`.
-- The file was opened, but nothing is drawn: see the text under the list of the names in the window of "Heatmap..." of the View menu.
+- The file or the debug log was opened, but nothing is drawn: see the text under the list of the names, in the tab "File" or "Debug Log" of the window of "Heatmap..." of the View menu.
+  - "No file is open.": no file of heatmaps is open. Open one by "Open...".
   - "Not shown.": turn on "Show the heatmap".
-  - "No heatmap in this frame.": there is no heatmap of the time of the frame. "Keep the last one in the frames without a heatmap" draws the one before it.
+  - "No heatmap in this frame.": the file has no heatmap of the time of the frame. "Keep the last one in the frames without a heatmap" draws the one before it.
     The time of a frame while the game is stopped has a number other than 0 after the comma, such as `3000,5`.
   - "The data of this frame are broken.": the number of the line and the reason are printed on the standard error.
+  - "Select the player or the coach whose debug log has the heatmaps.": the heatmap of the player selected is drawn from the debug logs. [Select the player](#showing-the-debug-log-of-an-agent).
+  - "The window of the debug messages has not read the debug log of left 7.": the log of the player selected is not opened by the window of "Debug Message". [Open the log of the player](#showing-the-debug-log-of-an-agent).
+  - "No heatmap of left 7 in 100, which the window of the debug messages has read.": the cycle read by the window has no heatmap. Move to a cycle that has one.
+    If this is shown in every cycle, check that the level of the log is enabled in the agent. If "Illegal heatmap" is printed on the standard error, the headers of the lines are broken.
+  - "Choose a heatmap.": no name to draw is chosen. Choose one in the list.
+  - "No heatmap "evaluation" of left 7 in 100.": the cycle read by the window has no heatmap of the name chosen. Choose another name, or move to a cycle that has it.
+  - "The window of the debug messages has read 100, not this frame.": the cycle read by the window is not of the time of the frame shown. Push "Synchronize with Field" of the window.
+  - "Its level is off in the window of the debug messages.": the button of the level of the heatmap is turned off in the window.
+  - "No cell of it has a value.": all the cells have no value (the range in the header is `nan`).
+  - "The data of this heatmap are broken.": the header is right, but the values are broken. The reason is printed on the standard error.
 - Most of the cells are not seen, or are dark: if only some of the cells have very large values, the range of the colors is widened by them,
   and the other cells have the transparent and dark colors near the minimum. Lower the maximum by "Fixed" of "Range of the colors", or change the values in the writer, e.g. to their logarithms.
-- The range of the legend is not that of the values in the frame shown: the range of all the frames is used by default. Choose "The frame shown" of "Range of the colors".
+- The range of the legend is not that of the values in the frame shown: for a file, the range of all the frames is used by default. Choose "The frame shown" of "Range of the colors".
+- The colors of a heatmap of a debug log mean different values in different cycles: the range of the colors is that in the header of the cycle. Give the same [range in the header](#the-range-in-the-header) in the writer, or choose "Fixed" of "Range of the colors".
 - The numbers of the cells are not shown: check that the line of `#index` is after that of the values, and has the same time and the same grid.

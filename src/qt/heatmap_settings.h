@@ -32,12 +32,15 @@
 #ifndef SOCCERWINDOW2_QT_HEATMAP_SETTINGS_H
 #define SOCCERWINDOW2_QT_HEATMAP_SETTINGS_H
 
+#include "options.h"
+
 #include <QVariantMap>
 
 /*!
   \class HeatmapSettings
-  \brief the settings of the heatmaps in Options, kept in the group Heatmap
-  of ~/.soccerwindow2 (docs/plan/2026-12-25-00_heatmap.md S25)
+  \brief the options of the heatmaps of a source (Options::HeatmapOptions),
+  kept in its group of ~/.soccerwindow2, HeatmapFile or HeatmapDebugLog
+  (docs/plan/2026-12-25-00_heatmap.md S25)
 
   They are read at startup, before the command line is parsed, with and
   without a window. Only those changed after an object of this class is made
@@ -48,16 +51,18 @@
 class HeatmapSettings {
 private:
 
+    const Options::HeatmapSource M_source;
     QVariantMap M_known; //!< the values that are not written: those when the object was made, and those written
 
 public:
 
-    HeatmapSettings();
+    explicit
+    HeatmapSettings( const Options::HeatmapSource source );
 
-    //! write the settings in Options that have been changed
+    //! write the options of the source that have been changed
     void writeChanged();
 
-    //! read the settings into Options. The wrong ones are ignored.
+    //! read the options of all the sources. The wrong ones are ignored.
     static
     void read();
 };

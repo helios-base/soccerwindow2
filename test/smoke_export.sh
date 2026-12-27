@@ -138,7 +138,7 @@ expect_same()
 
 # the settings saved by the window of the heatmaps, and the options that
 # overwrite them by the default values
-printf '[Heatmap]\ncolors=thermo\nopacity=0.3\n' > "$HOME/.soccerwindow2"
+printf '[HeatmapFile]\ncolors=thermo\nopacity=0.3\n' > "$HOME/.soccerwindow2"
 cp "$HOME/.soccerwindow2" "$tmpdir/settings"
 run saved 0 --export-images "$tmpdir/saved" --export-size 320x240 \
     --heatmap-file "$heatmaps" --heatmap frame "$game_log"

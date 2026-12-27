@@ -106,16 +106,15 @@ values_of( const HeatmapHolder & holder,
            const int cycle,
            const int stopped = 0 )
 {
-    return values_of( holder.find( { AgentID(), name }, rcsc::GameTime( cycle, stopped ) ) );
+    return values_of( holder.find( name, rcsc::GameTime( cycle, stopped ) ) );
 }
 
 //! the range as a text
 QString
 range_of( const HeatmapHolder & holder,
-          const std::string & name,
-          const AgentID & agent = AgentID() )
+          const std::string & name )
 {
-    const std::optional< rcsc::Heatmap::Range > range = holder.range( { agent, name } );
+    const std::optional< rcsc::Heatmap::Range > range = holder.range( name );
     return ( range
              ? QString( "%1 to %2" ).arg( range->min_ ).arg( range->max_ )
              : QStringLiteral( "none" ) );
@@ -149,7 +148,7 @@ private slots:
     void unusableFile();
     void openAgain();
     void gzipFile();
-    void agents();
+    void replacedByFile();
     void last();
     void indexNumbers();
 };
@@ -170,7 +169,7 @@ TestHeatmapHolder::pythonFile()
     std::string error;
     QVERIFY2( holder.openFile( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt", &error ), error.c_str() );
 
-    QCOMPARE( holder.names( AgentID() ), Names( { "whole", "frame", "numbers", "empty" } ) );
+    QCOMPARE( holder.names(), Names( { "whole", "frame", "numbers", "empty" } ) );
 
     // the whole game: at any time
     QCOMPARE( values_of( holder, "whole", 0 ), QString( "0 1 2 - 3 4 5 6" ) );
@@ -211,11 +210,13 @@ TestHeatmapHolder::otherLines()
     std::string error;
     QVERIFY2( holder.openFile( path, &error ), error.c_str() );
     QCOMPARE( error, std::string() );
-    QCOMPARE( holder.names( AgentID() ), Names( { "a" } ) );
+    QCOMPARE( holder.names(), Names( { "a" } ) );
     QCOMPARE( values_of( holder, "a", 10 ), QString( "0 1" ) );
     QCOMPARE( values_of( holder, "a", 11 ), QString( "5 6" ) );
+    // the text as rcsc::Heatmap writes it, without the spaces and "\r" at the end
+    QCOMPARE( holder.find( "a", rcsc::GameTime( 10, 0 ) )->text_, std::string( "a 2 1 0 0 1 1 0 1 v 0 1" ) );
     QCOMPARE( range_of( holder, "a" ), QString( "0 to 6" ) );
-    QCOMPARE( holder.find( { AgentID(), "a" }, rcsc::GameTime( 11, 0 ) )->line_, 9 );
+    QCOMPARE( holder.find( "a", rcsc::GameTime( 11, 0 ) )->line_, 9 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -275,7 +276,7 @@ TestHeatmapHolder::brokenLines()
     HeatmapHolder holder;
     std::string error;
     QVERIFY2( holder.openFile( path, &error ), error.c_str() );
-    QCOMPARE( holder.names( AgentID() ), Names( { "a" } ) );
+    QCOMPARE( holder.names(), Names( { "a" } ) );
     QCOMPARE( values_of( holder, "a", 1 ), QString( "no entry" ) );
     QCOMPARE( values_of( holder, "a", 2 ), QString( "0 1" ) );
     for ( int cycle = 3; cycle <= 8; ++cycle )
@@ -342,12 +343,12 @@ TestHeatmapHolder::unusableFile()
 
     QVERIFY( ! holder.openFile( write_file( M_dir, text ), &reason ) );
     QVERIFY2( QString::fromStdString( reason ).contains( error ), reason.c_str() );
-    QCOMPARE( holder.names( AgentID() ).size(), std::size_t( 4 ) );
+    QCOMPARE( holder.names().size(), std::size_t( 4 ) );
 
     reason.clear();
     QVERIFY( ! holder.openFile( M_dir.path().toStdString() + "/none.txt", &reason ) );
     QVERIFY( ! reason.empty() );
-    QCOMPARE( holder.names( AgentID() ).size(), std::size_t( 4 ) );
+    QCOMPARE( holder.names().size(), std::size_t( 4 ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -358,10 +359,10 @@ TestHeatmapHolder::openAgain()
     HeatmapHolder holder;
     std::string error;
     QVERIFY( holder.openFile( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt", &error ) );
-    const std::shared_ptr< const HeatmapHolder::Entry > found = holder.find( { AgentID(), "whole" }, rcsc::GameTime( 1, 0 ) );
+    const std::shared_ptr< const HeatmapHolder::Entry > found = holder.find( "whole", rcsc::GameTime( 1, 0 ) );
 
     QVERIFY( holder.openFile( write_file( M_dir, "* 0 h whole 1 1 0 0 1 1 9 9 v 9\n" ), &error ) );
-    QCOMPARE( holder.names( AgentID() ), Names( { "whole" } ) );
+    QCOMPARE( holder.names(), Names( { "whole" } ) );
     QCOMPARE( values_of( holder, "whole", 1 ), QString( "9" ) );
     QCOMPARE( range_of( holder, "whole" ), QString( "9 to 9" ) );
     QCOMPARE( values_of( found ), QString( "0 1 2 - 3 4 5 6" ) );
@@ -387,27 +388,23 @@ TestHeatmapHolder::gzipFile()
 }
 
 /*-------------------------------------------------------------------*/
-//! the heatmaps of the agents: found apart from those of the file, and kept when a file is opened
+//! the heatmaps of a file replace all those kept, also those added one by one
+//! (the heatmaps of the debug logs are not kept here: D10)
 void
-TestHeatmapHolder::agents()
+TestHeatmapHolder::replacedByFile()
 {
-    const AgentID left( rcsc::LEFT, 7 );
-    const AgentID right( rcsc::RIGHT, 7 );
-
     HeatmapHolder holder;
     std::string error;
-    QVERIFY( holder.add( left, rcsc::GameTime( 1, 0 ), "whole 1 1 0 0 1 1 1 1 v 1", 0, &error ) );
-    QVERIFY( holder.add( right, rcsc::GameTime( 1, 0 ), "whole 1 1 0 0 1 1 2 2 v 2", 0, &error ) );
-    QVERIFY( ! holder.add( right, rcsc::GameTime( 2, 0 ), "whole 1 1", 0, &error ) );
-    QVERIFY( holder.openFile( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt", &error ) );
+    QVERIFY( holder.add( rcsc::GameTime( 1, 0 ), "added 1 1 0 0 1 1 1 1 v 1", 0, &error ) );
+    QVERIFY( ! holder.add( rcsc::GameTime( 2, 0 ), "added 1 1", 0, &error ) );
+    QCOMPARE( holder.names(), Names( { "added" } ) );
+    QCOMPARE( values_of( holder, "added", 1 ), QString( "1" ) );
 
-    const rcsc::GameTime time( 1, 0 );
-    QCOMPARE( values_of( holder.find( { left, "whole" }, time ) ), QString( "1" ) );
-    QCOMPARE( values_of( holder.find( { right, "whole" }, time ) ), QString( "2" ) );
-    QCOMPARE( values_of( holder.find( { AgentID(), "whole" }, time ) ), QString( "0 1 2 - 3 4 5 6" ) );
-    QCOMPARE( values_of( holder.find( { right, "whole" }, rcsc::GameTime( 2, 0 ) ) ), QString( "no entry" ) );
-    QCOMPARE( holder.names( right ), Names( { "whole" } ) );
-    QCOMPARE( range_of( holder, "whole", right ), QString( "2 to 2" ) );
+    QVERIFY( holder.openFile( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt", &error ) );
+    QCOMPARE( holder.names(), Names( { "whole", "frame", "numbers", "empty" } ) );
+    QCOMPARE( values_of( holder, "added", 1 ), QString( "no entry" ) );
+    QCOMPARE( range_of( holder, "added" ), QString( "none" ) );
+    QCOMPARE( values_of( holder, "whole", 1 ), QString( "0 1 2 - 3 4 5 6" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -418,7 +415,7 @@ TestHeatmapHolder::last()
     HeatmapHolder holder;
     std::string error;
     const auto last = [&]( const std::string & name, const int cycle, const int stopped = 0 ) {
-        const std::shared_ptr< const HeatmapHolder::Entry > entry = holder.findLast( { AgentID(), name }, rcsc::GameTime( cycle, stopped ) );
+        const std::shared_ptr< const HeatmapHolder::Entry > entry = holder.findLast( name, rcsc::GameTime( cycle, stopped ) );
         QString time = QStringLiteral( "*" );
         if ( entry && entry->time_ )
         {
@@ -447,18 +444,17 @@ TestHeatmapHolder::last()
 }
 
 /*-------------------------------------------------------------------*/
-//! the index numbers are put in the heatmap of the same agent, name and time written before them (S26)
+//! the index numbers are put in the heatmap of the same name and time written before them (S26)
 void
 TestHeatmapHolder::indexNumbers()
 {
-    const AgentID agent( rcsc::LEFT, 7 );
     HeatmapHolder holder;
     std::string error;
-    const auto add = [&]( const AgentID & who, const std::optional< rcsc::GameTime > & time, const char * text ) {
-        return holder.add( who, time, text, 0, &error );
+    const auto add = [&]( const std::optional< rcsc::GameTime > & time, const char * text ) {
+        return holder.add( time, text, 0, &error );
     };
-    const auto index_of = [&]( const AgentID & who, const char * name, const int cycle ) {
-        const std::shared_ptr< const HeatmapHolder::Entry > entry = holder.find( { who, name }, rcsc::GameTime( cycle, 0 ) );
+    const auto index_of = [&]( const char * name, const int cycle ) {
+        const std::shared_ptr< const HeatmapHolder::Entry > entry = holder.find( name, rcsc::GameTime( cycle, 0 ) );
         return ( entry ? QString::fromStdString( entry->index_text_ ) : QStringLiteral( "no entry" ) );
     };
     const char * const values = "a 1 1 0 0 1 1 5 5 v 5";
@@ -467,44 +463,42 @@ TestHeatmapHolder::indexNumbers()
     const rcsc::GameTime two( 2, 0 );
 
     // before the values: ignored
-    QVERIFY( add( agent, one, index ) );
-    QCOMPARE( holder.names( agent ), Names() );
-    QVERIFY( add( agent, one, values ) );
-    QCOMPARE( index_of( agent, "a", 1 ), QString() );
+    QVERIFY( add( one, index ) );
+    QCOMPARE( holder.names(), Names() );
+    QVERIFY( add( one, values ) );
+    QCOMPARE( index_of( "a", 1 ), QString() );
 
-    QVERIFY( add( agent, two, values ) );
-    QVERIFY( add( AgentID(), one, values ) );
-    const std::shared_ptr< const HeatmapHolder::Entry > before = holder.find( { agent, "a" }, one );
-    QVERIFY( add( agent, one, index ) );
-    QCOMPARE( index_of( agent, "a", 1 ), QString( index ) );
-    QCOMPARE( index_of( agent, "a", 2 ), QString() );
-    QCOMPARE( index_of( AgentID(), "a", 1 ), QString() );
-    QCOMPARE( values_of( holder.find( { agent, "a" }, one ) ), QString( "5" ) );
-    QCOMPARE( holder.names( agent ), Names( { "a" } ) );
+    QVERIFY( add( two, values ) );
+    const std::shared_ptr< const HeatmapHolder::Entry > before = holder.find( "a", one );
+    QVERIFY( add( one, index ) );
+    QCOMPARE( index_of( "a", 1 ), QString( index ) );
+    QCOMPARE( index_of( "a", 2 ), QString() );
+    QCOMPARE( values_of( holder.find( "a", one ) ), QString( "5" ) );
+    QCOMPARE( holder.names(), Names( { "a" } ) );
     // another object, so that what was decoded from the one before is not used
-    QVERIFY( holder.find( { agent, "a" }, one ) != before );
+    QVERIFY( holder.find( "a", one ) != before );
     QCOMPARE( before->index_text_, std::string() );
 
     // another name, and the times without the values
     const char * const other = "a#index 1 1 0 0 1 1 9 9 v 9";
-    QVERIFY( add( agent, one, "b#index 1 1 0 0 1 1 8 8 v 8" ) );
-    QVERIFY( add( agent, rcsc::GameTime( 3, 0 ), other ) );
-    QVERIFY( add( agent, std::nullopt, other ) );
-    QCOMPARE( holder.names( agent ), Names( { "a" } ) );
-    QCOMPARE( index_of( agent, "a", 3 ), QString( "no entry" ) );
-    QCOMPARE( index_of( agent, "a", 2 ), QString() );
-    QVERIFY( add( agent, two, other ) );
-    QCOMPARE( index_of( agent, "a", 2 ), QString( other ) );
-    QCOMPARE( index_of( agent, "a", 1 ), QString( index ) );
+    QVERIFY( add( one, "b#index 1 1 0 0 1 1 8 8 v 8" ) );
+    QVERIFY( add( rcsc::GameTime( 3, 0 ), other ) );
+    QVERIFY( add( std::nullopt, other ) );
+    QCOMPARE( holder.names(), Names( { "a" } ) );
+    QCOMPARE( index_of( "a", 3 ), QString( "no entry" ) );
+    QCOMPARE( index_of( "a", 2 ), QString() );
+    QVERIFY( add( two, other ) );
+    QCOMPARE( index_of( "a", 2 ), QString( other ) );
+    QCOMPARE( index_of( "a", 1 ), QString( index ) );
 
     // the whole game
-    QVERIFY( add( agent, std::nullopt, values ) );
-    QVERIFY( add( agent, std::nullopt, index ) );
-    QCOMPARE( index_of( agent, "a", 3 ), QString( index ) );
+    QVERIFY( add( std::nullopt, values ) );
+    QVERIFY( add( std::nullopt, index ) );
+    QCOMPARE( index_of( "a", 3 ), QString( index ) );
 
     // the values written again
-    QVERIFY( add( agent, one, values ) );
-    QCOMPARE( index_of( agent, "a", 1 ), QString() );
+    QVERIFY( add( one, values ) );
+    QCOMPARE( index_of( "a", 1 ), QString() );
 }
 
 QTEST_GUILESS_MAIN( TestHeatmapHolder )

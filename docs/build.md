@@ -295,16 +295,21 @@ The tests are:
   over UDP in the test program, and checks that they are read to the end. It also checks the errors printed for broken messages,
   and the formats of `time` and `hear`.
 - `debug_log` (CMake only, with Qt Test): checks that the debug log files are read to the end of each cycle after lines longer than 8192 bytes,
-  and that the lines of the heatmaps (the type `h`) are skipped.
+  and that the lines of the heatmaps (the type `h`) are read into the data of the cycle with their headers checked (broken ones are skipped).
+  It also checks that "Clear data" removes the cycle read, and that opening the log again keeps it.
 - `heatmap_holder` (CMake only, with Qt Test): checks the reading of the files of heatmaps ([heatmap.en.md](heatmap.en.md)): a file made by the
   standard library of Python (`test/data/heatmap_python.txt`, made by `heatmap_python.py`), the times, the last heatmap before a time,
   the numbers of the cells, the broken lines, the files that cannot be used, and gzip.
 - `heatmap_painter` (CMake only, with Qt Test): draws the heatmaps on the field and checks the colors of the pixels: the positions of the cells
   (with the sides reversed, zoomed, and rotated), the cells not drawn, the heatmap of each frame, the ranges of the colors, the smooth colors,
   the legend, the border of the grid, the texts in the cells, and that the lines are not hidden.
+  The heatmaps in the debug logs of the agents are checked for both sides, only in the frame of the cycle read, with the buttons of the levels,
+  with the range in the header, after the logs were cleared, and together with that of a file (the order of the drawing, the options of each of them, and the legends).
   It also checks the text of a cell for the status bar, "File > Open Heatmap..." and `--heatmap-file`.
 - `heatmap_window` (CMake only, with Qt Test): checks "View > Heatmap...": the choice of the heatmap, each option, the fixed range and its errors,
-  the settings saved in `~/.soccerwindow2` and read again (not those of the command line), and the value in the status bar at the mouse.
+  the settings saved in `~/.soccerwindow2` and read again (not those of the command line), the value in the status bar at the mouse,
+  the debug logs read by the window of the debug messages (the texts of why nothing is drawn, the synchronization, the levels and "Clear data"),
+  and that a change in the tab of the file or of the debug logs does not change the other.
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket

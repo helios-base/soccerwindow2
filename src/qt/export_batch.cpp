@@ -260,7 +260,7 @@ ExportBatch::readOptions( const Options & options,
         s.ffmpeg = textOf( b.ffmpeg );
     }
     s.heatmap_file = textOf( options.heatmapFile() );
-    s.heatmap_name = textOf( options.heatmapName() );
+    s.heatmap_name = textOf( options.getHeatmapOptions( Options::HEATMAP_FILE ).name_ );
     if ( s.heatmap_file.isEmpty() && ! s.heatmap_name.isEmpty() )
     {
         *error = QObject::tr( "--heatmap %1: give --heatmap-file FILE too." ).arg( s.heatmap_name );
@@ -462,16 +462,17 @@ ExportBatch::run( const QString & game_log )
     if ( ! s.heatmap_file.isEmpty() )
     {
         const std::string name = s.heatmap_name.toStdString();
-        Options::instance().setHeatmapName( name );
+        std::string & chosen = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE ).name_;
+        chosen = name;
         std::string why;
         if ( ! M_main_data.openHeatmap( QFile::encodeName( s.heatmap_file ).toStdString(), &why ) )
         {
             return fail( QObject::tr( "Could not read the heatmaps %1: %2." ).arg( s.heatmap_file, QString::fromStdString( why ) ) );
         }
-        if ( ! name.empty() && Options::instance().heatmapName() != name )
+        if ( ! name.empty() && chosen != name )
         {
             QStringList names;
-            for ( const std::string & n : M_main_data.heatmapHolder().names( AgentID() ) )
+            for ( const std::string & n : M_main_data.heatmapHolder().names() )
             {
                 names << QString::fromStdString( n );
             }

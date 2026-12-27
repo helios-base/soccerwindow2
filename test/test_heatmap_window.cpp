@@ -3,8 +3,9 @@
 /*!
   \file test_heatmap_window.cpp
   \brief unit test of the window of the heatmaps, its settings, and the
-  value in the status bar
-  (docs/plan/2026-12-25-00_heatmap.md 4.3, D6, D7, S24, S25, S27)
+  values in the status bar
+  (docs/plan/2026-12-25-00_heatmap.md 4.3, 4.4, D6, D7, D11 to D15, S24,
+  S25, S27, S34)
 */
 
 /*
@@ -38,7 +39,9 @@
 #include <QtWidgets>
 #include <QtTest>
 
+#include "debug_message_window.h"
 #include "field_canvas.h"
+#include "heatmap_panel.h"
 #include "heatmap_settings.h"
 #include "heatmap_window.h"
 #include "main_data.h"
@@ -60,12 +63,26 @@ namespace {
 const std::string LOG = SOCCERWINDOW2_TEST_DATA_DIR "/head_v5.rcg"; // the cycles 1, 2 and 4
 const std::string HEATMAPS = SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt";
 
-//! the settings of the heatmaps in ~/.soccerwindow2 as "key=value", in the order of the keys
+//! the options of the heatmaps of the file
+Options::HeatmapOptions &
+file_options()
+{
+    return Options::instance().getHeatmapOptions( Options::HEATMAP_FILE );
+}
+
+//! the options of the heatmaps of the debug logs
+Options::HeatmapOptions &
+log_options()
+{
+    return Options::instance().getHeatmapOptions( Options::HEATMAP_DEBUG_LOG );
+}
+
+//! the settings in the group of ~/.soccerwindow2 as "key=value", in the order of the keys
 QStringList
-saved_settings()
+saved_settings( const QString & group )
 {
     QSettings settings( QDir::homePath() + "/.soccerwindow2", QSettings::IniFormat );
-    settings.beginGroup( "Heatmap" );
+    settings.beginGroup( group );
     QStringList result;
     for ( const QString & key : settings.childKeys() )
     {
@@ -84,6 +101,26 @@ write_settings( const QByteArray & text )
         && file.write( text ) == text.size();
 }
 
+//! write a debug log
+bool
+write_log( const QTemporaryDir & dir,
+           const QString & file_name,
+           const QByteArray & text )
+{
+    QFile file( dir.path() + "/" + file_name );
+    return file.open( QIODevice::WriteOnly )
+        && file.write( text ) == text.size();
+}
+
+//! the texts of the items of a combo box
+QStringList
+items_of( const QComboBox * combo )
+{
+    QStringList result;
+    for ( int i = 0; i < combo->count(); ++i ) result << combo->itemText( i );
+    return result;
+}
+
 //! choose an item of a combo box as a user does
 void
 choose( QComboBox * combo,
@@ -100,7 +137,7 @@ choose( QComboBox * combo,
 }
 
 /*!
-  \brief unit test of HeatmapWindow, HeatmapSettings and MainWindow with them
+  \brief unit test of HeatmapPanel, HeatmapWindow, HeatmapSettings and MainWindow with them
 */
 class TestHeatmapWindow
     : public QObject {
@@ -112,18 +149,18 @@ private:
     MainData M_main_data;
 
     template< typename Widget >
-    Widget * find( QWidget & window,
+    Widget * find( QWidget & parent,
                    const char * name )
       {
-          Widget * widget = window.findChild< Widget * >( name );
+          Widget * widget = parent.findChild< Widget * >( name );
           if ( ! widget ) qCritical( "no widget [%s]", name );
           return widget;
       }
 
-    QString text( QWidget & window,
+    QString text( QWidget & parent,
                   const char * name )
       {
-          return find< QLabel >( window, name )->text();
+          return find< QLabel >( parent, name )->text();
       }
 
 private slots:
@@ -131,20 +168,26 @@ private slots:
     void initTestCase();
     void init();
 
-    void noFile();
+    void nothingOpen();
     void names();
     void states();
+    void debugLogs();
+    void choiceByDebugLog();
+    void options_data();
     void options();
     void percentages();
     void ranges();
     void wrongRange_data();
     void wrongRange();
     void rangeNow();
+    void tabs();
     void settings();
+    void settingsOfDebugLog();
     void wrongSettings();
     void commandLine();
     void mainWindow();
     void statusBar();
+    void debugMessageWindow();
 };
 
 /*-------------------------------------------------------------------*/
@@ -155,26 +198,19 @@ TestHeatmapWindow::initTestCase()
 }
 
 /*-------------------------------------------------------------------*/
-//! the default options, no settings saved, and the file of the heatmaps
+//! the default options, no settings saved, no debug log, and the file of the heatmaps
 void
 TestHeatmapWindow::init()
 {
     QFile::remove( QDir::homePath() + "/.soccerwindow2" );
     Options & opt = Options::instance();
-    opt.setHeatmapColors( Options::HEATMAP_INFERNO );
-    opt.setHeatmapOpacity( 0.8 );
-    opt.setHeatmapFade( 0.25 );
-    opt.setHeatmapSmooth( false );
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_ALL );
-    opt.setHeatmapFixedRange( 0.0, 1.0 );
-    opt.setHeatmapKeepLast( false );
-    opt.setShowHeatmapLegend( true );
-    opt.setShowHeatmapBorder( true );
-    opt.setShowHeatmapValues( false );
-    opt.setShowHeatmapNumbers( false );
-    opt.setHeatmapDecimals( 3 );
+    file_options() = Options::HeatmapOptions();
+    log_options() = Options::HeatmapOptions();
+    log_options().range_ = Options::HEATMAP_RANGE_FRAME;
     opt.setHeatmapFile( "" );
-    opt.setHeatmapName( "" );
+    opt.setSelectedNumber( rcsc::LEFT, 0 );
+    M_main_data.clearDebugLog();
+    M_main_data.setDebugLogLevel( 0xffffffff, true );
     std::string error;
     QVERIFY2( M_main_data.openHeatmap( HEATMAPS, &error ), error.c_str() );
     M_main_data.setViewDataIndex( 0 );
@@ -182,19 +218,31 @@ TestHeatmapWindow::init()
 
 /*-------------------------------------------------------------------*/
 void
-TestHeatmapWindow::noFile()
+TestHeatmapWindow::nothingOpen()
 {
     MainData main_data;
-    Options::instance().setHeatmapName( "" );
-    HeatmapWindow window( main_data );
-    QCOMPARE( text( window, "state" ), QString( "No file is open." ) );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -" ) );
-    QVERIFY( ! find< QComboBox >( window, "name" )->isEnabled() );
-    QVERIFY( ! find< QPushButton >( window, "now" )->isEnabled() );
+    HeatmapPanel file( main_data, Options::HEATMAP_FILE );
+    HeatmapPanel log( main_data, Options::HEATMAP_DEBUG_LOG );
+    QCOMPARE( text( file, "state" ), QString( "No file is open." ) );
+    QCOMPARE( text( log, "state" ), QString( "Select the player or the coach whose debug log has the heatmaps." ) );
+    for ( HeatmapPanel * panel : { &file, &log } )
+    {
+        QCOMPARE( text( *panel, "range_state" ), QString( "Now: -" ) );
+        QVERIFY( ! find< QComboBox >( *panel, "name" )->isEnabled() );
+        QVERIFY( ! find< QPushButton >( *panel, "now" )->isEnabled() );
+    }
 
-    QSignalSpy spy( &window, &HeatmapWindow::openRequested );
-    find< QPushButton >( window, "open" )->click();
+    QSignalSpy spy( &file, &HeatmapPanel::openRequested );
+    find< QPushButton >( file, "open" )->click();
     QCOMPARE( spy.count(), 1 );
+    // the debug logs are opened by the window of the debug messages
+    QVERIFY( ! log.findChild< QPushButton * >( "open" ) );
+    // the options that the debug logs do not use (D12, D14)
+    QVERIFY( file.findChild< QCheckBox * >( "keep_last" ) );
+    QVERIFY( file.findChild< QRadioButton * >( "range_all" ) );
+    QVERIFY( ! log.findChild< QCheckBox * >( "keep_last" ) );
+    QVERIFY( ! log.findChild< QRadioButton * >( "range_all" ) );
+    QVERIFY( find< QRadioButton >( log, "range_frame" )->isChecked() );
 }
 
 /*-------------------------------------------------------------------*/
@@ -202,18 +250,15 @@ TestHeatmapWindow::noFile()
 void
 TestHeatmapWindow::names()
 {
-    Options & opt = Options::instance();
-    HeatmapWindow window( M_main_data );
-    QSignalSpy spy( &window, &HeatmapWindow::configured );
-    QComboBox * name = find< QComboBox >( window, "name" );
-    QStringList names;
-    for ( int i = 0; i < name->count(); ++i ) names << name->itemText( i );
-    QCOMPARE( names, QStringList( { "whole", "frame", "numbers", "empty" } ) );
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    QSignalSpy spy( &panel, &HeatmapPanel::configured );
+    QComboBox * name = find< QComboBox >( panel, "name" );
+    QCOMPARE( items_of( name ), QStringList( { "whole", "frame", "numbers", "empty" } ) );
     QCOMPARE( name->currentText(), QString( "whole" ) );
 
     choose( name, 1 );
     QCOMPARE( name->currentText(), QString( "frame" ) );
-    QCOMPARE( opt.heatmapName(), std::string( "frame" ) );
+    QCOMPARE( file_options().name_, std::string( "frame" ) );
     QCOMPARE( spy.count(), 1 );
 
     // another file has the same name: it is still chosen
@@ -225,12 +270,12 @@ TestHeatmapWindow::names()
         file.write( "* 0 h other 1 1 0 0 1 1 5 5 v 5\n* 0 h frame 1 1 0 0 1 1 5 5 v 5\n" );
     }
     std::string error;
-    opt.setShowHeatmap( false );
+    file_options().is_shown_ = false;
     QVERIFY2( M_main_data.openHeatmap( path, &error ), error.c_str() );
-    window.updateNames();
-    QCOMPARE( name->count(), 2 );
+    panel.updateState();
+    QCOMPARE( items_of( name ), QStringList( { "other", "frame" } ) );
     QCOMPARE( name->currentText(), QString( "frame" ) );
-    QVERIFY( find< QCheckBox >( window, "show" )->isChecked() );
+    QVERIFY( find< QCheckBox >( panel, "show" )->isChecked() );
     QCOMPARE( spy.count(), 1 );
 }
 
@@ -239,79 +284,288 @@ TestHeatmapWindow::names()
 void
 TestHeatmapWindow::states()
 {
-    HeatmapWindow window( M_main_data );
-    QCOMPARE( text( window, "state" ), QString( "The heatmap of the whole game." ) );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: 0 to 6" ) );
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    QCOMPARE( text( panel, "state" ), QString( "The heatmap of the whole game." ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: 0 to 6" ) );
 
-    choose( find< QComboBox >( window, "name" ), 1 );
-    QCOMPARE( text( window, "state" ), QString( "The heatmap of 1." ) );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -1 to 3" ) );
+    choose( find< QComboBox >( panel, "name" ), 1 );
+    QCOMPARE( text( panel, "state" ), QString( "The heatmap of 1." ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -1 to 3" ) );
 
     // the cycle 4 has no heatmap
     M_main_data.setViewDataIndex( 2 );
-    window.updateState();
-    QCOMPARE( text( window, "state" ), QString( "No heatmap in this frame." ) );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -" ) );
-    find< QCheckBox >( window, "keep_last" )->click();
-    QCOMPARE( text( window, "state" ), QString( "The last one is kept: the heatmap of 2." ) );
+    panel.updateState();
+    QCOMPARE( text( panel, "state" ), QString( "No heatmap in this frame." ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -" ) );
+    find< QCheckBox >( panel, "keep_last" )->click();
+    QCOMPARE( text( panel, "state" ), QString( "The last one is kept: the heatmap of 2." ) );
 
-    find< QCheckBox >( window, "show" )->click();
-    QVERIFY( ! Options::instance().showHeatmap() );
-    QCOMPARE( text( window, "state" ), QString( "Not shown." ) );
+    find< QCheckBox >( panel, "show" )->click();
+    QVERIFY( ! file_options().is_shown_ );
+    QCOMPARE( text( panel, "state" ), QString( "Not shown." ) );
 }
 
 /*-------------------------------------------------------------------*/
-//! the check boxes and the colors: the options are changed at once, and the field is drawn again
+//! the heatmaps in the cycle of the debug log of the agent selected that the
+//! window of the debug messages has read, and why none is drawn
+//! (docs/plan/2026-12-25-00_heatmap.md 4.4, D12 to D14)
+void
+TestHeatmapWindow::debugLogs()
+{
+    Options & opt = Options::instance();
+    QTemporaryDir dir;
+    const std::string path = dir.path().toStdString();
+    QVERIFY( write_log( dir, "Test-7.log",
+                        "1,0 262144 h value 1 1 0 0 1 1 0 5 v 5\n"
+                        "1,0 262144 h whole 1 1 0 0 1 1 0 7 v 7\n"
+                        "1,0 262144 h value 1 1 0 0 1 1 0 6 v 6\n"
+                        "1,0 262144 h none 1 1 0 0 1 1 nan nan v nan\n"
+                        "1,0 262144 h broken 1 1 0 0 1 1 0 1 v 1 2\n"
+                        "2,0 262144 h other 1 1 0 0 1 1 0 8 v 8\n"
+                        "4,0 1 M no heatmap\n" ) );
+    QVERIFY( write_log( dir, "Test-8.log", "1,0 1 M message\n" ) );
+
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_DEBUG_LOG );
+    HeatmapPanel of_file( M_main_data, Options::HEATMAP_FILE );
+    QComboBox * name = find< QComboBox >( panel, "name" );
+    QCOMPARE( text( panel, "state" ), QString( "Select the player or the coach whose debug log has the heatmaps." ) );
+
+    opt.setSelectedNumber( rcsc::LEFT, 7 );
+    panel.updateState();
+    QCOMPARE( text( panel, "state" ), QString( "The window of the debug messages has not read the debug log of left 7." ) );
+    // opened, and not read yet
+    QVERIFY( M_main_data.setDebugLogDir( "Test", rcsc::LEFT, 7, path ) );
+    panel.updateState();
+    QCOMPARE( name->count(), 0 );
+    QCOMPARE( text( panel, "state" ), QString( "The window of the debug messages has not read the debug log of left 7." ) );
+
+    // the first name is chosen when a cycle is read
+    QVERIFY( M_main_data.seekDebugLogData( 7, rcsc::GameTime( 1, 0 ) ) );
+    panel.updateState();
+    QCOMPARE( items_of( name ), QStringList( { "value", "whole", "none", "broken" } ) );
+    QCOMPARE( name->currentText(), QString( "value" ) );
+    QCOMPARE( text( panel, "state" ), QString( "The heatmap of 1, by left 7." ) );
+    // the last one of the name
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: 0 to 6" ) );
+    choose( name, 1 );
+    QCOMPARE( log_options().name_, std::string( "whole" ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: 0 to 7" ) );
+
+    // another frame: not followed without the synchronization
+    M_main_data.setViewDataIndex( 1 );
+    panel.updateState();
+    QCOMPARE( text( panel, "state" ), QString( "The window of the debug messages has read 1, not this frame.\n"
+                                               "Synchronize it with the field." ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -" ) );
+
+    // the next cycle: another list. The name chosen is kept.
+    QVERIFY( M_main_data.incrementDebugLogCycle( 7 ) );
+    panel.updateState();
+    QCOMPARE( items_of( name ), QStringList( "other" ) );
+    QCOMPARE( name->currentIndex(), -1 );
+    QCOMPARE( log_options().name_, std::string( "whole" ) );
+    QCOMPARE( text( panel, "state" ), QString( "No heatmap \"whole\" of left 7 in 2." ) );
+    // no heatmap in the cycle
+    QVERIFY( M_main_data.seekDebugLogData( 7, rcsc::GameTime( 4, 0 ) ) );
+    M_main_data.setViewDataIndex( 2 );
+    panel.updateState();
+    QCOMPARE( name->count(), 0 );
+    QCOMPARE( text( panel, "state" ), QString( "No heatmap of left 7 in 4, which the window of the debug messages has read." ) );
+
+    // back to the cycle that has the name
+    QVERIFY( M_main_data.seekDebugLogData( 7, rcsc::GameTime( 1, 0 ) ) );
+    M_main_data.setViewDataIndex( 0 );
+    panel.updateState();
+    QCOMPARE( name->currentText(), QString( "whole" ) );
+    QCOMPARE( text( panel, "state" ), QString( "The heatmap of 1, by left 7." ) );
+
+    // the level, the button to show it, no value, and broken data
+    M_main_data.setDebugLogLevel( 262144, false );
+    panel.updateState();
+    QCOMPARE( text( panel, "state" ), QString( "Its level is off in the window of the debug messages." ) );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -" ) );
+    M_main_data.setDebugLogLevel( 262144, true );
+    find< QCheckBox >( panel, "show" )->click();
+    QCOMPARE( text( panel, "state" ), QString( "Not shown." ) );
+    find< QCheckBox >( panel, "show" )->click();
+    choose( name, 2 );
+    QCOMPARE( text( panel, "state" ), QString( "No cell of it has a value." ) );
+    choose( name, 3 );
+    QCOMPARE( text( panel, "state" ), QString( "The data of this heatmap are broken." ) );
+    choose( name, 1 );
+
+    // the other agents: a log without a heatmap, and no log
+    opt.setSelectedNumber( rcsc::LEFT, 8 );
+    QVERIFY( M_main_data.setDebugLogDir( "Test", rcsc::LEFT, 8, path ) );
+    QVERIFY( M_main_data.seekDebugLogData( 8, rcsc::GameTime( 1, 0 ) ) );
+    panel.updateState();
+    QCOMPARE( name->count(), 0 );
+    QCOMPARE( text( panel, "state" ), QString( "No heatmap of left 8 in 1, which the window of the debug messages has read." ) );
+    opt.setSelectedNumber( rcsc::RIGHT, 12 );
+    panel.updateState();
+    QCOMPARE( text( panel, "state" ), QString( "The window of the debug messages has not read the debug log of right coach." ) );
+
+    // the logs are closed (D15)
+    opt.setSelectedNumber( rcsc::LEFT, 7 );
+    M_main_data.clearDebugLog();
+    panel.updateState();
+    QCOMPARE( name->count(), 0 );
+    QCOMPARE( text( panel, "state" ), QString( "The window of the debug messages has not read the debug log of left 7." ) );
+    QCOMPARE( log_options().name_, std::string( "whole" ) );
+
+    // those of the file are not changed by the logs and the agent
+    of_file.updateState();
+    QCOMPARE( items_of( find< QComboBox >( of_file, "name" ) ), QStringList( { "whole", "frame", "numbers", "empty" } ) );
+    QCOMPARE( file_options().name_, std::string( "whole" ) );
+    QCOMPARE( text( of_file, "state" ), QString( "The heatmap of the whole game." ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! what is chosen when a cycle of a debug log is read: the first one in
+//! the cycle, if none is chosen (docs/plan/2026-12-25-00_heatmap.md 4.4)
+void
+TestHeatmapWindow::choiceByDebugLog()
+{
+    QTemporaryDir dir;
+    const std::string path = dir.path().toStdString();
+    QVERIFY( write_log( dir, "Test-7.log",
+                        "1,0 1 M message\n"
+                        "2,0 262144 h first 1 1 0 0 1 1 0 5 v 5\n"
+                        "2,0 262144 h second 1 1 0 0 1 1 0 7 v 7\n" ) );
+    QVERIFY( write_log( dir, "Test-8.log",
+                        "1,0 262144 h eighth 1 1 0 0 1 1 0 3 v 3\n"
+                        "2,0 1 M message\n" ) );
+
+    MainData main_data;
+    const auto chosen = []() { return QString::fromStdString( log_options().name_ ); };
+    log_options().is_shown_ = false;
+
+    // opened, and a cycle without a heatmap read
+    QVERIFY( main_data.setDebugLogDir( "Test", rcsc::LEFT, 7, path ) );
+    QCOMPARE( chosen(), QString() );
+    QVERIFY( main_data.seekDebugLogData( 7, rcsc::GameTime( 1, 0 ) ) );
+    QCOMPARE( chosen(), QString() );
+    // the first one, but it is not shown against the choice of the user
+    QVERIFY( main_data.incrementDebugLogCycle( 7 ) );
+    QCOMPARE( chosen(), QString( "first" ) );
+    QVERIFY( ! log_options().is_shown_ );
+
+    // the choice is kept: another cycle, another agent, the logs closed
+    log_options().name_ = "second";
+    QVERIFY( main_data.decrementDebugLogCycle( 7 ) );
+    QVERIFY( main_data.incrementDebugLogCycle( 7 ) );
+    QCOMPARE( chosen(), QString( "second" ) );
+    QVERIFY( main_data.setDebugLogDir( "Test", rcsc::LEFT, 8, path ) );
+    QVERIFY( main_data.seekDebugLogData( 8, rcsc::GameTime( 1, 0 ) ) );
+    QCOMPARE( chosen(), QString( "second" ) );
+    main_data.clearDebugLog();
+    QCOMPARE( chosen(), QString( "second" ) );
+    log_options().name_.clear();
+    QVERIFY( main_data.setDebugLogDir( "Test", rcsc::LEFT, 8, path ) );
+    QVERIFY( main_data.seekDebugLogData( 8, rcsc::GameTime( 1, 0 ) ) );
+    QCOMPARE( chosen(), QString( "eighth" ) );
+    // chosen when the window moves to the previous cycle too
+    log_options().name_.clear();
+    QVERIFY( main_data.seekDebugLogData( 8, rcsc::GameTime( 2, 0 ) ) );
+    QCOMPARE( chosen(), QString() );
+    QVERIFY( main_data.decrementDebugLogCycle( 8 ) );
+    QCOMPARE( chosen(), QString( "eighth" ) );
+
+    // the options of the file and of the logs are independent (D11)
+    QCOMPARE( file_options().name_, std::string( "whole" ) );
+    QVERIFY( file_options().is_shown_ );
+    std::string error;
+    file_options().name_ = "first";
+    QVERIFY( main_data.openHeatmap( HEATMAPS, &error ) );
+    QCOMPARE( file_options().name_, std::string( "whole" ) );
+    QCOMPARE( chosen(), QString( "eighth" ) );
+    QVERIFY( ! log_options().is_shown_ );
+
+    // another game log: the cycles read of the debug logs are removed (D15)
+    Options::instance().setSelectedNumber( rcsc::LEFT, 8 );
+    QCOMPARE( main_data.getHeatmapNames( Options::HEATMAP_DEBUG_LOG ), std::vector< std::string >( { "eighth" } ) );
+    QVERIFY( main_data.openRCG( LOG ) );
+    QVERIFY( main_data.getHeatmapNames( Options::HEATMAP_DEBUG_LOG ).empty() );
+    QCOMPARE( main_data.getHeatmapNames( Options::HEATMAP_FILE ).size(), std::size_t( 4 ) );
+}
+
+/*-------------------------------------------------------------------*/
+void
+TestHeatmapWindow::options_data()
+{
+    QTest::addColumn< int >( "source" );
+    QTest::newRow( "file" ) << int( Options::HEATMAP_FILE );
+    QTest::newRow( "debug log" ) << int( Options::HEATMAP_DEBUG_LOG );
+}
+
+/*-------------------------------------------------------------------*/
+//! the check boxes and the colors: the options are changed at once, and the
+//! field is drawn again. Those of the other source are not changed (D11).
 void
 TestHeatmapWindow::options()
 {
-    Options & opt = Options::instance();
-    HeatmapWindow window( M_main_data );
-    QSignalSpy spy( &window, &HeatmapWindow::configured );
+    QFETCH( int, source );
+
+    Options::HeatmapOptions & opt = ( source == Options::HEATMAP_FILE ? file_options() : log_options() );
+    const Options::HeatmapOptions & other = ( source == Options::HEATMAP_FILE ? log_options() : file_options() );
+    HeatmapPanel panel( M_main_data, static_cast< Options::HeatmapSource >( source ) );
+    QSignalSpy spy( &panel, &HeatmapPanel::configured );
     int count = 0;
 
     const struct {
         const char * name_;
-        bool ( Options::*get_ )() const;
+        bool Options::HeatmapOptions::* option_;
     } checks[] = {
-        { "show", &Options::showHeatmap },
-        { "keep_last", &Options::heatmapKeepLast },
-        { "smooth", &Options::heatmapSmooth },
-        { "legend", &Options::showHeatmapLegend },
-        { "border", &Options::showHeatmapBorder },
-        { "values", &Options::showHeatmapValues },
-        { "numbers", &Options::showHeatmapNumbers },
+        { "show", &Options::HeatmapOptions::is_shown_ },
+        { "keep_last", &Options::HeatmapOptions::keeps_last_ },
+        { "smooth", &Options::HeatmapOptions::is_smooth_ },
+        { "legend", &Options::HeatmapOptions::has_legend_ },
+        { "border", &Options::HeatmapOptions::has_border_ },
+        { "values", &Options::HeatmapOptions::has_values_ },
+        { "numbers", &Options::HeatmapOptions::has_numbers_ },
     };
     for ( const auto & c : checks )
     {
-        QCheckBox * check = find< QCheckBox >( window, c.name_ );
+        // a heatmap of a debug log is drawn only in the frame of its time (D12)
+        if ( source == Options::HEATMAP_DEBUG_LOG
+             && c.option_ == &Options::HeatmapOptions::keeps_last_ )
+        {
+            QVERIFY( ! panel.findChild< QCheckBox * >( c.name_ ) );
+            continue;
+        }
+        QCheckBox * check = find< QCheckBox >( panel, c.name_ );
         for ( int i = 0; i < 2; ++i )
         {
-            const bool before = ( opt.*c.get_ )();
+            const bool before = opt.*c.option_;
+            const bool other_before = other.*c.option_;
             QVERIFY2( check->isChecked() == before, c.name_ );
             check->click();
-            QVERIFY2( ( opt.*c.get_ )() == ! before, c.name_ );
+            QVERIFY2( opt.*c.option_ == ! before, c.name_ );
+            QVERIFY2( other.*c.option_ == other_before, c.name_ );
             QCOMPARE( spy.count(), ++count );
         }
     }
 
-    QComboBox * colors = find< QComboBox >( window, "colors" );
+    QComboBox * colors = find< QComboBox >( panel, "colors" );
     QCOMPARE( colors->count(), 4 );
     QCOMPARE( colors->currentIndex(), 0 );
     const char * const names[] = { "inferno", "thermo", "red", "blue-red" };
     for ( int i = 1; i < 4; ++i )
     {
         choose( colors, i );
-        QCOMPARE( opt.heatmapColorsName(), std::string( names[i] ) );
+        QCOMPARE( opt.colorsName(), std::string( names[i] ) );
         QCOMPARE( spy.count(), ++count );
         // no low value to be faded in the colors of the both signs
-        QCOMPARE( find< QSpinBox >( window, "fade" )->isEnabled(), i != 3 );
+        QCOMPARE( find< QSpinBox >( panel, "fade" )->isEnabled(), i != 3 );
     }
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -6 to 6" ) );
+    QCOMPARE( text( panel, "range_state" ), QString( source == Options::HEATMAP_FILE ? "Now: -6 to 6" : "Now: -" ) );
 
-    find< QSpinBox >( window, "decimals" )->setValue( 5 );
-    QCOMPARE( opt.heatmapDecimals(), 5 );
+    find< QSpinBox >( panel, "decimals" )->setValue( 5 );
+    QCOMPARE( opt.decimals_, 5 );
     QCOMPARE( spy.count(), ++count );
+
+    QCOMPARE( other.colorsName(), std::string( "inferno" ) );
+    QCOMPARE( other.decimals_, 3 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -319,29 +573,29 @@ TestHeatmapWindow::options()
 void
 TestHeatmapWindow::percentages()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapOpacity( 0.123 );
-    HeatmapWindow window( M_main_data );
-    QSignalSpy spy( &window, &HeatmapWindow::configured );
-    QSpinBox * opacity = find< QSpinBox >( window, "opacity" );
-    QSlider * opacity_slider = find< QSlider >( window, "opacity_slider" );
+    Options::HeatmapOptions & opt = file_options();
+    opt.opacity_ = 0.123;
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    QSignalSpy spy( &panel, &HeatmapPanel::configured );
+    QSpinBox * opacity = find< QSpinBox >( panel, "opacity" );
+    QSlider * opacity_slider = find< QSlider >( panel, "opacity_slider" );
     QCOMPARE( opacity->value(), 12 );
     QCOMPARE( opacity_slider->value(), 12 );
-    QCOMPARE( opt.heatmapOpacity(), 0.123 ); // not rounded until it is changed here
+    QCOMPARE( opt.opacity_, 0.123 ); // not rounded until it is changed here
 
     opacity->setValue( 50 );
     QCOMPARE( opacity_slider->value(), 50 );
-    QCOMPARE( opt.heatmapOpacity(), 0.5 );
+    QCOMPARE( opt.opacity_, 0.5 );
     QCOMPARE( spy.count(), 1 );
     opacity_slider->setValue( 70 );
     QCOMPARE( opacity->value(), 70 );
-    QCOMPARE( opt.heatmapOpacity(), 0.7 );
+    QCOMPARE( opt.opacity_, 0.7 );
     QCOMPARE( spy.count(), 2 );
 
-    find< QSlider >( window, "fade_slider" )->setValue( 0 );
-    QCOMPARE( find< QSpinBox >( window, "fade" )->value(), 0 );
-    QCOMPARE( opt.heatmapFade(), 0.0 );
-    QCOMPARE( opt.heatmapOpacity(), 0.7 );
+    find< QSlider >( panel, "fade_slider" )->setValue( 0 );
+    QCOMPARE( find< QSpinBox >( panel, "fade" )->value(), 0 );
+    QCOMPARE( opt.fade_, 0.0 );
+    QCOMPARE( opt.opacity_, 0.7 );
     QCOMPARE( spy.count(), 3 );
 }
 
@@ -349,37 +603,37 @@ TestHeatmapWindow::percentages()
 void
 TestHeatmapWindow::ranges()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapName( "frame" );
-    HeatmapWindow window( M_main_data );
-    QSignalSpy spy( &window, &HeatmapWindow::configured );
-    QLineEdit * min = find< QLineEdit >( window, "min" );
-    QLineEdit * max = find< QLineEdit >( window, "max" );
-    QVERIFY( find< QRadioButton >( window, "range_all" )->isChecked() );
+    Options::HeatmapOptions & opt = file_options();
+    opt.name_ = "frame";
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    QSignalSpy spy( &panel, &HeatmapPanel::configured );
+    QLineEdit * min = find< QLineEdit >( panel, "min" );
+    QLineEdit * max = find< QLineEdit >( panel, "max" );
+    QVERIFY( find< QRadioButton >( panel, "range_all" )->isChecked() );
     QVERIFY( ! min->isEnabled() && ! max->isEnabled() );
 
-    find< QRadioButton >( window, "range_frame" )->click();
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_FRAME );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -1 to 1" ) );
+    find< QRadioButton >( panel, "range_frame" )->click();
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_FRAME );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -1 to 1" ) );
     QCOMPARE( spy.count(), 1 );
 
-    find< QRadioButton >( window, "range_fixed" )->click();
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_FIXED );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: 0 to 1" ) );
+    find< QRadioButton >( panel, "range_fixed" )->click();
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_FIXED );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: 0 to 1" ) );
     QVERIFY( min->isEnabled() && max->isEnabled() );
-    QVERIFY( ! find< QPushButton >( window, "now" )->isEnabled() );
+    QVERIFY( ! find< QPushButton >( panel, "now" )->isEnabled() );
 
     max->selectAll();
     QTest::keyClicks( max, "2.5e1" );
-    QCOMPARE( opt.heatmapFixedMax(), 25.0 );
+    QCOMPARE( opt.fixed_max_, 25.0 );
     min->selectAll();
     QTest::keyClicks( min, "-3" );
-    QCOMPARE( opt.heatmapFixedMin(), -3.0 );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -3 to 25" ) );
+    QCOMPARE( opt.fixed_min_, -3.0 );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -3 to 25" ) );
 
-    find< QRadioButton >( window, "range_all" )->click();
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_ALL );
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -1 to 3" ) );
+    find< QRadioButton >( panel, "range_all" )->click();
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_ALL );
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -1 to 3" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -407,25 +661,26 @@ TestHeatmapWindow::wrongRange()
     QFETCH( QString, max );
     QFETCH( QString, error );
 
-    Options & opt = Options::instance();
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_FIXED );
-    opt.setHeatmapFixedRange( 10.0, 20.0 );
-    HeatmapWindow window( M_main_data );
+    Options::HeatmapOptions & opt = file_options();
+    opt.range_ = Options::HEATMAP_RANGE_FIXED;
+    opt.fixed_min_ = 10.0;
+    opt.fixed_max_ = 20.0;
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
     const auto type = [&]( const char * name, const QString & value ) {
-        QLineEdit * edit = find< QLineEdit >( window, name );
+        QLineEdit * edit = find< QLineEdit >( panel, name );
         edit->selectAll();
         QTest::keyClick( edit, Qt::Key_Delete );
         QTest::keyClicks( edit, value );
     };
     type( "min", min );
     type( "max", max );
-    QCOMPARE( text( window, "range_state" ), error );
-    QVERIFY( opt.heatmapFixedMin() < opt.heatmapFixedMax() );
-    QVERIFY( std::isfinite( opt.heatmapFixedMin() ) && std::isfinite( opt.heatmapFixedMax() ) );
+    QCOMPARE( text( panel, "range_state" ), error );
+    QVERIFY( opt.fixed_min_ < opt.fixed_max_ );
+    QVERIFY( std::isfinite( opt.fixed_min_ ) && std::isfinite( opt.fixed_max_ ) );
 
     // not an error while the fixed range is not used
-    find< QRadioButton >( window, "range_all" )->click();
-    QCOMPARE( text( window, "range_state" ), QString( "Now: 0 to 6" ) );
+    find< QRadioButton >( panel, "range_all" )->click();
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: 0 to 6" ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -433,21 +688,65 @@ TestHeatmapWindow::wrongRange()
 void
 TestHeatmapWindow::rangeNow()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapName( "frame" );
-    opt.setHeatmapRange( Options::HEATMAP_RANGE_FRAME );
-    HeatmapWindow window( M_main_data );
-    find< QPushButton >( window, "now" )->click();
-    QVERIFY( find< QRadioButton >( window, "range_fixed" )->isChecked() );
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_FIXED );
-    QCOMPARE( opt.heatmapFixedMin(), -1.0 );
-    QCOMPARE( opt.heatmapFixedMax(), 1.0 );
-    QCOMPARE( find< QLineEdit >( window, "min" )->text(), QString( "-1" ) );
+    Options::HeatmapOptions & opt = file_options();
+    opt.name_ = "frame";
+    opt.range_ = Options::HEATMAP_RANGE_FRAME;
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    find< QPushButton >( panel, "now" )->click();
+    QVERIFY( find< QRadioButton >( panel, "range_fixed" )->isChecked() );
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_FIXED );
+    QCOMPARE( opt.fixed_min_, -1.0 );
+    QCOMPARE( opt.fixed_max_, 1.0 );
+    QCOMPARE( find< QLineEdit >( panel, "min" )->text(), QString( "-1" ) );
 
     // kept in the other frames
     M_main_data.setViewDataIndex( 1 );
+    panel.updateState();
+    QCOMPARE( text( panel, "range_state" ), QString( "Now: -1 to 1" ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! a tab for the file, and another one for the debug logs (D11)
+void
+TestHeatmapWindow::tabs()
+{
+    QTemporaryDir dir;
+    QVERIFY( write_log( dir, "Test-7.log", "1,0 262144 h value 1 1 0 0 1 1 0 5 v 5\n" ) );
+    const std::string path = dir.path().toStdString();
+
+    HeatmapWindow window( M_main_data );
+    QTabWidget * tab = find< QTabWidget >( window, "sources" );
+    QCOMPARE( tab->count(), 2 );
+    QCOMPARE( tab->tabText( 0 ), QString( "File" ) );
+    QCOMPARE( tab->tabText( 1 ), QString( "Debug Log" ) );
+    QCOMPARE( tab->currentIndex(), 0 );
+    HeatmapPanel * file = find< HeatmapPanel >( window, "file" );
+    HeatmapPanel * log = find< HeatmapPanel >( window, "debug_log" );
+    QVERIFY( tab->widget( 0 ) == file && tab->widget( 1 ) == log );
+
+    // the both tabs are updated and tell the changes
+    QSignalSpy configured( &window, &HeatmapWindow::configured );
+    QSignalSpy open_requested( &window, &HeatmapWindow::openRequested );
+    QVERIFY( M_main_data.setDebugLogDir( "Test", rcsc::LEFT, 7, path ) );
+    QVERIFY( M_main_data.seekDebugLogData( 7, rcsc::GameTime( 1, 0 ) ) );
+    file_options().name_ = "frame";
+    Options::instance().setSelectedNumber( rcsc::LEFT, 7 );
     window.updateState();
-    QCOMPARE( text( window, "range_state" ), QString( "Now: -1 to 1" ) );
+    QCOMPARE( text( *file, "state" ), QString( "The heatmap of 1." ) );
+    QCOMPARE( text( *log, "state" ), QString( "The heatmap of 1, by left 7." ) );
+    find< QCheckBox >( *file, "legend" )->click();
+    QCOMPARE( configured.count(), 1 );
+    find< QCheckBox >( *log, "border" )->click();
+    QCOMPARE( configured.count(), 2 );
+    find< QPushButton >( *file, "open" )->click();
+    QCOMPARE( open_requested.count(), 1 );
+
+    // the first tab that has a heatmap is shown at first
+    MainData main_data;
+    QCOMPARE( find< QTabWidget >( *std::make_unique< HeatmapWindow >( main_data ), "sources" )->currentIndex(), 0 );
+    QVERIFY( main_data.setDebugLogDir( "Test", rcsc::LEFT, 7, path ) );
+    QVERIFY( main_data.seekDebugLogData( 7, rcsc::GameTime( 1, 0 ) ) );
+    QCOMPARE( find< QTabWidget >( *std::make_unique< HeatmapWindow >( main_data ), "sources" )->currentIndex(), 1 );
 }
 
 /*-------------------------------------------------------------------*/
@@ -455,64 +754,105 @@ TestHeatmapWindow::rangeNow()
 void
 TestHeatmapWindow::settings()
 {
-    Options & opt = Options::instance();
-    QVERIFY( write_settings( "[Heatmap]\nfade=0.5\n\n[Other]\nkey=1\n" ) );
+    QVERIFY( write_settings( "[HeatmapFile]\nfade=0.5\n\n[Other]\nkey=1\n" ) );
     {
         HeatmapWindow window( M_main_data );
+        HeatmapPanel & panel = *find< HeatmapPanel >( window, "file" );
         window.show();
         window.close();
-        QCOMPARE( saved_settings(), QStringList( "fade=0.5" ) );
+        QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( "fade=0.5" ) );
 
         window.show();
-        choose( find< QComboBox >( window, "colors" ), 1 );
-        choose( find< QComboBox >( window, "name" ), 1 );
-        find< QCheckBox >( window, "legend" )->click();
-        find< QCheckBox >( window, "show" )->click();
-        QCOMPARE( saved_settings(), QStringList( "fade=0.5" ) );
+        choose( find< QComboBox >( panel, "colors" ), 1 );
+        choose( find< QComboBox >( panel, "name" ), 1 );
+        find< QCheckBox >( panel, "legend" )->click();
+        find< QCheckBox >( panel, "show" )->click();
+        QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( "fade=0.5" ) );
         window.close();
-        QCOMPARE( saved_settings(), QStringList( { "colors=thermo", "fade=0.5", "legend=false" } ) );
+        QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( { "colors=thermo", "fade=0.5", "legend=false" } ) );
 
         // all the others
         window.show();
-        find< QSpinBox >( window, "opacity" )->setValue( 55 );
-        find< QSpinBox >( window, "fade" )->setValue( 10 );
-        find< QCheckBox >( window, "smooth" )->click();
-        find< QCheckBox >( window, "keep_last" )->click();
-        find< QCheckBox >( window, "border" )->click();
-        find< QCheckBox >( window, "values" )->click();
-        find< QCheckBox >( window, "numbers" )->click();
-        find< QSpinBox >( window, "decimals" )->setValue( 1 );
-        opt.setHeatmapFixedRange( -0.1, 12.5 );
-        find< QRadioButton >( window, "range_fixed" )->click();
+        find< QSpinBox >( panel, "opacity" )->setValue( 55 );
+        find< QSpinBox >( panel, "fade" )->setValue( 10 );
+        find< QCheckBox >( panel, "smooth" )->click();
+        find< QCheckBox >( panel, "keep_last" )->click();
+        find< QCheckBox >( panel, "border" )->click();
+        find< QCheckBox >( panel, "values" )->click();
+        find< QCheckBox >( panel, "numbers" )->click();
+        find< QSpinBox >( panel, "decimals" )->setValue( 1 );
+        file_options().fixed_min_ = -0.1;
+        file_options().fixed_max_ = 12.5;
+        find< QRadioButton >( panel, "range_fixed" )->click();
         // without closing it: written when it is destroyed
     }
     const QStringList all = { "border=false", "colors=thermo", "decimals=1", "fade=0.1", "fixed_range=-0.1,12.5",
                               "keep_last=true", "legend=false", "numbers=true", "opacity=0.55", "range=fixed",
                               "smooth=true", "values=true" };
-    QCOMPARE( saved_settings(), all );
-    QCOMPARE( QSettings( QDir::homePath() + "/.soccerwindow2", QSettings::IniFormat ).value( "Other/key" ).toInt(), 1 );
+    QCOMPARE( saved_settings( "HeatmapFile" ), all );
+    QCOMPARE( saved_settings( "HeatmapDebugLog" ), QStringList() );
+    QCOMPARE( saved_settings( "Other" ), QStringList( "key=1" ) );
 
     // read again
-    QVERIFY( QFile::rename( QDir::homePath() + "/.soccerwindow2", QDir::homePath() + "/saved" ) );
-    init();
-    if ( QTest::currentTestFailed() ) return;
-    QVERIFY( QFile::rename( QDir::homePath() + "/saved", QDir::homePath() + "/.soccerwindow2" ) );
+    file_options() = Options::HeatmapOptions();
+    file_options().name_ = "whole";
     HeatmapSettings::read();
-    QCOMPARE( opt.heatmapColors(), Options::HEATMAP_THERMO );
-    QCOMPARE( opt.heatmapOpacity(), 0.55 );
-    QCOMPARE( opt.heatmapFade(), 0.1 );
-    QVERIFY( opt.heatmapSmooth() );
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_FIXED );
-    QCOMPARE( opt.heatmapFixedMin(), -0.1 );
-    QCOMPARE( opt.heatmapFixedMax(), 12.5 );
-    QVERIFY( opt.heatmapKeepLast() );
-    QVERIFY( ! opt.showHeatmapLegend() );
-    QVERIFY( ! opt.showHeatmapBorder() );
-    QVERIFY( opt.showHeatmapValues() );
-    QVERIFY( opt.showHeatmapNumbers() );
-    QCOMPARE( opt.heatmapDecimals(), 1 );
-    QCOMPARE( opt.heatmapName(), std::string( "whole" ) );
-    QVERIFY( opt.showHeatmap() );
+    const Options::HeatmapOptions & opt = file_options();
+    QCOMPARE( opt.colors_, Options::HEATMAP_THERMO );
+    QCOMPARE( opt.opacity_, 0.55 );
+    QCOMPARE( opt.fade_, 0.1 );
+    QVERIFY( opt.is_smooth_ );
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_FIXED );
+    QCOMPARE( opt.fixed_min_, -0.1 );
+    QCOMPARE( opt.fixed_max_, 12.5 );
+    QVERIFY( opt.keeps_last_ );
+    QVERIFY( ! opt.has_legend_ );
+    QVERIFY( ! opt.has_border_ );
+    QVERIFY( opt.has_values_ );
+    QVERIFY( opt.has_numbers_ );
+    QCOMPARE( opt.decimals_, 1 );
+    QCOMPARE( opt.name_, std::string( "whole" ) );
+    QVERIFY( opt.is_shown_ );
+}
+
+/*-------------------------------------------------------------------*/
+//! the settings of the debug logs, in their own group: written also when another tab is shown
+void
+TestHeatmapWindow::settingsOfDebugLog()
+{
+    HeatmapWindow window( M_main_data );
+    HeatmapPanel & panel = *find< HeatmapPanel >( window, "debug_log" );
+    QTabWidget * tab = find< QTabWidget >( window, "sources" );
+    window.show();
+    tab->setCurrentIndex( 1 );
+    choose( find< QComboBox >( panel, "colors" ), 2 );
+    QCOMPARE( saved_settings( "HeatmapDebugLog" ), QStringList() );
+    tab->setCurrentIndex( 0 );
+    QCOMPARE( saved_settings( "HeatmapDebugLog" ), QStringList( "colors=red" ) );
+    tab->setCurrentIndex( 1 );
+    find< QSpinBox >( panel, "opacity" )->setValue( 30 );
+    window.close();
+    QCOMPARE( saved_settings( "HeatmapDebugLog" ), QStringList( { "colors=red", "opacity=0.3" } ) );
+    QCOMPARE( saved_settings( "HeatmapFile" ), QStringList() );
+
+    log_options() = Options::HeatmapOptions();
+    HeatmapSettings::read();
+    QCOMPARE( log_options().colors_, Options::HEATMAP_RED );
+    QCOMPARE( log_options().opacity_, 0.3 );
+    QCOMPARE( file_options().colors_, Options::HEATMAP_INFERNO );
+    QCOMPARE( file_options().opacity_, 0.8 );
+
+    // the options that the debug logs do not use, written by hand (D12, D14)
+    QVERIFY( write_settings( "[HeatmapDebugLog]\nrange=all\nkeep_last=true\n"
+                             "[HeatmapFile]\nrange=frame\nkeep_last=true\n" ) );
+    HeatmapSettings::read();
+    QCOMPARE( log_options().range_, Options::HEATMAP_RANGE_FRAME );
+    QVERIFY( ! log_options().keeps_last_ );
+    QCOMPARE( file_options().range_, Options::HEATMAP_RANGE_FRAME );
+    QVERIFY( file_options().keeps_last_ );
+    QVERIFY( write_settings( "[HeatmapDebugLog]\nrange=fixed\n" ) );
+    HeatmapSettings::read();
+    QCOMPARE( log_options().range_, Options::HEATMAP_RANGE_FIXED );
 }
 
 /*-------------------------------------------------------------------*/
@@ -520,7 +860,7 @@ TestHeatmapWindow::settings()
 void
 TestHeatmapWindow::wrongSettings()
 {
-    QVERIFY( write_settings( "[Heatmap]\n"
+    QVERIFY( write_settings( "[HeatmapFile]\n"
                              "colors=rainbow\n"
                              "opacity=x\n"
                              "fade=nan\n"
@@ -528,48 +868,51 @@ TestHeatmapWindow::wrongSettings()
                              "fixed_range=2, 1\n"
                              "decimals=\n" ) );
     HeatmapSettings::read();
-    Options & opt = Options::instance();
-    QCOMPARE( opt.heatmapColors(), Options::HEATMAP_INFERNO );
-    QCOMPARE( opt.heatmapOpacity(), 0.8 );
-    QCOMPARE( opt.heatmapFade(), 0.25 );
-    QCOMPARE( opt.heatmapRange(), Options::HEATMAP_RANGE_ALL );
-    QCOMPARE( opt.heatmapFixedMin(), 0.0 );
-    QCOMPARE( opt.heatmapFixedMax(), 1.0 );
-    QCOMPARE( opt.heatmapDecimals(), 3 );
+    const Options::HeatmapOptions & opt = file_options();
+    QCOMPARE( opt.colors_, Options::HEATMAP_INFERNO );
+    QCOMPARE( opt.opacity_, 0.8 );
+    QCOMPARE( opt.fade_, 0.25 );
+    QCOMPARE( opt.range_, Options::HEATMAP_RANGE_ALL );
+    QCOMPARE( opt.fixed_min_, 0.0 );
+    QCOMPARE( opt.fixed_max_, 1.0 );
+    QCOMPARE( opt.decimals_, 3 );
 
     // out of the range: the nearest value
-    QVERIFY( write_settings( "[Heatmap]\nopacity=5\ndecimals=1e10\nfixed_range=1\n" ) );
+    QVERIFY( write_settings( "[HeatmapFile]\nopacity=5\nfade=-1\ndecimals=1e10\nfixed_range=1\n" ) );
     HeatmapSettings::read();
-    QCOMPARE( opt.heatmapOpacity(), 1.0 );
-    QCOMPARE( opt.heatmapDecimals(), 9 );
-    QCOMPARE( opt.heatmapFixedMin(), 0.0 );
+    QCOMPARE( opt.opacity_, 1.0 );
+    QCOMPARE( opt.fade_, 0.0 );
+    QCOMPARE( opt.decimals_, 9 );
+    QCOMPARE( opt.fixed_min_, 0.0 );
 }
 
 /*-------------------------------------------------------------------*/
-//! the values of the command line are used only in the run (D7)
+//! the values of the command line are used only in the run (D7), for the file
 void
 TestHeatmapWindow::commandLine()
 {
     Options & opt = Options::instance();
-    QVERIFY( write_settings( "[Heatmap]\ncolors=red\nopacity=0.5\nfade=0.75\n" ) );
+    QVERIFY( write_settings( "[HeatmapFile]\ncolors=red\nopacity=0.5\nfade=0.75\n" ) );
     HeatmapSettings::read();
     QByteArray args[] = { "soccerwindow2", "--heatmap-colors", "thermo", "--heatmap-opacity=0.9" };
     char * argv[] = { args[0].data(), args[1].data(), args[2].data(), args[3].data(), nullptr };
     QVERIFY( opt.parseCmdLine( 4, argv ) );
-    QCOMPARE( opt.heatmapColors(), Options::HEATMAP_THERMO );
-    QCOMPARE( opt.heatmapOpacity(), 0.9 );
-    QCOMPARE( opt.heatmapFade(), 0.75 );
+    QCOMPARE( file_options().colors_, Options::HEATMAP_THERMO );
+    QCOMPARE( file_options().opacity_, 0.9 );
+    QCOMPARE( file_options().fade_, 0.75 );
+    QCOMPARE( log_options().colors_, Options::HEATMAP_INFERNO );
+    QCOMPARE( log_options().opacity_, 0.8 );
 
-    HeatmapWindow window( M_main_data );
-    window.show();
-    find< QCheckBox >( window, "smooth" )->click();
-    window.close();
-    QCOMPARE( saved_settings(), QStringList( { "colors=red", "fade=0.75", "opacity=0.5", "smooth=true" } ) );
+    HeatmapPanel panel( M_main_data, Options::HEATMAP_FILE );
+    panel.show();
+    find< QCheckBox >( panel, "smooth" )->click();
+    panel.close();
+    QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( { "colors=red", "fade=0.75", "opacity=0.5", "smooth=true" } ) );
     // changed in the window
-    window.show();
-    find< QSpinBox >( window, "opacity" )->setValue( 60 );
-    window.close();
-    QCOMPARE( saved_settings(), QStringList( { "colors=red", "fade=0.75", "opacity=0.6", "smooth=true" } ) );
+    panel.show();
+    find< QSpinBox >( panel, "opacity" )->setValue( 60 );
+    panel.close();
+    QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( { "colors=red", "fade=0.75", "opacity=0.6", "smooth=true" } ) );
 }
 
 /*-------------------------------------------------------------------*/
@@ -577,16 +920,15 @@ TestHeatmapWindow::commandLine()
 void
 TestHeatmapWindow::mainWindow()
 {
-    Options & opt = Options::instance();
-    opt.setHeatmapName( "" );
-    QVERIFY( write_settings( "[Heatmap]\ncolors=blue-red\n" ) );
+    file_options().name_.clear();
+    QVERIFY( write_settings( "[HeatmapFile]\ncolors=blue-red\n" ) );
 
     MainWindow window;
     window.init();
     window.show();
     QVERIFY( QTest::qWaitForWindowExposed( &window ) );
     window.openRCG( QString::fromStdString( LOG ) );
-    QCOMPARE( opt.heatmapColors(), Options::HEATMAP_BLUE_RED );
+    QCOMPARE( file_options().colors_, Options::HEATMAP_BLUE_RED );
     FieldCanvas * canvas = window.findChild< FieldCanvas * >();
     QVERIFY( canvas );
 
@@ -596,8 +938,9 @@ TestHeatmapWindow::mainWindow()
     action->trigger();
     HeatmapWindow * heatmap = window.findChild< HeatmapWindow * >();
     QVERIFY( heatmap && heatmap->isVisible() && ! heatmap->isModal() );
-    QCOMPARE( find< QComboBox >( *heatmap, "colors" )->currentIndex(), 3 );
-    QCOMPARE( text( *heatmap, "state" ), QString( "No file is open." ) );
+    HeatmapPanel & panel = *find< HeatmapPanel >( *heatmap, "file" );
+    QCOMPARE( find< QComboBox >( panel, "colors" )->currentIndex(), 3 );
+    QCOMPARE( text( panel, "state" ), QString( "No file is open." ) );
 
     // open a file by its button
     ModalCloser closer;
@@ -610,29 +953,29 @@ TestHeatmapWindow::mainWindow()
                              }
                              QMetaObject::invokeMethod( w, "accept", Qt::DirectConnection );
                          } );
-    find< QPushButton >( *heatmap, "open" )->click();
+    find< QPushButton >( panel, "open" )->click();
     QCOMPARE( closer.messages(), QStringList() );
-    QComboBox * name = find< QComboBox >( *heatmap, "name" );
+    QComboBox * name = find< QComboBox >( panel, "name" );
     QCOMPARE( name->currentText(), QString( "whole" ) );
     choose( name, 1 );
-    QCOMPARE( text( *heatmap, "state" ), QString( "The heatmap of 1." ) );
+    QCOMPARE( text( panel, "state" ), QString( "The heatmap of 1." ) );
 
     // the field is drawn again
     const QImage before = canvas->grab().toImage();
-    choose( find< QComboBox >( *heatmap, "colors" ), 1 );
+    choose( find< QComboBox >( panel, "colors" ), 1 );
     QVERIFY( canvas->grab().toImage() != before );
 
     // the next frames
     QAction * forward = find< QAction >( window, "log_player_one_step_forward" );
     QVERIFY( forward );
     forward->trigger();
-    QTRY_COMPARE( text( *heatmap, "state" ), QString( "The heatmap of 2." ) );
+    QTRY_COMPARE( text( panel, "state" ), QString( "The heatmap of 2." ) );
     forward->trigger();
-    QTRY_COMPARE( text( *heatmap, "state" ), QString( "No heatmap in this frame." ) );
+    QTRY_COMPARE( text( panel, "state" ), QString( "No heatmap in this frame." ) );
 
     // the same window again, with the settings written
     heatmap->close();
-    QCOMPARE( saved_settings(), QStringList( "colors=thermo" ) );
+    QCOMPARE( saved_settings( "HeatmapFile" ), QStringList( "colors=thermo" ) );
     action->trigger();
     QCOMPARE( window.findChildren< HeatmapWindow * >().size(), 1 );
     QVERIFY( heatmap->isVisible() );
@@ -645,7 +988,7 @@ TestHeatmapWindow::statusBar()
 {
     Options & opt = Options::instance();
     opt.setHeatmapFile( HEATMAPS );
-    opt.setHeatmapName( "frame" );
+    file_options().name_ = "frame";
 
     MainWindow window;
     window.init();
@@ -666,6 +1009,7 @@ TestHeatmapWindow::statusBar()
     QCOMPARE( move( 17.0, 12.0 ), QString( "frame: 1.000" ) );
     QVERIFY( text( window, "position" ).contains( "(1" ) );
     QCOMPARE( move( 0.0, 0.0 ), QString() );
+    QVERIFY( text( window, "position" ).startsWith( "(" ) );
     QCOMPARE( move( -28.0, 7.0 ), QString() ); // the area of the cycle 2
 
     QAction * forward = find< QAction >( window, "log_player_one_step_forward" );
@@ -675,6 +1019,144 @@ TestHeatmapWindow::statusBar()
     QTRY_VERIFY2( text( window, "position" ).startsWith( "frame: 0.500  (" ), qPrintable( text( window, "position" ) ) );
     forward->trigger();
     QTRY_VERIFY2( text( window, "position" ).startsWith( "(" ), qPrintable( text( window, "position" ) ) );
+    opt.setHeatmapFile( "" );
+}
+
+/*-------------------------------------------------------------------*/
+//! the debug log opened by the window of the debug messages: the heatmap in
+//! the cycle that the window has read is drawn in the frame of its time, as
+//! the shapes are, with the heatmap of the file (D12, D13, D15)
+void
+TestHeatmapWindow::debugMessageWindow()
+{
+    Options & opt = Options::instance();
+    opt.setHeatmapFile( HEATMAPS );
+    QTemporaryDir dir;
+    // the names of the teams in the game log
+    QVERIFY( write_log( dir, "CYRUS-7.log", "2,0 262144 h other 1 1 -10 -10 20 20 0 1 v 1\n" ) );
+    QVERIFY( write_log( dir, "HELIOS2022-7.log",
+                        "1,0 1 M message\n"
+                        "1,0 262144 h value 1 1 -10 -10 20 20 0 1 v 1\n"
+                        "2,0 1 M message\n"
+                        "2,0 262144 h value 1 1 -10 -10 20 20 0 4 v 4\n"
+                        "4,0 1 M message\n" ) );
+
+    MainWindow window;
+    window.init();
+    window.show();
+    QVERIFY( QTest::qWaitForWindowExposed( &window ) );
+    window.openRCG( QString::fromStdString( LOG ) );
+    opt.setDebugLogDir( dir.path().toStdString() );
+    opt.setSelectedNumber( rcsc::LEFT, 7 );
+    FieldCanvas * canvas = window.findChild< FieldCanvas * >();
+    QVERIFY( canvas );
+    find< QAction >( window, "show_heatmap_window" )->trigger();
+    HeatmapWindow * heatmap = window.findChild< HeatmapWindow * >();
+    QVERIFY( heatmap );
+    HeatmapPanel & file = *find< HeatmapPanel >( *heatmap, "file" );
+    HeatmapPanel & log = *find< HeatmapPanel >( *heatmap, "debug_log" );
+    QComboBox * name = find< QComboBox >( log, "name" );
+    const QString not_read = QStringLiteral( "The window of the debug messages has not read the debug log of %1." );
+    const QString not_synchronized = QStringLiteral( "The window of the debug messages has read %1, not this frame.\n"
+                                                     "Synchronize it with the field." );
+    QCOMPARE( text( log, "state" ), not_read.arg( "left 7" ) );
+    canvas->grab(); // the scale is decided
+    QTest::mouseMove( canvas, QPoint( qRound( opt.screenX( -5.0 ) ), qRound( opt.screenY( -5.0 ) ) ) );
+    QCoreApplication::processEvents();
+    const auto position_starts_with = [&]( const QString & expected ) {
+        return text( window, "position" ).startsWith( expected + "  (" );
+    };
+    QVERIFY2( position_starts_with( "whole: 6.000" ), qPrintable( text( window, "position" ) ) );
+
+    // the log of the player selected is opened and read when the window is shown
+    ModalCloser closer;
+    QAction * show = find< QAction >( window, "show_debug_message_window" );
+    show->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "The heatmap of 1, by left 7." ) );
+    QCOMPARE( items_of( name ), QStringList( "value" ) );
+    QCOMPARE( log_options().name_, std::string( "value" ) );
+    QVERIFY2( position_starts_with( "whole: 6.000  value (left 7): 1.000" ), qPrintable( text( window, "position" ) ) );
+    const QImage first = canvas->grab().toImage();
+
+    // the actions of the window of the debug messages
+    DebugMessageWindow * messages = window.findChild< DebugMessageWindow * >();
+    QVERIFY( messages );
+    const auto action_of = [&]( const QString & action_text ) -> QAction * {
+        for ( QAction * action : messages->findChildren< QAction * >() )
+        {
+            if ( action->text() == action_text ) return action;
+        }
+        qCritical( "no action [%s]", qPrintable( action_text ) );
+        return nullptr;
+    };
+
+    // the frames are changed: the window is not synchronized with them
+    QAction * forward = find< QAction >( window, "log_player_one_step_forward" );
+    QAction * back = find< QAction >( window, "log_player_one_step_back" );
+    forward->trigger();
+    QTRY_COMPARE( text( log, "state" ), not_synchronized.arg( "1" ) );
+    QVERIFY2( position_starts_with( "whole: 6.000" ), qPrintable( text( window, "position" ) ) );
+    QVERIFY( canvas->grab().toImage() != first );
+
+    // synchronized by the user
+    action_of( "Synchronize with Field" )->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "The heatmap of 2, by left 7." ) );
+    QVERIFY2( position_starts_with( "whole: 6.000  value (left 7): 4.000" ), qPrintable( text( window, "position" ) ) );
+    // the cycle of the window changed: the field follows it
+    action_of( "Decrement" )->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "The heatmap of 1, by left 7." ) );
+    QVERIFY2( position_starts_with( "whole: 6.000  value (left 7): 1.000" ), qPrintable( text( window, "position" ) ) );
+    QCOMPARE( canvas->grab().toImage(), first );
+
+    // the button of its level (262144, the 19th) in the window (D13)
+    QAction * level = action_of( "Analyzer" );
+    if ( ! level->isChecked() ) level->trigger(); // the level is on without the settings, though its button is not
+    level->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "Its level is off in the window of the debug messages." ) );
+    QVERIFY2( position_starts_with( "whole: 6.000" ), qPrintable( text( window, "position" ) ) );
+    level->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "The heatmap of 1, by left 7." ) );
+
+    // only that of the debug log
+    find< QCheckBox >( file, "show" )->click();
+    forward->trigger();
+    action_of( "Synchronize with Field" )->trigger();
+    QTRY_COMPARE( text( log, "state" ), QString( "The heatmap of 2, by left 7." ) );
+    QVERIFY2( position_starts_with( "value (left 7): 4.000" ), qPrintable( text( window, "position" ) ) );
+    find< QCheckBox >( file, "show" )->click();
+
+    // the player nearest to the ball is selected: that of the frame drawn now
+    forward->trigger();
+    opt.setSelectedNumber( rcsc::LEFT, 1 );
+    opt.setAgentSelectType( Options::SELECT_AUTO_LEFT );
+    back->trigger();
+    canvas->grab();
+    opt.setAgentSelectType( Options::SELECT_FIX );
+    QVERIFY( opt.selectedNumber() > 1 );
+    QCOMPARE( text( log, "state" ),
+              ( opt.selectedNumber() == 7
+                ? QString( "The heatmap of 2, by left 7." )
+                : not_read.arg( QString( "left %1" ).arg( opt.selectedNumber() ) ) ) );
+
+    // the player of the right team: its log is read when the window is shown
+    // again. The name chosen is kept.
+    show->trigger();
+    opt.setSelectedNumber( rcsc::RIGHT, 7 );
+    show->trigger();
+    QTRY_COMPARE( items_of( name ), QStringList( "other" ) );
+    QCOMPARE( text( log, "state" ), QString( "No heatmap \"value\" of right 7 in 2." ) );
+    choose( name, 0 );
+    QCOMPARE( text( log, "state" ), QString( "The heatmap of 2, by right 7." ) );
+
+    // "Clear data" of the window: the field is drawn again without it (D15)
+    const QImage before_clear = canvas->grab().toImage();
+    action_of( "Clear data" )->trigger();
+    QCOMPARE( text( log, "state" ), not_read.arg( "right 7" ) );
+    QCOMPARE( text( file, "state" ), QString( "The heatmap of the whole game." ) );
+    QVERIFY( canvas->grab().toImage() != before_clear );
+    QCOMPARE( closer.messages(), QStringList() );
+    QVERIFY( QFile::exists( dir.path() + "/HELIOS2022-7.log" ) );
+    QVERIFY( QFile::exists( dir.path() + "/CYRUS-7.log" ) );
     opt.setHeatmapFile( "" );
 }
 

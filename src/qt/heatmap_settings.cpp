@@ -35,8 +35,6 @@
 
 #include "heatmap_settings.h"
 
-#include "options.h"
-
 #include <QDir>
 #include <QSettings>
 #include <QStringList>
@@ -50,11 +48,11 @@ namespace {
 //! the names of Options::HeatmapRange, in its order
 const QStringList RANGE_NAMES = { "all", "frame", "fixed" };
 
-//! a setting: its key, and how it is taken from Options and put in it
+//! a setting: its key, and how it is taken from the options and put in them
 struct Item {
     const char * key_;
-    QVariant ( *get_ )( const Options & opt );
-    void ( *set_ )( Options & opt, const QVariant & value );
+    QVariant ( *get_ )( const Options::HeatmapOptions & opt );
+    void ( *set_ )( Options::HeatmapOptions & opt, const QVariant & value );
 };
 
 /*-------------------------------------------------------------------*/
@@ -79,56 +77,70 @@ number_text( const double value )
 /*-------------------------------------------------------------------*/
 const Item ITEMS[] = {
     { "colors",
-      []( const Options & opt ) { return QVariant( QString::fromStdString( opt.heatmapColorsName() ) ); },
-      []( Options & opt, const QVariant & v ) { opt.setHeatmapColors( v.toString().toStdString() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( QString::fromStdString( opt.colorsName() ) ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.setColors( v.toString().toStdString() ); } },
     { "opacity",
-      []( const Options & opt ) { return QVariant( opt.heatmapOpacity() ); },
-      []( Options & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.setHeatmapOpacity( *n ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.opacity_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.opacity_ = std::clamp( *n, 0.0, 1.0 ); } },
     { "fade",
-      []( const Options & opt ) { return QVariant( opt.heatmapFade() ); },
-      []( Options & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.setHeatmapFade( *n ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.fade_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.fade_ = std::clamp( *n, 0.0, 1.0 ); } },
     { "smooth",
-      []( const Options & opt ) { return QVariant( opt.heatmapSmooth() ); },
-      []( Options & opt, const QVariant & v ) { opt.setHeatmapSmooth( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.is_smooth_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.is_smooth_ = v.toBool(); } },
     { "range",
-      []( const Options & opt ) { return QVariant( RANGE_NAMES[ opt.heatmapRange() ] ); },
-      []( Options & opt, const QVariant & v )
+      []( const Options::HeatmapOptions & opt ) { return QVariant( RANGE_NAMES[ opt.range_ ] ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v )
         {
             const int range = RANGE_NAMES.indexOf( v.toString() );
-            if ( range >= 0 ) opt.setHeatmapRange( static_cast< Options::HeatmapRange >( range ) );
+            if ( range >= 0 ) opt.range_ = static_cast< Options::HeatmapRange >( range );
         } },
     { "fixed_range",
-      []( const Options & opt )
+      []( const Options::HeatmapOptions & opt )
         {
-            return QVariant( QStringList{ number_text( opt.heatmapFixedMin() ), number_text( opt.heatmapFixedMax() ) } );
+            return QVariant( QStringList{ number_text( opt.fixed_min_ ), number_text( opt.fixed_max_ ) } );
         },
-      []( Options & opt, const QVariant & v )
+      []( Options::HeatmapOptions & opt, const QVariant & v )
         {
             const QStringList texts = v.toStringList();
             if ( texts.size() != 2 ) return;
             const std::optional< double > min = read_number( texts[0] );
             const std::optional< double > max = read_number( texts[1] );
-            if ( min && max && *min < *max ) opt.setHeatmapFixedRange( *min, *max );
+            if ( min && max && *min < *max )
+            {
+                opt.fixed_min_ = *min;
+                opt.fixed_max_ = *max;
+            }
         } },
     { "keep_last",
-      []( const Options & opt ) { return QVariant( opt.heatmapKeepLast() ); },
-      []( Options & opt, const QVariant & v ) { opt.setHeatmapKeepLast( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.keeps_last_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.keeps_last_ = v.toBool(); } },
     { "legend",
-      []( const Options & opt ) { return QVariant( opt.showHeatmapLegend() ); },
-      []( Options & opt, const QVariant & v ) { opt.setShowHeatmapLegend( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.has_legend_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.has_legend_ = v.toBool(); } },
     { "border",
-      []( const Options & opt ) { return QVariant( opt.showHeatmapBorder() ); },
-      []( Options & opt, const QVariant & v ) { opt.setShowHeatmapBorder( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.has_border_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.has_border_ = v.toBool(); } },
     { "values",
-      []( const Options & opt ) { return QVariant( opt.showHeatmapValues() ); },
-      []( Options & opt, const QVariant & v ) { opt.setShowHeatmapValues( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.has_values_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.has_values_ = v.toBool(); } },
     { "numbers",
-      []( const Options & opt ) { return QVariant( opt.showHeatmapNumbers() ); },
-      []( Options & opt, const QVariant & v ) { opt.setShowHeatmapNumbers( v.toBool() ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.has_numbers_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { opt.has_numbers_ = v.toBool(); } },
     { "decimals",
-      []( const Options & opt ) { return QVariant( opt.heatmapDecimals() ); },
-      []( Options & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.setHeatmapDecimals( static_cast< int >( std::clamp( *n, 0.0, 9.0 ) ) ); } },
+      []( const Options::HeatmapOptions & opt ) { return QVariant( opt.decimals_ ); },
+      []( Options::HeatmapOptions & opt, const QVariant & v ) { if ( const auto n = read_number( v ) ) opt.decimals_ = static_cast< int >( std::clamp( *n, 0.0, 9.0 ) ); } },
 };
+
+/*-------------------------------------------------------------------*/
+//! the group of the settings of a source
+QString
+group_name( const Options::HeatmapSource source )
+{
+    return ( source == Options::HEATMAP_FILE
+             ? QStringLiteral( "HeatmapFile" )
+             : QStringLiteral( "HeatmapDebugLog" ) );
+}
 
 /*-------------------------------------------------------------------*/
 //! the file of the settings of soccerwindow2
@@ -144,11 +156,12 @@ settings_file()
 /*!
 
 */
-HeatmapSettings::HeatmapSettings()
+HeatmapSettings::HeatmapSettings( const Options::HeatmapSource source )
+    : M_source( source )
 {
     for ( const Item & item : ITEMS )
     {
-        M_known[ item.key_ ] = item.get_( Options::instance() );
+        M_known[ item.key_ ] = item.get_( Options::instance().getHeatmapOptions( M_source ) );
     }
 }
 
@@ -160,10 +173,10 @@ void
 HeatmapSettings::writeChanged()
 {
     QSettings settings( settings_file(), QSettings::IniFormat );
-    settings.beginGroup( "Heatmap" );
+    settings.beginGroup( group_name( M_source ) );
     for ( const Item & item : ITEMS )
     {
-        const QVariant value = item.get_( Options::instance() );
+        const QVariant value = item.get_( Options::instance().getHeatmapOptions( M_source ) );
         if ( value != M_known[ item.key_ ] )
         {
             settings.setValue( item.key_, value );
@@ -181,14 +194,29 @@ void
 HeatmapSettings::read()
 {
     QSettings settings( settings_file(), QSettings::IniFormat );
-    settings.beginGroup( "Heatmap" );
-    for ( const Item & item : ITEMS )
+    for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
     {
-        const QVariant value = settings.value( item.key_ );
-        if ( value.isValid() )
+        settings.beginGroup( group_name( source ) );
+        for ( const Item & item : ITEMS )
         {
-            item.set_( Options::instance(), value );
+            const QVariant value = settings.value( item.key_ );
+            if ( value.isValid() )
+            {
+                item.set_( Options::instance().getHeatmapOptions( source ), value );
+            }
+        }
+        settings.endGroup();
+
+        // the debug logs do not keep the last heatmap, and do not find the
+        // range of all the frames (docs/plan/2026-12-25-00_heatmap.md 4.4, D12, D14)
+        if ( source == Options::HEATMAP_DEBUG_LOG )
+        {
+            Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( source );
+            opt.keeps_last_ = false;
+            if ( opt.range_ == Options::HEATMAP_RANGE_ALL )
+            {
+                opt.range_ = Options::HEATMAP_RANGE_FRAME;
+            }
         }
     }
-    settings.endGroup();
 }

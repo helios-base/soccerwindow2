@@ -46,10 +46,11 @@
 
 /*!
   \class HeatmapPainter
-  \brief draw the heatmap of the current frame (MainData::getCurrentHeatmap()).
-  FieldCanvas draws it on the ground, under the lines, and its legend on all
-  the others.
-  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3, S4, S5, S28 to S30)
+  \brief draw the heatmap of a source in the current frame
+  (MainData::getCurrentHeatmap()).
+  FieldCanvas has one for each source. It draws the heatmaps on the ground,
+  under the lines, and their legends on all the others.
+  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3, 4.4, D11, S4, S5, S28 to S30, S34)
 */
 class HeatmapPainter
     : public PainterInterface {
@@ -59,7 +60,7 @@ public:
     struct Style {
         rcsc::Heatmap::Range range_; //!< the values of the first and the last colors
         Options::HeatmapColors colors_; //!< the colors
-        double fade_; //!< the part of the range, from its minimum, that is faded (Options::heatmapFade())
+        double fade_; //!< the part of the range, from its minimum, that is faded (Options::HeatmapOptions::fade_)
         bool rotated_; //!< the image is rotated by 180 degrees
 
         bool operator==( const Style & other ) const
@@ -75,6 +76,8 @@ public:
 private:
 
     const MainData & M_main_data;
+    const Options::HeatmapSource M_source;
+    const Options::HeatmapOptions & M_options; //!< those of the source
 
     // the image is used again until the heatmap or the style is changed
     std::shared_ptr< const rcsc::Heatmap > M_heatmap; //!< what M_image was made from
@@ -83,14 +86,20 @@ private:
 
 public:
 
-    explicit
-    HeatmapPainter( const MainData & main_data );
+    HeatmapPainter( const MainData & main_data,
+                    const Options::HeatmapSource source );
 
     //! draw the heatmap, with its border and the texts of its cells if they are chosen
     void draw( QPainter & painter ) override;
 
-    //! draw the legend at the right bottom of the canvas, if it is chosen
-    void drawLegend( QPainter & painter ) const;
+    /*!
+      \brief draw the legend at the right end of the canvas, if it is chosen
+      \param painter the painter of the canvas
+      \param bottom the y coordinate of the bottom of the legend with its margin
+      \return that of the next legend, above this one
+    */
+    int drawLegend( QPainter & painter,
+                    const int bottom ) const;
 
 private:
 
@@ -102,7 +111,7 @@ private:
 public:
 
     /*!
-      \brief how the heatmap is drawn with the options now
+      \brief how the heatmap is drawn with the options of its source now
     */
     static
     Style get_style( const MainData::CurrentHeatmap & current );
@@ -159,11 +168,19 @@ public:
     QString get_time_text( const rcsc::GameTime & time );
 
     /*!
+      \brief the text of an agent, of the side where it is drawn (Options::reverseSide()):
+      e.g. "left 7", "right coach"
+    */
+    static
+    QString get_agent_text( const AgentID & agent );
+
+    /*!
       \brief the text of the cell at a point for the status bar
       \param current the heatmap
       \param pos the point, as the canvas shows it (not changed by Options::reverseSide())
-      \return the name, the number (if it was written, or is chosen to be
-      shown) and the value (e.g. "evaluation: 12:0.345"), or an empty text out of the grid
+      \return the name, the agent if it is of a debug log, the number (if it
+      was written, or is chosen to be shown) and the value
+      (e.g. "evaluation: 12:0.345", "evaluation (left 7): 0.345"), or an empty text out of the grid
     */
     static
     QString get_status_text( const MainData::CurrentHeatmap & current,
