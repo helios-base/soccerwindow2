@@ -341,6 +341,10 @@ This file summarizes new features and major changes as they are merged.
   - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
     `docs/heatmap.en.md` (`docs/heatmap.md` in Japanese) describes the settings and the format, with examples.
   - New tests: `heatmap_holder`, `heatmap_painter` and `heatmap_window`.
+- Fixes of the debug logs of the agents (`docs/plan/2026-12-25-00_heatmap.md` 4.8):
+  - Fixed: the circles and the rectangles in a debug log were drawn moved by their diameters, or by their widths and heights,
+    when the field is rotated for the agent (an agent of the right team, or of the left team with "View > Reverse Side") (2026-12-27).
+  - New test: `debug_log_painter`.
 - librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
   https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
   instead of an error of the compiler, if librcsc is older.

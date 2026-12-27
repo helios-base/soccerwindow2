@@ -232,6 +232,19 @@ set_tests_properties(heatmap_holder heatmap_painter heatmap_window
   TIMEOUT 60
   )
 
+# the bugs found in the work of the heatmaps
+# (docs/plan/2026-12-25-00_heatmap.md 4.8): the places of the circles and the
+# rectangles of the debug logs when the field is rotated
+soccerwindow2_add_qt_test(debug_log_painter)
+target_compile_definitions(test_debug_log_painter
+  PRIVATE
+  SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+  )
+set_tests_properties(debug_log_painter
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a
