@@ -293,7 +293,7 @@ The tests are:
   for each clicked item, the given number of the items not clicked are written.
 - `debug_server` (CMake only, with Qt Test): sends messages of up to 65507 bytes (the limit of UDP over IPv4) to the debug server
   over UDP in the test program, and checks that they are read to the end. It also checks the errors printed for broken messages,
-  and the formats of `time` and `hear`.
+  the formats of `time` and `hear`, and that a heatmap of 65506 bytes (`debug-heatmap`) is received with the main message of the same time.
 - `debug_log` (CMake only, with Qt Test): checks that the debug log files are read to the end of each cycle after lines longer than 8192 bytes,
   and that the lines of the heatmaps (the type `h`) are read into the data of the cycle with their headers checked (broken ones are skipped).
   It also checks that "Clear data" removes the cycle read, and that opening the log again keeps it.
@@ -305,11 +305,18 @@ The tests are:
   the legend, the border of the grid, the texts in the cells, and that the lines are not hidden.
   The heatmaps in the debug logs of the agents are checked for both sides, only in the frame of the cycle read, with the buttons of the levels,
   with the range in the header, after the logs were cleared, and together with that of a file (the order of the drawing, the options of each of them, and the legends).
+  The heatmaps of the debug clients (opened from `.dcl` files) are checked for the players and the coaches of both sides, in each frame
+  with the ranges and the last one kept, before the kick-off, and together with those of a file and of a debug log.
   It also checks the text of a cell for the status bar, "File > Open Heatmap..." and `--heatmap-file`.
 - `heatmap_window` (CMake only, with Qt Test): checks "View > Heatmap...": the choice of the heatmap, each option, the fixed range and its errors,
   the settings saved in `~/.soccerwindow2` and read again (not those of the command line), the value in the status bar at the mouse,
   the debug logs read by the window of the debug messages (the texts of why nothing is drawn, the synchronization, the levels and "Clear data"),
-  and that a change in the tab of the file or of the debug logs does not change the other.
+  the heatmaps of the debug clients (the texts of why nothing is drawn, the frames followed, the heatmaps received while the window is open,
+  and "File > Open debug view" in the main window), and that a change in one of the three tabs does not change the others.
+- `debug_client_heatmap` (CMake only, with Qt Test): checks the heatmaps received from the debug clients (`debug-heatmap`): the messages
+  with and without the main message, the broken ones and the errors printed, the numbers of the cells, the name chosen first,
+  "Save debug view" and "Open debug view", the data cleared, the limit of the memory (the oldest ones discarded down to 90 % of it),
+  the illegal agents, and the time searched before the kick-off.
 - `debug_log_painter` (CMake only, with Qt Test): draws the circles and the rectangles of a debug log, filled and not filled,
   for an agent of each side with and without "View > Reverse Side", and checks by the pixels that they are at their places also when the field is rotated.
 - `debug_message_window` (CMake only, with Qt Test): opens the window of "Debug Message" in a frame whose time is not in the debug log, and checks

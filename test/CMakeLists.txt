@@ -232,6 +232,19 @@ set_tests_properties(heatmap_holder heatmap_painter heatmap_window
   TIMEOUT 60
   )
 
+# the heatmaps sent by the debug clients (docs/plan/2026-12-25-00_heatmap.md
+# 4.5): the messages, their holder, the files of the debug clients (.dcl),
+# and the limit of the memory
+soccerwindow2_add_qt_test(debug_client_heatmap)
+target_compile_definitions(test_debug_client_heatmap
+  PRIVATE
+  SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+  )
+set_tests_properties(debug_client_heatmap
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # the bugs found in the work of the heatmaps
 # (docs/plan/2026-12-25-00_heatmap.md 4.8): the places of the circles and the
 # rectangles of the debug logs when the field is rotated, and the debug log

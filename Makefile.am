@@ -79,6 +79,7 @@ EXTRA_DIST = \
 	test/test_action_sequence_selector.cpp \
 	test/test_agent_id.cpp \
 	test/test_connect_dialog.cpp \
+	test/test_debug_client_heatmap.cpp \
 	test/test_debug_log.cpp \
 	test/test_debug_log_painter.cpp \
 	test/test_debug_message_window.cpp \

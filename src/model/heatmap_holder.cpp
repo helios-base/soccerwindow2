@@ -141,7 +141,9 @@ HeatmapHolder::add( const std::optional< rcsc::GameTime > & time,
         {
             // another object: its users find that it is changed
             Entry entry = **values;
+            M_text_size -= entry.index_text_.size();
             entry.index_text_ = text;
+            M_text_size += entry.index_text_.size();
             *values = std::make_shared< const Entry >( std::move( entry ) );
         }
         return true;
@@ -167,7 +169,12 @@ HeatmapHolder::add( const std::optional< rcsc::GameTime > & time,
                                                ? series->entries_[*time]
                                                : series->whole_game_ );
     const bool replaced = static_cast< bool >( entry );
+    if ( replaced )
+    {
+        M_text_size -= entry->text_.size() + entry->index_text_.size();
+    }
     entry = std::make_shared< const Entry >( Entry{ std::string( text ), range, time, line, std::string() } );
+    M_text_size += entry->text_.size();
 
     if ( ! replaced )
     {
@@ -176,6 +183,17 @@ HeatmapHolder::add( const std::optional< rcsc::GameTime > & time,
     }
 
     // the values of the one replaced may have been the ends of the range
+    update_range( &( *series ) );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+void
+HeatmapHolder::update_range( Series * series )
+{
     series->range_ = ( series->whole_game_
                        ? series->whole_game_->range_
                        : std::nullopt );
@@ -183,7 +201,6 @@ HeatmapHolder::add( const std::optional< rcsc::GameTime > & time,
     {
         series->range_ = unite( series->range_, e->range_ );
     }
-    return true;
 }
 
 /*-------------------------------------------------------------------*/
@@ -281,6 +298,7 @@ HeatmapHolder::openFile( const std::string & path,
     }
 
     M_series = std::move( file.M_series );
+    M_text_size = file.M_text_size;
     return true;
 }
 
@@ -364,4 +382,70 @@ HeatmapHolder::range( const std::string & name ) const
     return ( series
              ? series->range_
              : std::nullopt );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::vector< rcsc::GameTime >
+HeatmapHolder::times() const
+{
+    std::vector< rcsc::GameTime > result;
+    for ( const Series & s : M_series )
+    {
+        for ( const auto & [ t, e ] : s.entries_ )
+        {
+            result.push_back( t );
+        }
+    }
+    std::sort( result.begin(), result.end() );
+    result.erase( std::unique( result.begin(), result.end() ), result.end() );
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+std::vector< std::shared_ptr< const HeatmapHolder::Entry > >
+HeatmapHolder::findAll( const rcsc::GameTime & time ) const
+{
+    std::vector< std::shared_ptr< const Entry > > result;
+    for ( const Series & s : M_series )
+    {
+        const auto it = s.entries_.find( time );
+        if ( it != s.entries_.end() )
+        {
+            result.push_back( it->second );
+        }
+    }
+    return result;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+void
+HeatmapHolder::removeBefore( const rcsc::GameTime & time )
+{
+    for ( Series & s : M_series )
+    {
+        const auto end = s.entries_.lower_bound( time );
+        if ( end == s.entries_.begin() )
+        {
+            continue;
+        }
+
+        for ( auto it = s.entries_.begin(); it != end; ++it )
+        {
+            M_text_size -= it->second->text_.size() + it->second->index_text_.size();
+        }
+        s.entries_.erase( s.entries_.begin(), end );
+        update_range( &s );
+    }
+
+    std::erase_if( M_series,
+                   []( const Series & s ) { return s.entries_.empty() && ! s.whole_game_; } );
 }

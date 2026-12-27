@@ -44,9 +44,10 @@
 
 /*!
   \class HeatmapHolder
-  \brief the heatmaps of a file of an analysis, found by their name and the
-  time. Those of a debug log are kept in DebugLogData (D10).
-  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.4; the format: docs/heatmap.md)
+  \brief the heatmaps of a file of an analysis, or those of an agent sent by
+  its debug client, found by their name and the time. Those of a debug log
+  are kept in DebugLogData (D10).
+  (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.4, 4.5; the format: docs/heatmap.md)
 
   The heatmaps are kept as the text they were written in (compressed), and
   only the one to be drawn is decoded by its user, with
@@ -75,6 +76,7 @@ private:
     };
 
     std::vector< Series > M_series; //!< in the order in which their first ones were added
+    std::size_t M_text_size = 0; //!< the length of all the texts kept: the values and the index numbers
 
 public:
 
@@ -118,6 +120,12 @@ public:
     */
     std::vector< std::string > names() const;
 
+    //! true if there is no heatmap
+    bool isEmpty() const
+      {
+          return M_series.empty();
+      }
+
     /*!
       \brief find the heatmap of a time
       \param name the name of the heatmap
@@ -145,9 +153,44 @@ public:
     */
     std::optional< rcsc::Heatmap::Range > range( const std::string & name ) const;
 
+    /*!
+      \brief the length of all the texts kept, the values and the index
+      numbers, for the limit of the memory (S43)
+    */
+    std::size_t textSize() const
+      {
+          return M_text_size;
+      }
+
+    /*!
+      \brief the times of the heatmaps, without the whole game
+      \return the times in order, each of which appears once
+    */
+    std::vector< rcsc::GameTime > times() const;
+
+    /*!
+      \brief find the heatmaps of all the names of a time, for writing them
+      (not that of the whole game)
+      \param time the time
+      \return the heatmaps, in the order of names()
+    */
+    std::vector< std::shared_ptr< const Entry > > findAll( const rcsc::GameTime & time ) const;
+
+    /*!
+      \brief remove the heatmaps before a time (not that of the whole game).
+      The names that have no heatmap left are removed from names(), and the
+      range of each name is found again (S43).
+      \param time the time of the first heatmaps kept
+    */
+    void removeBefore( const rcsc::GameTime & time );
+
 private:
 
     const Series * findSeries( const std::string & name ) const;
+
+    //! find the range of all the heatmaps of a name again
+    static
+    void update_range( Series * series );
 
     //! read a line of a file: "<time> <level> h <the text of a heatmap>". The other lines are ignored.
     bool addLine( std::string_view line,

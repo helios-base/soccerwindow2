@@ -47,6 +47,8 @@
 #include <sstream>
 #include <fstream>
 #include <iostream>
+#include <set>
+#include <string>
 #include <cassert>
 
 const std::size_t RCG_SIZE_LIMIT = 6000 * 8;
@@ -97,6 +99,7 @@ ViewHolder::clear()
 
     M_left_debug_view.clear();
     M_right_debug_view.clear();
+    M_debug_client_heatmaps.clear();
 
     M_default_type = rcsc::PlayerType();
     M_player_types.clear();
@@ -180,14 +183,27 @@ ViewHolder::saveDebugView( const std::string & dir_path ) const
         return;
     }
 
+    // the heatmaps may have been sent without the other data (docs/plan/2026-12-25-00_heatmap.md S46)
+    const auto has_heatmaps = [this]( const rcsc::SideID side ) {
+        for ( int unum = 1; unum <= 11; ++unum )
+        {
+            if ( M_debug_client_heatmaps.find( AgentID( side, unum ) ) )
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
     std::string left_team = M_last_monitor_view->leftTeam().name();
 
     if ( ! left_team.empty()
-         && ! M_left_debug_view.empty() )
+         && ( ! M_left_debug_view.empty()
+              || has_heatmaps( rcsc::LEFT ) ) )
     {
         for ( int unum = 1; unum <= 11; ++unum )
         {
-            if ( saveDebugView( dir_path, left_team, unum,
+            if ( saveDebugView( dir_path, left_team, AgentID( rcsc::LEFT, unum ),
                                 M_left_debug_view ) )
             {
                 std::cerr << "saved debug view data : "
@@ -200,11 +216,12 @@ ViewHolder::saveDebugView( const std::string & dir_path ) const
     std::string right_team = M_last_monitor_view->rightTeam().name();
 
     if ( ! right_team.empty()
-         && ! M_right_debug_view.empty() )
+         && ( ! M_right_debug_view.empty()
+              || has_heatmaps( rcsc::RIGHT ) ) )
     {
         for ( int unum = 1; unum <= 11; ++unum )
         {
-            if ( saveDebugView( dir_path, right_team, unum,
+            if ( saveDebugView( dir_path, right_team, AgentID( rcsc::RIGHT, unum ),
                                 M_right_debug_view ) )
             {
                 std::cerr << "saved debug view data : "
@@ -222,9 +239,10 @@ ViewHolder::saveDebugView( const std::string & dir_path ) const
 bool
 ViewHolder::saveDebugView( const std::string & dir_path,
                            const std::string & team_name,
-                           const int unum,
+                           const AgentID & agent,
                            const DebugViewData::Map & data ) const
 {
+    const int unum = agent.unum();
     std::string filepath = dir_path;
     {
         if ( filepath.empty()
@@ -247,16 +265,64 @@ ViewHolder::saveDebugView( const std::string & dir_path,
         return false;
     }
 
+    const rcsc::GameTime last_time = M_last_monitor_view->time();
     const std::map< rcsc::GameTime, DebugViewData::Cont >::const_iterator begin = data.lower_bound( rcsc::GameTime( -1, 0 ) );
-    const std::map< rcsc::GameTime, DebugViewData::Cont >::const_iterator end = data.upper_bound( M_last_monitor_view->time() );
+    const std::map< rcsc::GameTime, DebugViewData::Cont >::const_iterator end = data.upper_bound( last_time );
+    const HeatmapHolder * const heatmaps = M_debug_client_heatmaps.find( agent );
 
+    // the times of the other data and of the heatmaps, which may have been
+    // sent without the other data (docs/plan/2026-12-25-00_heatmap.md S46)
+    std::set< rcsc::GameTime > times;
     for ( std::map< rcsc::GameTime, DebugViewData::Cont >::const_iterator it = begin;
           it != end;
           ++it )
     {
         if ( it->second[unum - 1] )
         {
-            it->second[unum - 1]->print( fout, it->first );
+            times.insert( it->first );
+        }
+    }
+    if ( heatmaps )
+    {
+        for ( const rcsc::GameTime & time : heatmaps->times() )
+        {
+            if ( time <= last_time )
+            {
+                times.insert( time );
+            }
+        }
+    }
+
+    // a heatmap is written after the other data, as rcsc::DebugClient writes it:
+    // (debug-heatmap <time> (<side> <unum>) <text>)
+    const std::string heatmap_agent = ( agent.side() == rcsc::LEFT ? " (l " : " (r " ) + std::to_string( unum ) + ") ";
+    for ( const rcsc::GameTime & time : times )
+    {
+        const std::map< rcsc::GameTime, DebugViewData::Cont >::const_iterator it = data.find( time );
+        if ( it != data.end()
+             && it->second[unum - 1] )
+        {
+            it->second[unum - 1]->print( fout, time );
+        }
+        else
+        {
+            fout << "%% step " << time.cycle() << ',' << time.stopped() << '\n';
+        }
+
+        if ( ! heatmaps )
+        {
+            continue;
+        }
+
+        const std::string head = "%% debug [(debug-heatmap " + std::to_string( time.cycle() ) + ','
+            + std::to_string( time.stopped() ) + heatmap_agent;
+        for ( const std::shared_ptr< const HeatmapHolder::Entry > & entry : heatmaps->findAll( time ) )
+        {
+            fout << head << entry->text_ << ")]\n";
+            if ( ! entry->index_text_.empty() )
+            {
+                fout << head << entry->index_text_ << ")]\n";
+            }
         }
     }
 
@@ -290,6 +356,7 @@ ViewHolder::openDebugView( const std::string & dir_path )
 
     M_left_debug_view.clear();
     M_right_debug_view.clear();
+    M_debug_client_heatmaps.clear();
 
     std::string left_team = M_last_monitor_view->leftTeam().name();
 

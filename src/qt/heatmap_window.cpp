@@ -58,14 +58,25 @@ HeatmapWindow::HeatmapWindow( const MainData & main_data,
     tabs->setObjectName( "sources" );
     for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
     {
-        const bool is_file = ( source == Options::HEATMAP_FILE );
         HeatmapPanel * panel = new HeatmapPanel( main_data, source );
-        panel->setObjectName( is_file ? "file" : "debug_log" );
         connect( panel, &HeatmapPanel::openRequested,
                  this, &HeatmapWindow::openRequested );
         connect( panel, &HeatmapPanel::configured,
                  this, &HeatmapWindow::configured );
-        tabs->addTab( panel, is_file ? tr( "File" ) : tr( "Debug Log" ) );
+        switch ( source ) {
+        case Options::HEATMAP_FILE:
+            panel->setObjectName( "file" );
+            tabs->addTab( panel, tr( "File" ) );
+            break;
+        case Options::HEATMAP_DEBUG_LOG:
+            panel->setObjectName( "debug_log" );
+            tabs->addTab( panel, tr( "Debug Log" ) );
+            break;
+        case Options::HEATMAP_DEBUG_CLIENT:
+            panel->setObjectName( "debug_client" );
+            tabs->addTab( panel, tr( "Debug Client" ) );
+            break;
+        }
         M_panels.push_back( panel );
     }
     // the first tab that has a heatmap

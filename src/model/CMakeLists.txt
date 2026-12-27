@@ -3,6 +3,7 @@ add_library(model STATIC
   action_sequence_description.cpp
   action_sequence_log_parser.cpp
   csv_logger.cpp
+  debug_client_heatmap_holder.cpp
   debug_client_parser.cpp
   debug_log_data.cpp
   debug_log_holder.cpp

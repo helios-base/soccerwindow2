@@ -62,6 +62,16 @@ private:
     bool parseImpl( const char * msg,
                     DebugViewData::Ptr & debug_view );
 
+    /*!
+      \brief read a message of a heatmap, and add it to the holder
+      (docs/plan/2026-12-25-00_heatmap.md 4.5). A broken message is told by
+      ViewHolder::printDebugHeatmapError().
+      \return false if the message is broken
+    */
+    static
+    bool parse_heatmap( const char * msg,
+                        ViewHolder & holder );
+
 
     int parseTime( const char * tok,
                    DebugViewData::Ptr & debug_view );

@@ -98,10 +98,11 @@ public:
     enum HeatmapSource {
         HEATMAP_FILE, //!< the file of heatmaps (heatmapFile())
         HEATMAP_DEBUG_LOG, //!< the debug log of the agent selected (selectedAgent())
+        HEATMAP_DEBUG_CLIENT, //!< the debug client of the agent selected (docs/plan/2026-12-25-00_heatmap.md 4.5)
     };
 
     //! all the sources, in the order in which their heatmaps are drawn, from the bottom
-    static constexpr HeatmapSource HEATMAP_SOURCES[] = { HEATMAP_FILE, HEATMAP_DEBUG_LOG };
+    static constexpr HeatmapSource HEATMAP_SOURCES[] = { HEATMAP_FILE, HEATMAP_DEBUG_LOG, HEATMAP_DEBUG_CLIENT };
 
     //! the values that have the first and the last colors of a heatmap
     //! (docs/plan/2026-12-25-00_heatmap.md S8)
@@ -179,7 +180,7 @@ public:
         //! from 0 (not faded) to 1 (all of the range). Not used for HEATMAP_BLUE_RED.
         double fade_ = 0.25;
         bool is_smooth_ = false; //!< the colors between the centers of the cells are interpolated
-        HeatmapRange range_ = HEATMAP_RANGE_ALL; //!< HEATMAP_RANGE_FRAME for HEATMAP_DEBUG_LOG
+        HeatmapRange range_ = HEATMAP_RANGE_ALL; //!< HEATMAP_RANGE_FRAME for HEATMAP_DEBUG_LOG and HEATMAP_DEBUG_CLIENT
         double fixed_min_ = 0.0; //!< the range of HEATMAP_RANGE_FIXED
         double fixed_max_ = 1.0;
         bool keeps_last_ = false; //!< the last heatmap before the frame is drawn in the frames that have none. Not for HEATMAP_DEBUG_LOG (D12).

@@ -123,10 +123,19 @@ HeatmapPanel::createHeatmapBox()
     QHBoxLayout * row = new QHBoxLayout();
     M_name_combo = new QComboBox();
     M_name_combo->setObjectName( "name" );
-    M_name_combo->setToolTip( M_source == Options::HEATMAP_FILE
-                              ? tr( "The heatmaps in the file, by their names" )
-                              : tr( "The heatmaps of the player or the coach selected, by their names,\n"
-                                    "in the cycle that the window of the debug messages has read" ) );
+    switch ( M_source ) {
+    case Options::HEATMAP_FILE:
+        M_name_combo->setToolTip( tr( "The heatmaps in the file, by their names" ) );
+        break;
+    case Options::HEATMAP_DEBUG_LOG:
+        M_name_combo->setToolTip( tr( "The heatmaps of the player or the coach selected, by their names,\n"
+                                      "in the cycle that the window of the debug messages has read" ) );
+        break;
+    case Options::HEATMAP_DEBUG_CLIENT:
+        M_name_combo->setToolTip( tr( "The heatmaps received from the debug client\n"
+                                      "of the player or the coach selected, by their names" ) );
+        break;
+    }
     M_name_combo->setSizeAdjustPolicy( QComboBox::AdjustToMinimumContentsLengthWithIcon );
     M_name_combo->setMinimumContentsLength( 16 );
     connect( M_name_combo, QOverload< int >::of( &QComboBox::activated ),
@@ -151,8 +160,9 @@ HeatmapPanel::createHeatmapBox()
     M_state_label->setObjectName( "state" );
     layout->addWidget( M_state_label );
 
-    // a heatmap of a debug log is drawn only in the frame of its time (D12)
-    if ( M_source == Options::HEATMAP_FILE )
+    // a heatmap of a debug log is drawn only in the frame of its time (D12).
+    // the debug clients keep those of all the frames, as the file (S45).
+    if ( M_source != Options::HEATMAP_DEBUG_LOG )
     {
         QCheckBox * keep_last = createCheck( tr( "Keep the last one in the frames without a heatmap" ), QStringLiteral( "keep_last" ),
                                              &Options::HeatmapOptions::keeps_last_ );
@@ -285,8 +295,9 @@ HeatmapPanel::createRangeBox()
         M_range_buttons->addButton( radio, range );
         return radio;
     };
-    // the range of all the frames of a debug log is not found (D14)
-    if ( M_source == Options::HEATMAP_FILE )
+    // the range of all the frames of a debug log is not found (D14).
+    // the debug clients keep those of all the frames, as the file (S45).
+    if ( M_source != Options::HEATMAP_DEBUG_LOG )
     {
         layout->addWidget( create_radio( tr( "All the frames" ), "range_all", Options::HEATMAP_RANGE_ALL,
                                          tr( "From the minimum to the maximum of all the frames:\n"
@@ -441,9 +452,15 @@ HeatmapPanel::updateNames()
 QString
 HeatmapPanel::stateText( const std::optional< MainData::CurrentHeatmap > & current ) const
 {
-    return ( M_source == Options::HEATMAP_FILE
-             ? fileStateText( current )
-             : debugLogStateText( current ) );
+    switch ( M_source ) {
+    case Options::HEATMAP_FILE:
+        return fileStateText( current );
+    case Options::HEATMAP_DEBUG_LOG:
+        return debugLogStateText( current );
+    case Options::HEATMAP_DEBUG_CLIENT:
+        break;
+    }
+    return debugClientStateText( current );
 }
 
 /*-------------------------------------------------------------------*/
@@ -544,6 +561,83 @@ HeatmapPanel::debugLogStateText( const std::optional< MainData::CurrentHeatmap >
     }
 
     return tr( "The heatmap of %1, by %2." ).arg( data_time, HeatmapPainter::get_agent_text( current->agent_ ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+QString
+HeatmapPanel::debugClientStateText( const std::optional< MainData::CurrentHeatmap > & current ) const
+{
+    const AgentID agent = Options::instance().selectedAgent();
+    if ( agent.isNull() )
+    {
+        return tr( "Select the player or the coach whose debug client sends the heatmaps." );
+    }
+
+    const QString agent_text = HeatmapPainter::get_agent_text( agent );
+    const DebugClientHeatmapHolder & heatmaps = M_main_data.viewHolder().debugClientHeatmapHolder();
+    const MonitorViewData::ConstPtr view = M_main_data.getCurrentViewData();
+    const std::optional< rcsc::GameTime > frame_time = ( view
+                                                         ? std::optional< rcsc::GameTime >( MainData::get_debug_client_time( *view ) )
+                                                         : std::nullopt );
+    // the limit of the memory (S43)
+    const bool is_discarded = ( frame_time
+                                && heatmaps.discardedTime()
+                                && *frame_time < *heatmaps.discardedTime() );
+    const QString discarded_text
+        = ( is_discarded
+            ? tr( "The heatmaps before %1 were discarded,\n"
+                  "because they were more than %2 MB." )
+            .arg( HeatmapPainter::get_time_text( *heatmaps.discardedTime() ) )
+            .arg( heatmaps.maxSize() / ( 1024 * 1024 ) )
+            : QString() );
+
+    const HeatmapHolder * const holder = heatmaps.find( agent );
+    if ( ! holder )
+    {
+        return ( is_discarded
+                 ? discarded_text
+                 : tr( "No heatmap has been received from %1." ).arg( agent_text ) );
+    }
+    if ( ! M_options.is_shown_ )
+    {
+        return tr( "Not shown." );
+    }
+    if ( M_options.name_.empty() )
+    {
+        return tr( "Choose a heatmap." );
+    }
+
+    if ( ! current )
+    {
+        const QString name = QString::fromStdString( M_options.name_ );
+        if ( is_discarded )
+        {
+            return discarded_text;
+        }
+        if ( ! holder->range( M_options.name_ ) )
+        {
+            const std::vector< std::string > names = holder->names();
+            return ( std::find( names.begin(), names.end(), M_options.name_ ) == names.end()
+                     // kept: it is drawn for another agent that has it
+                     ? tr( "No heatmap \"%1\" has been received from %2." ).arg( name, agent_text )
+                     : tr( "No cell of \"%1\" of %2 has a value." ).arg( name, agent_text ) );
+        }
+        return ( frame_time
+                 ? tr( "No heatmap \"%1\" of %2 in %3." ).arg( name, agent_text, HeatmapPainter::get_time_text( *frame_time ) )
+                 : tr( "No game log is open." ) );
+    }
+    if ( ! current->heatmap_ )
+    {
+        return tr( "The data of this heatmap are broken." );
+    }
+
+    const QString time = HeatmapPainter::get_time_text( *current->time_ );
+    return ( frame_time && *frame_time == *current->time_
+             ? tr( "The heatmap of %1, by %2." ).arg( time, agent_text )
+             : tr( "The last one is kept: the heatmap of %1, by %2." ).arg( time, agent_text ) );
 }
 
 /*-------------------------------------------------------------------*/

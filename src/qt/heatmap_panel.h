@@ -57,10 +57,11 @@ class QSpinBox;
 /*!
   \class HeatmapPanel
   \brief a tab of HeatmapWindow: choose the heatmap of a source to be drawn
-  and how it is drawn (docs/plan/2026-12-25-00_heatmap.md 4.3, 4.4, D11).
+  and how it is drawn (docs/plan/2026-12-25-00_heatmap.md 4.3, 4.4, 4.5, D11).
   That of Options::HEATMAP_DEBUG_LOG does not have the options that the
   debug logs do not use: keeping the last heatmap, and the range of all the
-  frames (D12, D14).
+  frames (D12, D14). That of Options::HEATMAP_DEBUG_CLIENT has the options
+  of the file (S45).
 
   The options of the source (Options::HeatmapOptions) are changed at once,
   and the field is drawn again (configured()). Those changed are written in
@@ -159,6 +160,9 @@ private:
     //! stateText() of Options::HEATMAP_DEBUG_LOG: the reasons are checked as
     //! MainData::getCurrentHeatmap() does
     QString debugLogStateText( const std::optional< MainData::CurrentHeatmap > & current ) const;
+    //! stateText() of Options::HEATMAP_DEBUG_CLIENT: the reasons are checked
+    //! as MainData::getCurrentHeatmap() does, and the discarded heatmaps (S43)
+    QString debugClientStateText( const std::optional< MainData::CurrentHeatmap > & current ) const;
 
     //! the fields that are not used with the other options are disabled
     void updateEnabled( const bool is_drawn );

@@ -235,6 +235,8 @@ Options::Options()
     // the range of all the frames is not found for the debug logs
     // (docs/plan/2026-12-25-00_heatmap.md D14)
     getHeatmapOptions( HEATMAP_DEBUG_LOG ).range_ = HEATMAP_RANGE_FRAME;
+    // that written by the agent, as in the debug logs (S45)
+    getHeatmapOptions( HEATMAP_DEBUG_CLIENT ).range_ = HEATMAP_RANGE_FRAME;
 }
 
 /*-------------------------------------------------------------------*/

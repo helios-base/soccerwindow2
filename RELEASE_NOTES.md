@@ -338,9 +338,18 @@ This file summarizes new features and major changes as they are merged.
   - The heatmaps of the file and those of the debug logs are chosen and set separately, in the two tabs of the window ("File" and "Debug Log") (2026-12-27).
     Both can be shown at the same time: that of the debug log is drawn over that of the file, and each of them has its legend and its value in the status bar.
     The options of the command line are for the heatmaps of the file.
+  - The heatmaps that an agent sent by `rcsc::DebugClient::addHeatmap()` of librcsc (each as a datagram of its own, `debug-heatmap`) are drawn
+    during the game and in the replay, without the window of "Debug Message" (2026-12-27): those of the player or the coach selected, of the time of the frame shown
+    (before the kick-off, the time while the game is stopped is taken as 0, as for the debug view). Those of the right team are rotated to the direction of the game log.
+    They are chosen and set in the third tab of the window of the heatmaps ("Debug Client"), which also has the last heatmap kept and the range of all the frames,
+    and are drawn over those of the file and of the debug log. "Show the heatmap" of the tab shows and hides them, not the switch of the debug view.
+  - "File > Save debug view" writes the heatmaps of the players 1 to 11 in the `.dcl` files with the debug view, and "File > Open debug view" reads them
+    (also from the `.dcl` files written by the agents) (2026-12-27).
+  - The heatmaps of the debug clients are kept compressed. If they are more than 1 GB in all, the oldest ones are discarded down to 90 % of it,
+    and the window and the standard error tell the time discarded (2026-12-27).
   - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
     `docs/heatmap.en.md` (`docs/heatmap.md` in Japanese) describes the settings and the format, with examples.
-  - New tests: `heatmap_holder`, `heatmap_painter` and `heatmap_window`.
+  - New tests: `heatmap_holder`, `heatmap_painter`, `heatmap_window` and `debug_client_heatmap` (2026-12-27).
 - Fixes of the debug logs of the agents (`docs/plan/2026-12-25-00_heatmap.md` 4.8):
   - Fixed: the circles and the rectangles in a debug log were drawn moved by their diameters, or by their widths and heights,
     when the field is rotated for the agent (an agent of the right team, or of the left team with "View > Reverse Side") (2026-12-27).

@@ -151,6 +151,9 @@ private slots:
     void replacedByFile();
     void last();
     void indexNumbers();
+    void textSize();
+    void timesAndAll();
+    void removeBefore();
 };
 
 /*-------------------------------------------------------------------*/
@@ -499,6 +502,134 @@ TestHeatmapHolder::indexNumbers()
     // the values written again
     QVERIFY( add( one, values ) );
     QCOMPARE( index_of( "a", 1 ), QString() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the length of the texts kept, for the limit of the memory of the debug
+//! clients (docs/plan/2026-12-25-00_heatmap.md S43)
+void
+TestHeatmapHolder::textSize()
+{
+    HeatmapHolder holder;
+    std::string error;
+    const auto add = [&]( const std::optional< rcsc::GameTime > & time, const std::string & text ) {
+        return holder.add( time, text, 0, &error );
+    };
+    const std::string a = "a 1 1 0 0 1 1 5 5 v 5";
+    const std::string longer = "a 1 1 0 0 1 1 15 15 v 15";
+    const std::string index = "a#index 1 1 0 0 1 1 7 7 v 7";
+    const std::string b = "b 2 1 0 0 1 1 1 2 v 1 2";
+    const rcsc::GameTime one( 1, 0 );
+    QCOMPARE( holder.textSize(), std::size_t( 0 ) );
+    QVERIFY( holder.isEmpty() );
+
+    QVERIFY( add( one, a ) );
+    QCOMPARE( holder.textSize(), a.size() );
+    QVERIFY( ! holder.isEmpty() );
+    QVERIFY( add( rcsc::GameTime( 2, 0 ), a ) );
+    QVERIFY( add( std::nullopt, b ) );
+    QCOMPARE( holder.textSize(), 2 * a.size() + b.size() );
+    // the index numbers, written twice
+    QVERIFY( add( one, index ) );
+    QVERIFY( add( one, index ) );
+    QCOMPARE( holder.textSize(), 2 * a.size() + b.size() + index.size() );
+    // replaced: the index numbers are lost too
+    QVERIFY( add( one, longer ) );
+    QCOMPARE( holder.textSize(), a.size() + longer.size() + b.size() );
+    // broken and ignored ones
+    QVERIFY( ! add( one, "a 1 1 0 0 1 1 5" ) );
+    QVERIFY( add( rcsc::GameTime( 9, 0 ), index ) );
+    QCOMPARE( holder.textSize(), a.size() + longer.size() + b.size() );
+
+    // a file replaces them
+    QTemporaryDir dir;
+    const std::string path = write_file( dir, QByteArray( "1 0 h " ) + a.c_str() + "\n" );
+    QVERIFY2( holder.openFile( path, &error ), error.c_str() );
+    QCOMPARE( holder.textSize(), a.size() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the times and the heatmaps of a time, for writing them
+void
+TestHeatmapHolder::timesAndAll()
+{
+    HeatmapHolder holder;
+    std::string error;
+    const auto add = [&]( const std::optional< rcsc::GameTime > & time, const char * text ) {
+        return holder.add( time, text, 0, &error );
+    };
+    QVERIFY( holder.times().empty() );
+    QVERIFY( add( rcsc::GameTime( 5, 0 ), "a 1 1 0 0 1 1 1 1 v 1" ) );
+    QVERIFY( add( rcsc::GameTime( 3, 2 ), "b 1 1 0 0 1 1 2 2 v 2" ) );
+    QVERIFY( add( rcsc::GameTime( 3, 2 ), "a 1 1 0 0 1 1 3 3 v 3" ) );
+    QVERIFY( add( rcsc::GameTime( 3, 0 ), "b 1 1 0 0 1 1 4 4 v 4" ) );
+    QVERIFY( add( std::nullopt, "c 1 1 0 0 1 1 5 5 v 5" ) );
+
+    // in order, without the whole game
+    QCOMPARE( holder.times(), std::vector< rcsc::GameTime >( { rcsc::GameTime( 3, 0 ),
+                                                               rcsc::GameTime( 3, 2 ),
+                                                               rcsc::GameTime( 5, 0 ) } ) );
+    const auto all = [&]( const int cycle, const int stopped ) {
+        QStringList result;
+        for ( const std::shared_ptr< const HeatmapHolder::Entry > & entry : holder.findAll( rcsc::GameTime( cycle, stopped ) ) )
+        {
+            result << QString::fromStdString( entry->text_ );
+        }
+        return result;
+    };
+    // in the order of the names
+    QCOMPARE( all( 3, 2 ), QStringList( { "a 1 1 0 0 1 1 3 3 v 3", "b 1 1 0 0 1 1 2 2 v 2" } ) );
+    QCOMPARE( all( 3, 0 ), QStringList( "b 1 1 0 0 1 1 4 4 v 4" ) );
+    QCOMPARE( all( 4, 0 ), QStringList() );
+}
+
+/*-------------------------------------------------------------------*/
+//! the heatmaps before a time are removed, and the ranges are found again (S43)
+void
+TestHeatmapHolder::removeBefore()
+{
+    HeatmapHolder holder;
+    std::string error;
+    const auto add = [&]( const int cycle, const std::string & text ) {
+        return holder.add( rcsc::GameTime( cycle, 0 ), text, 0, &error );
+    };
+    QVERIFY( add( 1, "a 1 1 0 0 1 1 -9 -9 v -9" ) );
+    QVERIFY( add( 1, "a#index 1 1 0 0 1 1 3 3 v 3" ) );
+    QVERIFY( add( 2, "a 1 1 0 0 1 1 1 1 v 1" ) );
+    QVERIFY( add( 3, "a 1 1 0 0 1 1 2 2 v 2" ) );
+    QVERIFY( add( 1, "b 1 1 0 0 1 1 7 7 v 7" ) );
+    QVERIFY( add( 4, "c 1 1 0 0 1 1 5 5 v 5" ) );
+    QVERIFY( holder.add( std::nullopt, "d 1 1 0 0 1 1 6 6 v 6", 0, &error ) );
+    QCOMPARE( range_of( holder, "a" ), QString( "-9 to 2" ) );
+    const std::size_t size = holder.textSize();
+
+    // the time itself is kept
+    holder.removeBefore( rcsc::GameTime( 2, 0 ) );
+    QCOMPARE( values_of( holder, "a", 1 ), QString( "no entry" ) );
+    QCOMPARE( values_of( holder, "a", 2 ), QString( "1" ) );
+    QCOMPARE( range_of( holder, "a" ), QString( "1 to 2" ) );
+    QCOMPARE( holder.names(), Names( { "a", "c", "d" } ) );
+    QCOMPARE( range_of( holder, "b" ), QString( "none" ) );
+    QCOMPARE( holder.textSize(), size - std::string( "a 1 1 0 0 1 1 -9 -9 v -9" ).size()
+              - std::string( "a#index 1 1 0 0 1 1 3 3 v 3" ).size()
+              - std::string( "b 1 1 0 0 1 1 7 7 v 7" ).size() );
+    QCOMPARE( holder.times(), std::vector< rcsc::GameTime >( { rcsc::GameTime( 2, 0 ),
+                                                               rcsc::GameTime( 3, 0 ),
+                                                               rcsc::GameTime( 4, 0 ) } ) );
+    // the stopped cycles are compared too
+    QVERIFY( add( 2, "e 1 1 0 0 1 1 1 1 v 1" ) );
+    QVERIFY( holder.add( rcsc::GameTime( 2, 3 ), "e 1 1 0 0 1 1 8 8 v 8", 0, &error ) );
+    holder.removeBefore( rcsc::GameTime( 2, 1 ) );
+    QCOMPARE( values_of( holder, "e", 2, 3 ), QString( "8" ) );
+    QCOMPARE( range_of( holder, "e" ), QString( "8 to 8" ) );
+    QCOMPARE( range_of( holder, "a" ), QString( "2 to 2" ) );
+
+    // all of them: that of the whole game is kept
+    holder.removeBefore( rcsc::GameTime( 100, 0 ) );
+    QCOMPARE( holder.names(), Names( { "d" } ) );
+    QCOMPARE( values_of( holder, "d", 100 ), QString( "6" ) );
+    QCOMPARE( holder.textSize(), std::string( "d 1 1 0 0 1 1 6 6 v 6" ).size() );
+    QVERIFY( holder.times().empty() );
 }
 
 QTEST_GUILESS_MAIN( TestHeatmapHolder )

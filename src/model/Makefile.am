@@ -7,6 +7,7 @@ libsoccerwindow2_model_a_SOURCES = \
 	action_sequence_description.cpp \
 	action_sequence_log_parser.cpp \
 	csv_logger.cpp \
+	debug_client_heatmap_holder.cpp \
 	debug_client_parser.cpp \
 	debug_log_data.cpp \
 	debug_log_holder.cpp \
@@ -35,6 +36,7 @@ noinst_HEADERS = \
 	action_sequence_description.h \
 	action_sequence_log_parser.h \
 	csv_logger.h \
+	debug_client_heatmap_holder.h \
 	debug_client_parser.h \
 	debug_log_data.h \
 	debug_log_holder.h \

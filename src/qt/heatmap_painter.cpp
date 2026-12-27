@@ -539,10 +539,18 @@ HeatmapPainter::drawLegend( QPainter & painter,
     }
     const MonitorViewData::ConstPtr view = M_main_data.getCurrentViewData();
     if ( const std::optional< rcsc::GameTime > & time = current->time_;
-         time && view && *time != view->time() )
+         time && view )
     {
-        // the last one is kept
-        notes << get_time_text( *time );
+        // the time at which the heatmaps of the debug clients are drawn
+        // (docs/plan/2026-12-25-00_heatmap.md 4.5, S42)
+        const rcsc::GameTime frame_time = ( M_source == Options::HEATMAP_DEBUG_CLIENT
+                                            ? MainData::get_debug_client_time( *view )
+                                            : view->time() );
+        if ( *time != frame_time )
+        {
+            // the last one is kept
+            notes << get_time_text( *time );
+        }
     }
     if ( ! notes.isEmpty() )
     {

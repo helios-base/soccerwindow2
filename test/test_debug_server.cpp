@@ -5,9 +5,9 @@
   \brief unit test of DebugServer: the size of the messages received, and
   the errors of DebugClientParser
 
-  docs/plan/2026-12-25-00_heatmap.md 4.1. The messages are sent over UDP to
-  the server in the same process, and looked up in MainData. The broken
-  messages are given to the parser directly.
+  docs/plan/2026-12-25-00_heatmap.md 4.1, 4.5. The messages are sent over
+  UDP to the server in the same process, and looked up in MainData. The
+  broken messages are given to the parser directly.
 */
 
 /*
@@ -40,13 +40,16 @@
 #include "agent_id.h"
 #include "debug_client_parser.h"
 #include "debug_server.h"
+#include "debug_client_heatmap_holder.h"
 #include "debug_view_data.h"
+#include "heatmap_holder.h"
 #include "main_data.h"
 #include "view_holder.h"
 
 #include <rcsc/game_time.h>
 
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -103,6 +106,7 @@ private slots:
     void time_data();
     void time();
     void hear();
+    void heatmap();
 };
 
 /*-------------------------------------------------------------------*/
@@ -295,6 +299,52 @@ TestDebugServer::hear()
     // DebugViewData puts a space before each message
     QCOMPARE( view->hearMessages().at( 10 ), " " + longest );
     QCOMPARE( view->message(), std::string( "the end" ) );
+}
+
+/*-------------------------------------------------------------------*/
+//! the largest message of a heatmap that rcsc::DebugClient sends: 65506
+//! bytes and the null character (docs/plan/2026-12-25-00_heatmap.md 4.5, S13)
+void
+TestDebugServer::heatmap()
+{
+    MainData main_data;
+    DebugServer server( nullptr, main_data, 0 );
+    QVERIFY( server.isConnected() );
+    const QUdpSocket * socket = server.findChild< QUdpSocket * >();
+    QVERIFY( socket );
+
+    // the values of the cells written as they are, and the last one differs
+    constexpr int cells = 30000;
+    QByteArray text = "a " + QByteArray::number( cells ) + " 1 0 0 1 1 0 2 v";
+    for ( int i = 1; i < cells; ++i ) text += " 1";
+    text += " 2";
+    const QByteArray head = "(debug-heatmap 100,0 (l 7) ";
+    QByteArray msg = head + text;
+    msg += QByteArray( 65506 - msg.size() - 1, ' ' ) + ')';
+    QCOMPARE( msg.size(), 65506 );
+    msg += '\0';
+
+    QUdpSocket agent;
+    QCOMPARE( agent.writeDatagram( msg, QHostAddress::LocalHost, socket->localPort() ),
+              static_cast< qint64 >( msg.size() ) );
+
+    const AgentID player( rcsc::LEFT, 7 );
+    const auto find = [&]() { return main_data.viewHolder().debugClientHeatmapHolder().find( player ); };
+    QTRY_VERIFY( find() );
+    const std::shared_ptr< const HeatmapHolder::Entry > entry = find()->find( "a", rcsc::GameTime( 100, 0 ) );
+    QVERIFY( entry );
+    QCOMPARE( QByteArray::fromStdString( entry->text_ ), text );
+    QVERIFY( find()->range( "a" ) );
+    QCOMPARE( find()->range( "a" )->max_, 2.0 );
+
+    // the other data of the same time after it
+    int lines = 0;
+    const QByteArray next = create_message( 100, 200, &lines );
+    QCOMPARE( agent.writeDatagram( next, QHostAddress::LocalHost, socket->localPort() ),
+              static_cast< qint64 >( next.size() ) );
+    QTRY_VERIFY( main_data.viewHolder().getDebugView( rcsc::GameTime( 100, 0 ), player ) );
+    QCOMPARE( main_data.viewHolder().getDebugView( rcsc::GameTime( 100, 0 ), player )->message(),
+              std::string( "the end" ) );
 }
 
 QTEST_GUILESS_MAIN( TestDebugServer )

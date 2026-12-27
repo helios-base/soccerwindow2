@@ -2555,6 +2555,8 @@ MainWindow::openDebugView()
     std::cerr << "open the debug view. dir = [" << dir_path.toStdString() << std::endl;
 
     M_main_data.openDebugView( dir_path.toStdString() );
+    // the heatmaps in the files are drawn, and their names are shown (docs/plan/2026-12-25-00_heatmap.md 4.5)
+    emit viewUpdated();
 }
 
 /*-------------------------------------------------------------------*/

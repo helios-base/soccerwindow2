@@ -60,7 +60,7 @@ public:
     struct CurrentHeatmap {
         Options::HeatmapSource source_;
         std::string name_;
-        AgentID agent_; //!< the agent whose debug log has it, or the default AgentID() if it is of the file
+        AgentID agent_; //!< the agent whose debug log or debug client has it, or the default AgentID() if it is of the file
         std::optional< rcsc::GameTime > time_; //!< its time, or nullopt if it is of the whole game
         std::shared_ptr< const rcsc::Heatmap > heatmap_; //!< its values and index numbers, or nullptr if the data are broken
         rcsc::Heatmap::Range range_; //!< the values that decide the colors, by Options::HeatmapOptions::range_
@@ -117,9 +117,12 @@ public:
     bool openRCG( const std::string & file_path );
     bool saveRCG( const std::string & file_path ) const;
 
+    //! open the files of the debug clients (.dcl), and choose the heatmap
+    //! to be drawn if none is chosen (chooseDebugClientHeatmap())
     void openDebugView( const std::string & dir_path )
       {
           M_view_holder.openDebugView( dir_path );
+          chooseDebugClientHeatmap();
       }
     void saveDebugView( const std::string & dir_path ) const
       {
@@ -148,8 +151,17 @@ public:
     bool receiveMonitorPacket( const rcsc::rcg::dispinfo_t2 & disp2 );
     bool receiveMonitorPacket( const rcsc::rcg::dispinfo_t & disp1 );
 
+    //! read a message of a debug client, and choose the heatmap to be drawn
+    //! if none is chosen (chooseDebugClientHeatmap())
     void receiveDebugClientPacket( const char * message );
 
+    /*!
+      \brief the time of a frame for the data of the debug clients: the
+      stopped cycles are 0 before the kick off, as DebugPainter finds them
+      (docs/plan/2026-12-25-00_heatmap.md S42)
+    */
+    static
+    rcsc::GameTime get_debug_client_time( const MonitorViewData & view );
 
     TrainerData & getTrainerData()
       {
@@ -203,7 +215,9 @@ public:
       \brief the names of the heatmaps of a source that can be chosen
       \return those of the file, or those in the cycle of the debug log of the
       agent selected (Options::selectedAgent()) that the window of the debug
-      messages has read, in the order in which they were written
+      messages has read, in the order in which they were written, or those
+      received from the debug client of the agent selected, in the order in
+      which they were first received
     */
     std::vector< std::string > getHeatmapNames( const Options::HeatmapSource source ) const;
 
@@ -217,10 +231,15 @@ public:
       (DebugLogPainter, D12, D13): it is in the cycle read of the agent
       selected, the time of the cycle is that of the frame, and its level is
       on.
+
+      That of the debug client is chosen as the other data of the debug
+      client are drawn (DebugPainter, S42): it is of the agent selected, and
+      of the time of the frame (get_debug_client_time()). The options are
+      used as those of the file.
       \return nullopt if the heatmaps of the source are hidden, or if there is
       no heatmap of the name to be drawn in the frame, or no value to decide
-      the colors (that of all the frames for the file, or that in the header
-      for the debug log)
+      the colors (that of all the frames for the file and the debug client,
+      or that in the header for the debug log)
     */
     std::optional< CurrentHeatmap > getCurrentHeatmap( const Options::HeatmapSource source ) const;
 
@@ -356,6 +375,13 @@ private:
       (docs/plan/2026-12-25-00_heatmap.md 4.4).
     */
     void chooseDebugLogHeatmap( const int unum );
+
+    /*!
+      \brief choose the first heatmap received from the debug clients, if
+      no heatmap of the debug clients is chosen. The one chosen is not
+      changed by another agent (docs/plan/2026-12-25-00_heatmap.md S44).
+    */
+    void chooseDebugClientHeatmap();
 
 public:
 

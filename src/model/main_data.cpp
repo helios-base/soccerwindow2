@@ -112,7 +112,8 @@ decode_heatmap( const std::string & name,
 }
 
 /*-------------------------------------------------------------------*/
-//! where a heatmap was written, for the messages: e.g. "line 12", "the debug log of left 7, time 100,0"
+//! where a heatmap was written, for the messages: e.g. "line 12", "the debug log of left 7, time 100,0",
+//! "the debug client of right 11, time 100,0"
 std::string
 get_heatmap_place( const MainData::CurrentHeatmap & current,
                    const int line )
@@ -124,7 +125,9 @@ get_heatmap_place( const MainData::CurrentHeatmap & current,
                  : std::string() );
     }
 
-    std::string place = "the debug log of ";
+    std::string place = ( current.source_ == Options::HEATMAP_DEBUG_LOG
+                          ? "the debug log of "
+                          : "the debug client of " );
     place += ( current.agent_.side() == rcsc::LEFT ? "left " : "right " );
     place += ( current.agent_.unum() == 12 ? std::string( "coach" ) : std::to_string( current.agent_.unum() ) );
     if ( current.time_ )
@@ -389,6 +392,35 @@ MainData::chooseDebugLogHeatmap( const int unum )
 /*!
 
 */
+void
+MainData::chooseDebugClientHeatmap()
+{
+    Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( Options::HEATMAP_DEBUG_CLIENT );
+    if ( opt.name_.empty() )
+    {
+        opt.name_ = M_view_holder.debugClientHeatmapHolder().firstName();
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
+rcsc::GameTime
+MainData::get_debug_client_time( const MonitorViewData & view )
+{
+    rcsc::GameTime time = view.time();
+    if ( view.playmode() == rcsc::PM_BeforeKickOff )
+    {
+        time.setStopped( 0 );
+    }
+    return time;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+*/
 std::vector< std::string >
 MainData::getHeatmapNames( const Options::HeatmapSource source ) const
 {
@@ -397,8 +429,18 @@ MainData::getHeatmapNames( const Options::HeatmapSource source ) const
         return M_heatmap_holder.names();
     }
 
-    std::vector< std::string > names;
     const AgentID agent = Options::instance().selectedAgent();
+    if ( source == Options::HEATMAP_DEBUG_CLIENT )
+    {
+        const HeatmapHolder * const holder = ( agent.isNull()
+                                               ? nullptr
+                                               : M_view_holder.debugClientHeatmapHolder().find( agent ) );
+        return ( holder
+                 ? holder->names()
+                 : std::vector< std::string >() );
+    }
+
+    std::vector< std::string > names;
     const std::shared_ptr< const DebugLogData > data = ( agent.isNull()
                                                          ? nullptr
                                                          : M_debug_log_holder.getData( agent.unum() ) );
@@ -440,19 +482,36 @@ MainData::getCurrentHeatmap( const Options::HeatmapSource source ) const
     std::optional< rcsc::Heatmap::Range > range; // by the options, but the fixed one
     int line = 0;
 
-    if ( source == Options::HEATMAP_FILE )
+    if ( source == Options::HEATMAP_FILE
+         || source == Options::HEATMAP_DEBUG_CLIENT )
     {
-        // without a game log, only the heatmap of the whole game is found
-        const rcsc::GameTime time = ( view ? view->time() : rcsc::GameTime( -1, 0 ) );
+        // without a game log, only the heatmap of the whole game of the file is found
+        rcsc::GameTime time = ( view ? view->time() : rcsc::GameTime( -1, 0 ) );
+        const HeatmapHolder * holder = &M_heatmap_holder;
+        if ( source == Options::HEATMAP_DEBUG_CLIENT )
+        {
+            // as the other data of the debug client are drawn (DebugPainter, S42)
+            const AgentID agent = Options::instance().selectedAgent();
+            holder = ( agent.isNull() || ! view
+                       ? nullptr
+                       : M_view_holder.debugClientHeatmapHolder().find( agent ) );
+            if ( ! holder )
+            {
+                return std::nullopt;
+            }
+            time = get_debug_client_time( *view );
+            current.agent_ = agent;
+        }
+
         const std::shared_ptr< const HeatmapHolder::Entry > entry = ( opt.keeps_last_
-                                                                      ? M_heatmap_holder.findLast( opt.name_, time )
-                                                                      : M_heatmap_holder.find( opt.name_, time ) );
+                                                                      ? holder->findLast( opt.name_, time )
+                                                                      : holder->find( opt.name_, time ) );
         if ( ! entry )
         {
             return std::nullopt;
         }
 
-        range = M_heatmap_holder.range( opt.name_ );
+        range = holder->range( opt.name_ );
         if ( ! range )
         {
             // no value in any frame
@@ -571,6 +630,7 @@ MainData::receiveDebugClientPacket( const char * message )
 {
     DebugClientParser parser;
     parser.parse( message, M_view_holder );
+    chooseDebugClientHeatmap();
 }
 
 /*-------------------------------------------------------------------*/

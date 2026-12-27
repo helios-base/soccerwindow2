@@ -39,8 +39,8 @@
 /*!
   \class HeatmapSettings
   \brief the options of the heatmaps of a source (Options::HeatmapOptions),
-  kept in its group of ~/.soccerwindow2, HeatmapFile or HeatmapDebugLog
-  (docs/plan/2026-12-25-00_heatmap.md S25)
+  kept in its group of ~/.soccerwindow2, HeatmapFile, HeatmapDebugLog or
+  HeatmapDebugClient (docs/plan/2026-12-25-00_heatmap.md S25)
 
   They are read at startup, before the command line is parsed, with and
   without a window. Only those changed after an object of this class is made

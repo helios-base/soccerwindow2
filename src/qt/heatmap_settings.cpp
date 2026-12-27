@@ -137,9 +137,15 @@ const Item ITEMS[] = {
 QString
 group_name( const Options::HeatmapSource source )
 {
-    return ( source == Options::HEATMAP_FILE
-             ? QStringLiteral( "HeatmapFile" )
-             : QStringLiteral( "HeatmapDebugLog" ) );
+    switch ( source ) {
+    case Options::HEATMAP_FILE:
+        return QStringLiteral( "HeatmapFile" );
+    case Options::HEATMAP_DEBUG_LOG:
+        return QStringLiteral( "HeatmapDebugLog" );
+    case Options::HEATMAP_DEBUG_CLIENT:
+        break;
+    }
+    return QStringLiteral( "HeatmapDebugClient" );
 }
 
 /*-------------------------------------------------------------------*/
