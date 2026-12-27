@@ -81,6 +81,7 @@ EXTRA_DIST = \
 	test/test_connect_dialog.cpp \
 	test/test_debug_log.cpp \
 	test/test_debug_log_painter.cpp \
+	test/test_debug_message_window.cpp \
 	test/test_debug_server.cpp \
 	test/test_environment.h \
 	test/test_export_batch.cpp \

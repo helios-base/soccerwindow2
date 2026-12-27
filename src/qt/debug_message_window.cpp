@@ -1822,11 +1822,6 @@ DebugMessageWindow::runOfflineClientImpl()
                                       ? view->rightTeam()
                                       : view->leftTeam() );
 
-    if ( ! removeOldLogFile( team.name(), s.unum() ) )
-    {
-        return;
-    }
-
     //
     // run offline client command
     //
@@ -1863,6 +1858,14 @@ DebugMessageWindow::runOfflineClientImpl()
              << "--teamname" << QString::fromStdString( team.name() )
              << "--debug-start-time" << M_debug_start_time_box->text()
              << "--debug-end-time" << M_debug_end_time_box->text();
+
+        // the old log is removed just before the command makes it again, and
+        // is kept if no command is chosen
+        // (docs/plan/2026-12-25-00_heatmap.md 4.8, S40)
+        if ( ! removeOldLogFile( team.name(), s.unum() ) )
+        {
+            return;
+        }
 
         std::cerr << __FILE__ << ": (runOfflineClient)\n"
                   << " invoking command [" << command.toStdString() << " "

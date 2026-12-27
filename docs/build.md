@@ -312,6 +312,9 @@ The tests are:
   and that a change in the tab of the file or of the debug logs does not change the other.
 - `debug_log_painter` (CMake only, with Qt Test): draws the circles and the rectangles of a debug log, filled and not filled,
   for an agent of each side with and without "View > Reverse Side", and checks by the pixels that they are at their places also when the field is rotated.
+- `debug_message_window` (CMake only, with Qt Test): opens the window of "Debug Message" in a frame whose time is not in the debug log, and checks
+  that the log is kept when no command of the offline client is chosen (also by "Synchronize with Field"), and that the log is removed before
+  the command is run and the log made by the command is read (a shell script in a temporary directory is used as the command).
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket

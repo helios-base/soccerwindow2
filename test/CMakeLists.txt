@@ -234,13 +234,17 @@ set_tests_properties(heatmap_holder heatmap_painter heatmap_window
 
 # the bugs found in the work of the heatmaps
 # (docs/plan/2026-12-25-00_heatmap.md 4.8): the places of the circles and the
-# rectangles of the debug logs when the field is rotated
+# rectangles of the debug logs when the field is rotated, and the debug log
+# kept by the window of the debug messages unless the offline client is run
 soccerwindow2_add_qt_test(debug_log_painter)
-target_compile_definitions(test_debug_log_painter
-  PRIVATE
-  SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
-  )
-set_tests_properties(debug_log_painter
+soccerwindow2_add_qt_test(debug_message_window)
+foreach(name debug_log_painter debug_message_window)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(debug_log_painter debug_message_window
   PROPERTIES
   TIMEOUT 60
   )

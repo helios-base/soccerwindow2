@@ -67,7 +67,7 @@ The heatmaps that an agent [wrote in its debug log](#to-the-debug-log-of-an-agen
 - The figures and the heatmaps of the debug logs are removed by opening another game log, and by "Clear data" of the window.
 
 > [!WARNING]
-> If the time of the frame shown is not in the debug log, the window of "Debug Message" tries to make the log again by the offline client, and removes the file of the log. Copy the logs you need to another place before you open them.
+> If the time of the frame shown is not in the debug log, the window of "Debug Message" tries to make the log again by the offline client. The file of the log is removed when the command is run (it is kept if the selection of the command is canceled). Copy the logs you need to another place before you open them.
 
 ### Changing the View
 

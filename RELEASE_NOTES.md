@@ -344,7 +344,9 @@ This file summarizes new features and major changes as they are merged.
 - Fixes of the debug logs of the agents (`docs/plan/2026-12-25-00_heatmap.md` 4.8):
   - Fixed: the circles and the rectangles in a debug log were drawn moved by their diameters, or by their widths and heights,
     when the field is rotated for the agent (an agent of the right team, or of the left team with "View > Reverse Side") (2026-12-27).
-  - New test: `debug_log_painter`.
+  - Fixed: the window of "Debug Message" removed a debug log before the command of the offline client was decided, when the time of the frame shown
+    was not in the log. The log is removed only when the command is run, and is kept if the selection of the command is canceled (2026-12-27).
+  - New tests: `debug_log_painter` and `debug_message_window`.
 - librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
   https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
   instead of an error of the compiler, if librcsc is older.
