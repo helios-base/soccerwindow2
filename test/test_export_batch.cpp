@@ -45,6 +45,7 @@
 
 #include <QTemporaryDir>
 
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -461,6 +462,118 @@ private slots:
           QCOMPARE( ExportBatch( s, log2 ).run( LOG ), 0 );
           QCOMPARE( QFileInfo( tmp.filePath( "part--1.mkv" ) ).size(), qint64( 160 * 120 * 4 * 1 ) );
           QCOMPARE( QFileInfo( tmp.filePath( "part-2-.mkv" ) ).size(), qint64( 160 * 120 * 4 * 2 ) );
+      }
+
+    //! a heatmap in the images (docs/plan/2026-12-25-00_heatmap.md 4.2)
+    void heatmap()
+      {
+          const QString heatmaps = QStringLiteral( SOCCERWINDOW2_TEST_DATA_DIR "/heatmap_python.txt" );
+          Options & opt = Options::instance();
+          Options::HeatmapOptions & file_opt = opt.getHeatmapOptions( Options::HEATMAP_FILE );
+          ExportBatch::Settings s;
+          QString error;
+          QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-file", heatmaps, "--heatmap", "frame" }, &s, &error ),
+                    qPrintable( error ) );
+          QCOMPARE( s.heatmap_file, heatmaps );
+          QCOMPARE( s.heatmap_name, QString( "frame" ) );
+          opt.setHeatmapFile( "" );
+          QVERIFY( ! readArgs( { "--export-images", "dir", "--heatmap", "frame" }, &s, &error ) );
+          QVERIFY2( error.contains( "give --heatmap-file FILE too" ), qPrintable( error ) );
+          file_opt.name_.clear();
+
+          // the images of the cycles 1, 2 and 4 without a heatmap, and with each of them
+          QTemporaryDir tmp;
+          const auto images = [&]( const QString & dir, const QString & file, const QString & name ) {
+              ExportBatch::Settings settings;
+              settings.images = tmp.filePath( dir );
+              settings.width = 320;
+              settings.height = 240;
+              settings.heatmap_file = file;
+              settings.heatmap_name = name;
+              std::ostringstream log;
+              QList< QImage > result;
+              if ( ExportBatch( settings, log ).run( LOG ) != 0 )
+              {
+                  qWarning( "%s", log.str().c_str() );
+                  return result;
+              }
+              for ( int i = 0; i < 3; ++i )
+              {
+                  result << QImage( settings.images + QString( "/image-0000%1.png" ).arg( i ) );
+              }
+              return result;
+          };
+          const QList< QImage > none = images( "none", QString(), QString() );
+          const QList< QImage > first = images( "first", heatmaps, QString() );
+          const QList< QImage > whole = images( "whole", heatmaps, "whole" );
+          const QList< QImage > frame = images( "frame", heatmaps, "frame" );
+          QCOMPARE( none.size(), 3 );
+          QCOMPARE( first.size(), 3 );
+          QCOMPARE( frame.size(), 3 );
+          for ( int i = 0; i < 3; ++i )
+          {
+              QVERIFY( first[i] != none[i] );
+          }
+          QVERIFY( first == whole ); // the first one in the file
+          QVERIFY( frame[0] != none[0] );
+          QVERIFY( frame[1] != none[1] );
+          QVERIFY( frame[2] == none[2] ); // no heatmap of the cycle 4
+
+          // --heatmap-colors and --heatmap-opacity (D7)
+          file_opt.name_.clear();
+          QCOMPARE( file_opt.colorsName(), std::string( "inferno" ) );
+          const double opacity = file_opt.opacity_;
+          for ( const char * name : { "thermo", "red", "blue-red", "inferno" } )
+          {
+              QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-colors", name }, &s, &error ), qPrintable( error ) );
+              QCOMPARE( file_opt.colorsName(), std::string( name ) );
+              QCOMPARE( opt.getHeatmapOptions( Options::HEATMAP_DEBUG_LOG ).colorsName(), std::string( "inferno" ) );
+              QCOMPARE( file_opt.opacity_, opacity );
+          }
+          QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
+          QVERIFY2( readArgs( { "--export-images", "dir", "--heatmap-opacity", "0.25" }, &s, &error ), qPrintable( error ) );
+          QCOMPARE( file_opt.opacity_, 0.25 );
+          QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
+          const QList< QImage > light = images( "light", heatmaps, "whole" );
+          QCOMPARE( light.size(), 3 );
+          QVERIFY( light[0] != whole[0] );
+          file_opt.name_.clear();
+          // the wrong ones: told, and the options are kept
+          for ( const QStringList & wrong : { QStringList( { "--heatmap-colors", "Inferno" } ),
+                                              QStringList( { "--heatmap-colors", "" } ),
+                                              QStringList( { "--heatmap-opacity", "1.1" } ),
+                                              QStringList( { "--heatmap-opacity", "-0.1" } ) } )
+          {
+              std::ostringstream err;
+              std::streambuf * const cerr_buf = std::cerr.rdbuf( err.rdbuf() );
+              const bool result = readArgs( QStringList( { "--export-images", "dir" } ) + wrong, &s, &error );
+              std::cerr.rdbuf( cerr_buf );
+              QVERIFY2( ! result, qPrintable( wrong.join( ' ' ) ) );
+              QVERIFY2( err.str().find( wrong[0].toStdString() + " " + wrong[1].toStdString() + ": " ) != std::string::npos, err.str().c_str() );
+              QCOMPARE( file_opt.colors_, Options::HEATMAP_INFERNO );
+              QCOMPARE( file_opt.opacity_, 0.25 );
+          }
+          file_opt.opacity_ = opacity;
+          // they are not for the heatmaps of the debug logs (D11)
+          const Options::HeatmapOptions & log_opt = opt.getHeatmapOptions( Options::HEATMAP_DEBUG_LOG );
+          QVERIFY( log_opt.name_.empty() );
+          QCOMPARE( log_opt.colorsName(), std::string( "inferno" ) );
+          QCOMPARE( log_opt.opacity_, 0.8 );
+
+          // told, the exit code 1
+          s = ExportBatch::Settings();
+          s.images = tmp.filePath( "wrong" );
+          s.heatmap_file = heatmaps;
+          s.heatmap_name = "unknown";
+          std::ostringstream log;
+          QCOMPARE( ExportBatch( s, log ).run( LOG ), 1 );
+          QVERIFY2( log.str().find( "has no heatmap unknown: it has whole, frame, numbers, empty." ) != std::string::npos, log.str().c_str() );
+          s.heatmap_file = LOG;
+          std::ostringstream log2;
+          QCOMPARE( ExportBatch( s, log2 ).run( LOG ), 1 );
+          QVERIFY2( log2.str().find( "Could not read the heatmaps " ) != std::string::npos, log2.str().c_str() );
+          QVERIFY( ! QFile::exists( s.images ) );
+          file_opt.name_.clear();
       }
 
     //! what cannot be exported: told, the exit code 1

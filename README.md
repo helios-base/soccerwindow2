@@ -156,6 +156,23 @@ Use `--export-images DIR` for images instead, and see "Export Options" of `socce
 See [docs/export.md](docs/export.md) for the details: the export dialog, the options of the command line,
 the sizes of the files, and recipes of ffmpeg to edit the videos.
 
+### Heatmaps
+
+"File > Open Heatmap..." draws a heatmap (values on a grid, such as the result of an analysis) on the field, under the lines and the players.
+A file can have a heatmap of the whole game and those of each cycle, and is written by a few lines of Python.
+"View > Heatmap..." chooses the one to draw, and its colors, their range, the legend, and the values written in the cells.
+The value of the cell at the mouse is shown in the status bar.
+The heatmaps that an agent wrote in its debug log are drawn too, as the figures in the log are: those of the cycle read by "Debug > Debug Message".
+Those that an agent sends by its debug client are drawn during the game and in the replay, and are saved with the debug view ("File > Save debug view").
+The heatmaps of the file, of the debug logs and of the debug clients are chosen and set separately, and can be shown at the same time.
+A file can also be opened from the command line, and the heatmap is drawn in the exported images and videos too:
+
+```
+soccerwindow2 --heatmap-file heatmaps.txt game.rcg.gz
+```
+
+See [docs/heatmap.en.md](docs/heatmap.en.md) for the settings, the format of the file, and examples in Python and C++.
+
 ### Formation editor
 
 "Editor > Formation Editor" (Ctrl+Alt+F) opens the formation editor.

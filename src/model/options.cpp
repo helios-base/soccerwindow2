@@ -53,6 +53,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 
 const double Options::MIN_FIELD_SCALE = 1.0;
 const double Options::MAX_FIELD_SCALE = 5000.0;
@@ -65,6 +66,13 @@ const int Options::MAX_SCORE_BOARD_HEIGHT = 60;
 const int Options::DEFAULT_TIMER_INTERVAL = 100;
 
 const int Options::CURSOR_TIMEOUT = 5000;
+
+namespace {
+
+//! the names of Options::HeatmapColors, in its order
+const char * const HEATMAP_COLORS_NAMES[] = { "thermo", "inferno", "red", "blue-red" };
+
+}
 
 /*-------------------------------------------------------------------*/
 /*!
@@ -195,22 +203,15 @@ Options::Options()
       M_show_debug_log_objects( true ),
       // mark assignment editor options
       M_show_mark_assignment_view( false ),
-      // evaluator
+      // offline team command
       M_offline_team_command_left( "" ),
       M_offline_team_command_right( "" ),
-      M_evaluator_command_left( "" ),
-      M_evaluator_command_right( "" ),
-      M_evaluator_name( "" ), // "SIRMsModelFieldEvaluator" ),
-      M_evaluator_param_file_left( "" ),
-      M_evaluator_param_file_right( "" ),
-      M_evaluator_grid_size( 0.5 ),
-      M_evaluation_view_min_rate( 0.0 ),
-      M_evaluation_view_max_rate( 1.0 ),
       // image save options
       // files
       M_intercept_decision_file( "intercept_decision.csv" ),
       M_intercept_evaluate_file( "intercept_evaluate.csv" ),
       M_draw_data_file( "" ),
+      M_heatmap_file( "" ),
       // other options
       M_monitor_client_mode( false ),
       M_mouse_measure_mode( MEASURE_BALL_MOVE ),
@@ -231,7 +232,11 @@ Options::Options()
       M_fedit_show_shoot_lines( false ),
       M_fedit_show_free_kick_circle( false )
 {
-
+    // the range of all the frames is not found for the debug logs
+    // (docs/plan/2026-12-25-00_heatmap.md D14)
+    getHeatmapOptions( HEATMAP_DEBUG_LOG ).range_ = HEATMAP_RANGE_FRAME;
+    // that written by the agent, as in the debug logs (S45)
+    getHeatmapOptions( HEATMAP_DEBUG_CLIENT ).range_ = HEATMAP_RANGE_FRAME;
 }
 
 /*-------------------------------------------------------------------*/
@@ -273,6 +278,33 @@ Options::setTransport( const std::string & name )
 
 /*-------------------------------------------------------------------*/
 /*!
+
+ */
+bool
+Options::HeatmapOptions::setColors( const std::string & name )
+{
+    const auto it = std::find( std::begin( HEATMAP_COLORS_NAMES ), std::end( HEATMAP_COLORS_NAMES ), name );
+    if ( it == std::end( HEATMAP_COLORS_NAMES ) )
+    {
+        return false;
+    }
+
+    colors_ = static_cast< HeatmapColors >( std::distance( std::begin( HEATMAP_COLORS_NAMES ), it ) );
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+std::string
+Options::HeatmapOptions::colorsName() const
+{
+    return HEATMAP_COLORS_NAMES[ colors_ ];
+}
+
+/*-------------------------------------------------------------------*/
+/*!
   analyze command line options
 */
 bool
@@ -286,7 +318,6 @@ Options::parseCmdLine( int argc,
     rcsc::ParamMap view_options( "View Options" );
     rcsc::ParamMap debug_server_options( "Debug Server Options" );
     rcsc::ParamMap debug_view_options( "Debug View Options" );
-    // rcsc::ParamMap evaluator_options( "Evaluator Options" );
     rcsc::ParamMap export_options( "Export Options" );
     rcsc::ParamMap editor_options( "Formation Editor Options" );
     rcsc::ParamMap misc_options( "Miscellaneous Options" );
@@ -299,6 +330,10 @@ Options::parseCmdLine( int argc,
     std::string field_grass_type;
     std::string paint_style;
     std::string ui_color_scheme;
+    // the options of the heatmaps are for those of the file
+    HeatmapOptions & heatmap = getHeatmapOptions( HEATMAP_FILE );
+    std::string heatmap_colors = heatmap.colorsName();
+    double heatmap_opacity = heatmap.opacity_;
 
     system_options.add()
         ( "help", "h",
@@ -601,27 +636,6 @@ Options::parseCmdLine( int argc,
           "hide misc data in debug log files.")
         ;
 
-    // evaluator_options.add()
-        // ( "evaluator-command-left", "",
-        //   &M_evaluator_command_left,
-        //   "set an evaluator command for the left team." )
-        // ( "evaluator-command-right", "",
-        //   &M_evaluator_command_left,
-          // "set an evaluator command for the right team." )
-        // ( "evaluator-name", "",
-        //   &M_evaluator_name,
-        //   "set an evaluator type name {ParamFieldEvaluator,SIRMsModelFieldEvaluator}")
-        // ( "evaluator-param-file-left", "",
-        //   &M_evaluator_param_file_left,
-        //   "set an evaluator parameter file or directory path for the left team." )
-        // ( "evaluator-param-file-right", "",
-        //   &M_evaluator_param_file_right,
-        //   "set an evaluator parameter file or directory path for the right team." )
-        // ( "evaluator-grid-size", "",
-        //   &M_evaluator_grid_size,
-        //   "set the evaluator grid size." )
-        // ;
-
     // the export on the command line (docs/plan/2026-11-28-00_frame-export.md
     // 4.5): the texts as given, which ExportBatch checks. --export-range is a
     // std::vector< std::string > of librcsc's ParamMap, which appends all of
@@ -712,6 +726,20 @@ Options::parseCmdLine( int argc,
         ( "draw-data-file", "",
           &M_draw_data_file,
           "the path to an additiona draw data file")
+        ( "heatmap-file", "",
+          &M_heatmap_file,
+          "the path to a file of heatmaps, drawn on the field (docs/heatmap.en.md)." )
+        ( "heatmap", "",
+          &heatmap.name_,
+          "the name of the heatmap of the file to be drawn (default: the first one in the file)." )
+        ( "heatmap-colors", "",
+          &heatmap_colors,
+          "the colors of the heatmap of the file: inferno, thermo, red or blue-red"
+          " (default: the one chosen in the window of the heatmaps)." )
+        ( "heatmap-opacity", "",
+          &heatmap_opacity,
+          "the opacity of the heatmap of the file: 0.0 (transparent) to 1.0"
+          " (default: the one chosen in the window of the heatmaps)." )
         ;
 
     rcsc::CmdLineParser parser( argc, argv );
@@ -723,7 +751,6 @@ Options::parseCmdLine( int argc,
     parser.parse( view_options );
     parser.parse( debug_server_options );
     parser.parse( debug_view_options );
-    // parser.parse( evaluator_options );
     parser.parse( export_options );
     parser.parse( editor_options );
     parser.parse( misc_options );
@@ -749,7 +776,6 @@ Options::parseCmdLine( int argc,
         view_options.printHelp( std::cout );
         debug_server_options.printHelp( std::cout );
         debug_view_options.printHelp( std::cout );
-        // evaluator_options.printHelp( std::cout );
         export_options.printHelp( std::cout, false );
         editor_options.printHelp( std::cout );
         misc_options.printHelp( std::cout );
@@ -796,6 +822,21 @@ Options::parseCmdLine( int argc,
                   << " It must be udp, tcp or ws." << std::endl;
         return false;
     }
+
+    if ( ! heatmap.setColors( heatmap_colors ) )
+    {
+        std::cerr << "--heatmap-colors " << heatmap_colors
+                  << ": inferno, thermo, red or blue-red is expected." << std::endl;
+        return false;
+    }
+
+    if ( ! ( 0.0 <= heatmap_opacity && heatmap_opacity <= 1.0 ) ) // NaN too
+    {
+        std::cerr << "--heatmap-opacity " << heatmap_opacity
+                  << ": a number from 0.0 to 1.0 is expected." << std::endl;
+        return false;
+    }
+    heatmap.opacity_ = heatmap_opacity;
 
     for ( const std::string & opt : parser.positionalOptions() )
     {

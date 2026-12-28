@@ -26,13 +26,8 @@
 - [ ] (2026-11-28) 複数の範囲を 1 つの動画にまとめるときの、つなぎの効果 (フェード、字幕など)。後からの ffmpeg での加工を、出力のマニュアルの Tips に書く。(§8)
 - [ ] (2026-11-28) 範囲の一覧をファイルに保存すること。(§8)
 - [ ] (2026-11-28) エージェントのデバッグログ (`DebugLogHolder`) の重ね描きを、出力のコマごとに追従させること。画面と同じく、デバッグメッセージの窓で同期したフレームでだけ描く。追従させるには、出力のコマごとに `MainData::seekDebugLogData()` でログを読み直し、終わった後にデバッグメッセージの窓の状態を戻す必要がある。(S6、§8)
-- [x] (2026-11-28) `--export-range` の値を集めるために、`Options::parseCmdLine()` が librcsc の `CmdLineParser` をもう 1 つ作っている (librcsc の `ParamEntity::analyze()` は仮想関数でなく、値の型に `std::vector< std::string >` がないので、繰り返しを `ParamMap` で受けられない)。ユーザの判断で、今はこのままにした。直し方の案: (1) 同じ `parser` の `args()` を、最初の `parse()` の前に読んで集める (soccerwindow2 だけで直る)、(2) librcsc の `ParamEntity::ValuePtr` に繰り返しを受ける型を足す (librcsc の作業。他のプログラムでも使える)。(S13、D18)
-  - (2026-12-23) librcsc の LIB-02 の Phase 4 で、`ParamEntity::ValuePtr` に `std::vector< std::string > *` が加わり、案 (2) で直せるようになった。追従 Issue は https://github.com/helios-base/soccerwindow2/issues/131 。
-  - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で対応する。(S1、§4.1)
-  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、`--export-range` を `std::vector< std::string >` のオプションとして `ParamMap` に登録し、値を集める 2 つ目の `CmdLineParser` を消した。(S1、S2、4.1.2)
-- [x] (2026-11-28) `ExportBatch::isAsked()` も、`QApplication` を作る前に `CmdLineParser` を作る。(S13、D18)
-  - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直す。(S3、§4.1)
-  - (2026-12-23) 対応した: `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で見直し、今の形を残した。`QApplication` の前に、Qt のオプションを含む引数の名前を見る必要があり、`Options::parseCmdLine()` では代えられないため。`CmdLineParser` は引数を分けるだけに使う。理由を `isAsked()` のコメントに書いた。(S3、4.1.2)
+  - (2026-12-25) ヒートマップだけは、`docs/plan/2026-12-25-00_heatmap.md` の Phase 4 で、出力のコマに追従する形で作る (S6、§4.4)。図形とメッセージの重ね描きは、この項目に残る。
+  - (2026-12-27) ヒートマップも、図形と同じく、デバッグメッセージの窓が読み込んだフレームでだけ描くことにした。窓とフィールドの同期は、ユーザの操作で行う前提のため (D12)。この項目には、図形、メッセージ、ヒートマップが残る。
 
 ## フォーメーションエディタの Undo と操作マニュアル (`docs/plan/2026-11-28-01_formation-editor-undo.md`)
 
@@ -44,8 +39,9 @@
 - [ ] (2026-11-28) 表示やモードの切り替えの取り消し。(§8)
 - [ ] (2026-11-28) Ball Sync Move による移動の取り消し。(D1、§8)
 - [ ] (2026-11-28) データの選択 (一覧と番号) の取り消し。データの選択は、Player Auto Move がオンならフィールドの 1 組を上書きするが、取り消しの対象にしなかった。(D1、§8)
-- [ ] (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
+- [x] (2026-11-28) soccerwindow2 の `configure` と CMake で、librcsc の版や関数 (`FormationData` のコピー、対の番号のまとめての設定) を調べること。古い librcsc ではコンパイルに失敗することを、文書に書くだけにした。(S18、§8)
   - (2026-12-23) `docs/plan/2026-12-23-00_export-range-param-map.md` の Phase 1 で、LIB-02 の後の librcsc (2026-12-23、librcsc の PR https://github.com/helios-base/librcsc/pull/144 以降。`std::vector< std::string >` のオプション) も要るようになった。これも文書に書くだけにした。(S4、§8)
+  - (2026-12-26) `docs/plan/2026-12-25-00_heatmap.md` の Phase 2 とあわせて、CMake と `configure` が librcsc の版 (20261226.01 以降) を確かめるようにした。(S18、§4.2.2、https://github.com/helios-base/soccerwindow2/issues/134)
 
 ### マニュアルを書くときに見つけた点 (D10、S16)
 
@@ -92,7 +88,8 @@
 - [ ] (2026-12-18) 文字列の解析と書式の置き換え。`sscanf` (約 82 行)、`std::strtod`・`std::strcmp` など (約 69 行) を `std::from_chars`・`std::string_view` に、`snprintf` など (約 97 行) を `std::format`・`QString` にする。解析の結果や表示の書式が変わりやすいため、回帰テストを用意してから別の計画で行う。librcsc の C++20 への移行 (LIB-01) の D5 と同じ判断。(D4、§8)
 - [ ] (2026-12-18) `src/model/formation_edit_data.cpp` の `std::time()`・`std::localtime()` を、C++20 の chrono のタイムゾーン (`std::chrono::current_zone()`、`std::chrono::zoned_time`) にすること。GCC 14 から使え、CI の Ubuntu 24.04 の GCC 13.3 にはない。(§2.4、§8)
 - [ ] (2026-12-18) `std::sort( v.begin(), v.end() )` などのアルゴリズムの呼び出しを、`std::ranges` のアルゴリズムにすること。LIB-01 と同じく扱わなかった。(§8)
-- [ ] (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
+- [x] (2026-12-18) ビルドに入らない `src/qt/obsolete/` を消すか、残すか。C++20 の置き換えの対象から外した。(S6、§8)
+  - (2026-12-25) `docs/plan/2026-12-25-00_heatmap.md` の Phase 1 で、ディレクトリごと消した。6 ファイルとも、ヒートマップの表示で置き換える前の機能のもの。(S11、§4.1.2)
 - [ ] (2026-12-19) `#if 0` の中のコードと、呼ぶ所が `#if 0` の中にしかない関数 (`DebugMessageWindow::openFile()`・`createFile()` など) を消すか、残すか。C++20 の置き換えの対象から外し、置き換えずに残した。(S7、§8)
 - [ ] (2026-12-18) C++ の機能に関わらない古いコードの整理。たとえば `src/qt/connect_dialog.cpp` の `QT_VERSION_CHECK(5, 0, 0)` の分岐 (今は Qt 5.15 以上が要るため、常に真)。(§8)
   - (2026-12-19) `player_type_dialog.cpp` のマクロ `HORIZONTAL_ADVANCE` も、Qt 5.15 以上では要らない。
@@ -103,3 +100,25 @@
 - [ ] (2026-12-20) `ActionSequenceSelector::saveCurrentClickRank()` (`src/qt/action_sequence_selector.cpp`、「Save CLICK Rank」) で、書く数のクリックしていない項目が見つからないと、ループが終わらない。「1:n」でクリックしていない項目が指定した数より少ないとき、「Normal」で残りの項目がすべてクリック済みのとき、どのモードでもすべての項目をクリックしたときに起きる。「1:nRandom」の範囲外の読み出しは、この計画で直した。(D15、§8)
 - [ ] (2026-12-20) `ActionSequenceSelector` が作るオプションの窓 (`ActionSequenceOptionWindow`) は親を持たず、どこでも消していない。テスト `action_sequence_selector` では、テストの後に消している。(D15、§8)
 - [ ] (2026-12-20) 既存の `.first`・`.second` (約 94 か所) を構造化束縛にすること。この計画で書くコードでは、`std::pair` を受け取るときに構造化束縛を使ってよいことにした。(D11、§8)
+
+## ヒートマップの表示 (`docs/plan/2026-12-25-00_heatmap.md`)
+
+- [ ] (2026-12-25) soccerwindow2 でゲームログを集計して、ヒートマップにすること (ボールや選手の位置の頻度、パスやインターセプトなどのイベントの分布)。今回は、外部のツールの結果のファイルを読むだけにした。(D2、§8)
+- [ ] (2026-12-25) 複数のヒートマップを 1 枚に合成すること (最大値、合計) と、別の配色で重ねること。今回は、名前で選んだ 1 枚だけを表示する。(D3、§8)
+  - (2026-12-26) Phase 4 で、ファイルのものとデバッグログのものは、1 枚ずつ、別の設定で重ねて表示できるようにした (D11)。残るのは、1 枚への合成と、同じファイルやログの中の複数枚を重ねること。
+- [ ] (2026-12-25) エージェントが書き込み中のデバッグログを、試合中に読むこと。試合中のヒートマップは、デバッグクライアントで受ける。(§8)
+- [ ] (2026-12-25) 全エージェントのデバッグログを一度に開くこと。今は、デバッグメッセージの窓で選んでいるエージェントのログだけを開く。(§8)
+- [ ] (2026-12-25) デバッグメッセージの窓のツールバー「FieldEvaluator Debug」(`DebugMessageWindow::createDebugEvaluatorToolBar()`) の名前を、中身に合わせて変えること。前身の評価の機能の名前のままで、今は `ActionSequenceSelector` を開くボタンだけがある。(§4.1.2)
+- [ ] (2026-12-27) コマンドラインの出力 (`--export-images`、`--export-video`) で、エージェントのデバッグログの図形とヒートマップを描くこと。描くエージェント (チームの側と背番号) を指定するオプションと、出力のコマごとにそのサイクルを読むこと (上の「2D 表示の画像と動画の出力」の、出力のコマごとに追従させる項目) が要る。ログのディレクトリは `--debug-log-dir` で指定できる。今は、デバッグメッセージの窓が読み込んだサイクルのコマにだけ描く。(§4.4.2、§8)
+- [x] (2026-12-26) デバッグメッセージの窓が、表示中の時刻がログにないとき、オフラインクライアントのコマンドが設定されているかを確かめる前に、そのログのファイルを消すこと (`src/qt/debug_message_window.cpp` の `runOfflineClientImpl()`)。窓を開いただけでも起き、コマンドの選択を取り消してもファイルは戻らない。直すなら、コマンドが決まり、実行する直前に消す。(§4.4.2)
+  - (2026-12-27) §4.8 で、Phase 5 の前に、どの Phase にも属さない作業として直すことにした (D16、S40)。
+  - (2026-12-27) ログのファイルを消すのを、コマンドが決まり、実行する直前に移した。コマンドの選択を取り消せば、ログは残る。(S40、§4.8.2、https://github.com/helios-base/soccerwindow2/issues/142 )
+- [x] (2026-12-26) デバッグログの円と長方形が、フィールドが 180 度回る表示 (右チームのエージェント、または左右を反転した左チームのエージェント) で、その直径や幅と高さの分だけずれること (`src/qt/debug_log_painter.cpp` の `drawCircles()` と `drawRectangles()`)。左上の角だけを回し、幅と高さを同じ向きに取っている。(§4.4.2)
+  - (2026-12-27) §4.8 で、Phase 5 の前に、どの Phase にも属さない作業として直すことにした (D16、S39)。
+  - (2026-12-27) 円は中心を、長方形は向かい合う 2 つの角を画面の座標に直してから描くようにした。(S39、§4.8.2、https://github.com/helios-base/soccerwindow2/issues/141 )
+- [ ] (2026-12-27) デバッグメッセージの窓のレベルのボタンと、実際のレベルを合わせること。設定にボタンの状態がないとき (初めての起動など) は、ボタンはすべてオフなのに、レベルはすべてオン (`DebugLogHolder` の初期値) になっている。窓は消えるときにボタンの状態を設定に保存する (`DebugMessageWindow::saveSettings()`) ため、次の起動からはレベルがすべてオフになり、ボタンをオンにするまでメッセージも図形も出ない。(§4.8.2)
+- [ ] (2026-12-27) デバッグログの図形とヒートマップを描くとき、ログを開いた側 (左右) と、選んでいる選手の側が同じかを確かめること。今は背番号だけで引くため、左チームのログを開いて右の 7 番を選ぶと、左の 7 番のものが 180 度回して描かれる。`DebugLogHolder` は開いた側を持っているが、使っていない。図形では前からの動きで、ヒートマップもそれに合わせた。直すなら両方を一緒に直す。(§4.4.1)
+- [ ] (2026-12-27) コーチのデバッグクライアントのヒートマップ。librcsc の `CoachDebugClient` に `addHeatmap()` がない。soccerwindow2 は、背番号 12 の `debug-heatmap` のメッセージも受けて描くので、librcsc に足せば表示できる。足すなら librcsc の Issue にする。(§4.5.1、§8)
+- [ ] (2026-12-27) 「Save debug view」(`ViewHolder::saveDebugView()`) で、コーチのデバッグ表示 (`<チーム名>-coach.dcl`) を保存すること。前からの動きで、「Open debug view」はコーチのものも読む。ヒートマップも、デバッグ表示と同じく背番号 1〜11 だけを保存する。(§4.5.1、§8)
+- [ ] (2026-12-27) 「Heatmap...」の窓で設定を変えたとき、状態バーの値を更新すること。窓の `configured` はフィールドを描き直すだけで (`MainWindow::showHeatmapWindow()`)、状態バーは、マウスを動かすかフレームが変わるまで前の値のまま (例: 「Keep the last one in the frames without a heatmap」をオンにしても、値が出ない)。Phase 3 からの動きで、どのタブでも同じ。直すなら、`configured` で状態バーも更新する (`MainWindow::updatePositionLabel()`)。(§4.5.2)
+- [ ] (2026-12-26) `src/qt/mark_assignment_editor.cpp` の `SelectionToggleFilter::eventFilter()` が、表 (`QTableView`) が消される途中でも呼ばれ、すでに `QTableView` でなくなったオブジェクトのメンバ関数 `viewport()` を呼ぶ (未定義の動作。UndefinedBehaviorSanitizer を付けた `heatmap_painter` のテストで、メインウィンドウが消えるときに報告された)。前からある不具合で、ヒートマップとは関係がない。直すなら、表の `viewport()` をコンストラクタで覚えて比べるか、フィルタを表より先に外す。(§4.2.2)

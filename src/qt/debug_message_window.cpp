@@ -45,7 +45,6 @@
 #include "debug_log_holder.h"
 #include "debug_log_data.h"
 #include "debug_log_dir_dialog.h"
-//#include "evaluator_control_panel.h"
 
 #include "options.h"
 #include "agent_id.h"
@@ -521,6 +520,9 @@ DebugMessageWindow::createActions()
     M_clear_data_act->setStatusTip( tr( "Clear all data" ) );
     connect( M_clear_data_act, SIGNAL( triggered() ),
              this, SLOT( clearAll() ) );
+    // not in clearAll(), which is also called while a game log is being opened
+    connect( M_clear_data_act, SIGNAL( triggered() ),
+             this, SIGNAL( configured() ) );
 
     //////////////////////////////////////////////
     // cycle control
@@ -712,8 +714,6 @@ DebugMessageWindow::createWindows()
 
     M_action_sequence_selector = new ActionSequenceSelector( this, M_main_data );
 
-    // connect( M_evaluator_control_panel, SIGNAL( showSelector() ),
-    //          M_action_sequence_selector, SLOT( show() ) );
     connect( M_action_sequence_selector, SIGNAL( selected( int ) ),
              this, SLOT( selectActionSequence( int ) ) );
 
@@ -984,7 +984,11 @@ DebugMessageWindow::openDebugLogDir( const rcsc::SideID side,
                                          M_tab_widget->currentIndex() + 1,
                                          dir_path ) )
         {
-            return syncCycle();
+            const bool is_synchronized = syncCycle();
+            // the field and the window of the heatmaps show the cycle read
+            // (docs/plan/2026-12-25-00_heatmap.md 4.4)
+            emit configured();
+            return is_synchronized;
         }
     }
     else if ( side == rcsc::RIGHT )
@@ -1005,7 +1009,11 @@ DebugMessageWindow::openDebugLogDir( const rcsc::SideID side,
                                          M_tab_widget->currentIndex() + 1,
                                          dir_path ) )
         {
-            return syncCycle();
+            const bool is_synchronized = syncCycle();
+            // the field and the window of the heatmaps show the cycle read
+            // (docs/plan/2026-12-25-00_heatmap.md 4.4)
+            emit configured();
+            return is_synchronized;
         }
     }
 
@@ -1814,11 +1822,6 @@ DebugMessageWindow::runOfflineClientImpl()
                                       ? view->rightTeam()
                                       : view->leftTeam() );
 
-    if ( ! removeOldLogFile( team.name(), s.unum() ) )
-    {
-        return;
-    }
-
     //
     // run offline client command
     //
@@ -1855,6 +1858,14 @@ DebugMessageWindow::runOfflineClientImpl()
              << "--teamname" << QString::fromStdString( team.name() )
              << "--debug-start-time" << M_debug_start_time_box->text()
              << "--debug-end-time" << M_debug_end_time_box->text();
+
+        // the old log is removed just before the command makes it again, and
+        // is kept if no command is chosen
+        // (docs/plan/2026-12-25-00_heatmap.md 4.8, S40)
+        if ( ! removeOldLogFile( team.name(), s.unum() ) )
+        {
+            return;
+        }
 
         std::cerr << __FILE__ << ": (runOfflineClient)\n"
                   << " invoking command [" << command.toStdString() << " "

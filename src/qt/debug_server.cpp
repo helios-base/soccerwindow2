@@ -41,6 +41,18 @@
 
 #include <iostream>
 
+namespace {
+
+//! the size of the buffer for a datagram. The payload of a UDP datagram over
+//! IPv4 is at most 65507 bytes, so that no message is truncated.
+constexpr int DATAGRAM_BUFFER_SIZE = 65536;
+
+//! the receive buffer requested to the OS, for the messages of all the agents
+//! that come at about the same time. The OS may limit it to a smaller size.
+constexpr int SOCKET_BUFFER_SIZE = 4 * 1024 * 1024;
+
+}
+
 /*-------------------------------------------------------------------*/
 /*!
 
@@ -64,6 +76,9 @@ DebugServer::DebugServer( QObject * parent,
                   << std::endl;
         return;
     }
+
+    M_socket->setSocketOption( QAbstractSocket::ReceiveBufferSizeSocketOption,
+                               SOCKET_BUFFER_SIZE );
 
     connect( M_socket, SIGNAL( readyRead() ),
              this, SLOT( handleReceive() ) );
@@ -99,11 +114,12 @@ DebugServer::isConnected() const
 void
 DebugServer::handleReceive()
 {
-    char buf[8192];
+    char buf[DATAGRAM_BUFFER_SIZE];
 
     while ( M_socket->hasPendingDatagrams() )
     {
-        int n = M_socket->readDatagram( buf, sizeof( buf ) );
+        // one byte is kept for the terminating NUL
+        const qint64 n = M_socket->readDatagram( buf, sizeof( buf ) - 1 );
         if ( n > 0 )
         {
             buf[n] = '\0';

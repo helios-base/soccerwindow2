@@ -23,7 +23,7 @@ For a quick start, see [README.md](../README.md).
 | Qt WebSockets | the same version as Qt | optional, for the WebSocket connection to rcssserver |
 | CMake | 3.16 or later | for the CMake build (recommended) |
 | Autoconf / Automake | | for the Autotools build |
-| librcsc | the latest version | https://github.com/helios-base/librcsc (the `develop` branch is the latest). 2026-12-23 (PR #144) or later is required |
+| librcsc | 20261226.01 or later | https://github.com/helios-base/librcsc (the `develop` branch is the latest). Both builds check the version (see [How librcsc is found](#how-librcsc-is-found)) |
 | zlib | | optional, to save game logs in gzip (gzip game logs are read by librcsc; see [How game logs are read](#how-game-logs-are-read)) |
 | libdeflate | | optional, for librcsc to read gzip game logs faster (see [How game logs are read](#how-game-logs-are-read)) |
 | ffmpeg | | optional, at run time: the videos of "File > Export Images / Video" ([export.md](export.md)), run as a program (`ffmpeg` on Ubuntu), with libx264 for H.264. The test of the videos (`ffmpeg_sink`) uses it if it is installed |
@@ -181,13 +181,24 @@ The CMake build looks for librcsc in the following order:
 The configuration shows which one is used, for example:
 
 ```
--- Found librcsc 2026 by librcscConfig.cmake:
+-- Found librcsc 20261226.02 by librcscConfig.cmake:
 --   librcsc_DIR=/home/user/.local/lib/cmake/librcsc
 --   library: /home/user/.local/lib/librcsc.so.20.0.0
 --   include directory: /home/user/.local/include
 ```
 
-or `Found librcsc by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
+or `Found librcsc 20261226.02 by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
+
+librcsc 20261226.01 or later is required. The configuration stops if the librcsc found is older, for example:
+
+```
+Could NOT find Librcsc: Found unsuitable version "20261225.01", but
+required is at least "20261226.01" (found
+/home/user/.local/lib/librcsc.so)
+```
+
+The version is `0` for a librcsc older than 20261225.01, which does not have the version in its header files.
+Update librcsc in that case ([librcsc](#librcsc)). `configure` of the Autotools build checks the same version.
 
 - `librcscConfig.cmake` is preferred to librcsc without it.
   For example, if librcsc is installed into `~/.local` by Autotools and into `~/local` by CMake, the one in `~/local` is used.
@@ -242,7 +253,8 @@ The tests are:
 
 - `soccerwindow2_help` (CMake and Autotools): starts soccerwindow2 with `--help` and checks that no signal/slot connection error occurs.
 - `soccerwindow2_export` (CMake and Autotools): exports `test/data/head_v5.rcg` from the command line (`--export-images`, with one range and two ranges)
-  without a display, and checks the images, the exit status of a wrong option, and that `~/.soccerwindow2` is not written.
+  without a display, and checks the images, those with a heatmap (with the default settings, those saved in `~/.soccerwindow2`, and the options),
+  the exit status of a wrong option, and that `~/.soccerwindow2` is not written.
 - `check_icons` (CMake and Autotools): checks the icon files in `icons/` (see [icons.en.md](icons.en.md)). Inkscape is not needed.
 - `check_desktop_entry` (CMake and Autotools): checks the desktop entry with `desktop-file-validate` (skipped if it is not installed).
 - `gui_smoke` (CMake only, with Qt Test): opens the main window and the other windows and dialogs, and checks the signal/slot connections, the main shortcut keys, the color schemes, the icons, the tool buttons, the colors saved in the settings file, and the "Connect to ..." dialog.
@@ -279,6 +291,37 @@ The tests are:
   and in `std::map`.
 - `action_sequence_selector` (CMake only, with Qt Test): checks "Save CLICK Rank" of the action sequence selector with "1:nRandom":
   for each clicked item, the given number of the items not clicked are written.
+- `debug_server` (CMake only, with Qt Test): sends messages of up to 65507 bytes (the limit of UDP over IPv4) to the debug server
+  over UDP in the test program, and checks that they are read to the end. It also checks the errors printed for broken messages,
+  the formats of `time` and `hear`, and that a heatmap of 65506 bytes (`debug-heatmap`) is received with the main message of the same time.
+- `debug_log` (CMake only, with Qt Test): checks that the debug log files are read to the end of each cycle after lines longer than 8192 bytes,
+  and that the lines of the heatmaps (the type `h`) are read into the data of the cycle with their headers checked (broken ones are skipped).
+  It also checks that "Clear data" removes the cycle read, and that opening the log again keeps it.
+- `heatmap_holder` (CMake only, with Qt Test): checks the reading of the files of heatmaps ([heatmap.en.md](heatmap.en.md)): a file made by the
+  standard library of Python (`test/data/heatmap_python.txt`, made by `heatmap_python.py`), the times, the last heatmap before a time,
+  the numbers of the cells, the broken lines, the files that cannot be used, and gzip.
+- `heatmap_painter` (CMake only, with Qt Test): draws the heatmaps on the field and checks the colors of the pixels: the positions of the cells
+  (with the sides reversed, zoomed, and rotated), the cells not drawn, the heatmap of each frame, the ranges of the colors, the smooth colors,
+  the legend, the border of the grid, the texts in the cells, and that the lines are not hidden.
+  The heatmaps in the debug logs of the agents are checked for both sides, only in the frame of the cycle read, with the buttons of the levels,
+  with the range in the header, after the logs were cleared, and together with that of a file (the order of the drawing, the options of each of them, and the legends).
+  The heatmaps of the debug clients (opened from `.dcl` files) are checked for the players and the coaches of both sides, in each frame
+  with the ranges and the last one kept, before the kick-off, and together with those of a file and of a debug log.
+  It also checks the text of a cell for the status bar, "File > Open Heatmap..." and `--heatmap-file`.
+- `heatmap_window` (CMake only, with Qt Test): checks "View > Heatmap...": the choice of the heatmap, each option, the fixed range and its errors,
+  the settings saved in `~/.soccerwindow2` and read again (not those of the command line), the value in the status bar at the mouse,
+  the debug logs read by the window of the debug messages (the texts of why nothing is drawn, the synchronization, the levels and "Clear data"),
+  the heatmaps of the debug clients (the texts of why nothing is drawn, the frames followed, the heatmaps received while the window is open,
+  and "File > Open debug view" in the main window), and that a change in one of the three tabs does not change the others.
+- `debug_client_heatmap` (CMake only, with Qt Test): checks the heatmaps received from the debug clients (`debug-heatmap`): the messages
+  with and without the main message, the broken ones and the errors printed, the numbers of the cells, the name chosen first,
+  "Save debug view" and "Open debug view", the data cleared, the limit of the memory (the oldest ones discarded down to 90 % of it),
+  the illegal agents, and the time searched before the kick-off.
+- `debug_log_painter` (CMake only, with Qt Test): draws the circles and the rectangles of a debug log, filled and not filled,
+  for an agent of each side with and without "View > Reverse Side", and checks by the pixels that they are at their places also when the field is rotated.
+- `debug_message_window` (CMake only, with Qt Test): opens the window of "Debug Message" in a frame whose time is not in the debug log, and checks
+  that the log is kept when no command of the offline client is chosen (also by "Synchronize with Field"), and that the log is removed before
+  the command is run and the log made by the command is read (a shell script in a temporary directory is used as the command).
 - `formation_editor_capture` (CMake only): runs `capture_formation_editor`, which takes the screenshots of the manual of the formation editor
   ([formation-editor.en.md](formation-editor.en.md)), with `test/data/formation_undo.conf`, so that it keeps working.
 - `monitor_client_live` (CMake only, with Qt Test): connects to a real rcssserver over UDP, TCP, and WebSocket
@@ -319,8 +362,7 @@ The CI runs it after configuring.
 test/check_config_macros.sh . build-qt6/config.h config.h   # the CMake and Autotools builds
 ```
 
-It lists the `HAVE_` macros used by the sources in `src/` and `test/` (except `src/qt/obsolete/`, which is not built)
-with whether each `config.h` defines them.
+It lists the `HAVE_` macros used by the sources in `src/` and `test/` with whether each `config.h` defines them.
 The optional features `HAVE_LIBZ` and `HAVE_QT_WEBSOCKETS` are only listed; the other macros must be defined.
 `PACKAGE_NAME` and `VERSION` must be defined with the same value in all the given `config.h`.
 The exit status is 0 if OK, 1 if not, and 2 for a usage error.
@@ -391,7 +433,8 @@ Configure options and variables:
 The Qt5 qmake of Ubuntu (`/usr/bin/qmake`) is managed by qtchooser.
 If Qt5 is not selected, set `QT_SELECT=qt5`.
 
-`configure` shows the directory where librcsc is found (`checking for the installation directory of librcsc... DIR`).
+`configure` shows the directory where librcsc is found (`checking for the installation directory of librcsc... DIR`),
+and stops if it is older than required (`checking whether librcsc is 20261226.01 or later... no`).
 It embeds the library path of librcsc in the executable (RPATH) and shows it
 (`checking for the library path of librcsc to embed (RPATH)... DIR/lib`), so `LD_LIBRARY_PATH` is not needed.
 `make check` runs the tests without adding librcsc to `LD_LIBRARY_PATH` in that case.

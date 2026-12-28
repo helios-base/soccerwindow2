@@ -30,12 +30,16 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 # LIBRCSC_INSTALL_DIR and the environment variable LIBRCSC_PREFIX are
 # searched before the other places.
 set(LIBRCSC_INSTALL_DIR "$ENV{HOME}/.local;$ENV{HOME}/local" CACHE PATH "The path where librcsc is installed.")
+# The version (YYYYMMDD.NN) that has rcsc::Heatmap in the final format.
+# NOTE: Update the version in configure.ac and docs/build.md at the same time.
+# (docs/plan/2026-12-25-00_heatmap.md S18)
+set(LIBRCSC_REQUIRED_VERSION 20261226.01)
 # 1. librcscConfig.cmake, installed by the CMake build of librcsc.
 #    Besides the hints, only the places given explicitly (librcsc_DIR,
 #    librcsc_ROOT, and CMAKE_PREFIX_PATH) are searched, so that a librcsc
 #    found from PATH or in the system directories does not take priority over
 #    the one in LIBRCSC_INSTALL_DIR installed by Autotools.
-find_package(librcsc CONFIG QUIET
+find_package(librcsc ${LIBRCSC_REQUIRED_VERSION} CONFIG QUIET
   HINTS ${LIBRCSC_INSTALL_DIR} $ENV{LIBRCSC_PREFIX}
   NO_SYSTEM_ENVIRONMENT_PATH
   NO_CMAKE_PACKAGE_REGISTRY
@@ -44,8 +48,10 @@ find_package(librcsc CONFIG QUIET
   )
 # 2. librcsc without librcscConfig.cmake (installed by Autotools).
 #    cmake/FindLibrcsc.cmake defines the same imported target librcsc::rcsc.
+#    It also finds a librcsc whose librcscConfig.cmake is too old for 1., and
+#    stops with its version.
 if(NOT librcsc_FOUND)
-  find_package(Librcsc REQUIRED)
+  find_package(Librcsc ${LIBRCSC_REQUIRED_VERSION} REQUIRED)
 endif()
 
 # Qt6 or Qt5
@@ -103,7 +109,7 @@ if(librcsc_FOUND)
   message(STATUS "Found librcsc ${librcsc_VERSION} by librcscConfig.cmake:")
   message(STATUS "  librcsc_DIR=${librcsc_DIR}")
 else()
-  message(STATUS "Found librcsc by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):")
+  message(STATUS "Found librcsc ${Librcsc_VERSION} by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):")
 endif()
 get_target_property(_sw2_librcsc_location librcsc::rcsc LOCATION)
 get_target_property(_sw2_librcsc_include_dirs librcsc::rcsc INTERFACE_INCLUDE_DIRECTORIES)

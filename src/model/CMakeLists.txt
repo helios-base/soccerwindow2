@@ -3,6 +3,7 @@ add_library(model STATIC
   action_sequence_description.cpp
   action_sequence_log_parser.cpp
   csv_logger.cpp
+  debug_client_heatmap_holder.cpp
   debug_client_parser.cpp
   debug_log_data.cpp
   debug_log_holder.cpp
@@ -11,13 +12,12 @@ add_library(model STATIC
   draw_data_parser.cpp
   features_log.cpp
   features_log_parser.cpp
-  field_evaluator_message_parser.cpp
   formation_contents.cpp
   formation_edit_data.cpp
   formation_edit_history.cpp
   game_event_holder.cpp
   game_event_log_parser.cpp
-  grid_field_evaluation_data.cpp
+  heatmap_holder.cpp
   main_data.cpp
   mark_assignment_data.cpp
   mark_cost_features_log.cpp

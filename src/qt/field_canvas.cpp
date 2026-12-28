@@ -54,11 +54,11 @@
 #include "voronoi_diagram_painter.h"
 #include "debug_log_painter.h"
 #include "debug_painter.h"
-//#include "field_evaluation_painter.h"
 #include "team_graphic_painter.h"
 #include "draw_data_painter.h"
 #include "features_log_painter.h"
 #include "formation_editor_painter.h"
+#include "heatmap_painter.h"
 
 #include "mark_assignment_painter.h"
 
@@ -120,6 +120,10 @@ FieldCanvas::FieldCanvas( MainData & main_data )
     //this->setAttribute( Qt::WA_PaintOnScreen );
 
     M_field_painter = std::make_shared< FieldPainter >();
+    for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
+    {
+        M_heatmap_painters.push_back( std::make_shared< HeatmapPainter >( M_main_data, source ) );
+    }
     M_formation_editor_painter = std::make_shared< FormationEditorPainter >( M_main_data );
 
     createPainters();
@@ -156,7 +160,6 @@ FieldCanvas::createPainters()
 
     if ( paint_style == Options::PAINT_RCSSMONITOR )
     {
-        //M_painters.push_back( std::shared_ptr< PainterInterface >( new FieldEvaluationPainter( M_main_data ) ) );
         M_painters.push_back( std::make_shared< TeamGraphicPainter >( M_main_data ) );
         M_painters.push_back( std::make_shared< BallTracePainter >( M_main_data ) );
         M_painters.push_back( std::make_shared< PlayerTracePainter >( M_main_data ) );
@@ -180,7 +183,6 @@ FieldCanvas::createPainters()
                       << "Unsupported paint style : " << paint_style << std::endl;
         }
 
-        //M_painters.push_back( std::shared_ptr< PainterInterface >( new FieldEvaluationPainter( M_main_data ) ) );
         M_painters.push_back( std::make_shared< TeamGraphicPainter >( M_main_data ) );
         M_painters.push_back( std::make_shared< BallTracePainter >( M_main_data ) );
         M_painters.push_back( std::make_shared< PlayerTracePainter >( M_main_data ) );
@@ -644,7 +646,13 @@ FieldCanvas::draw( QPainter & painter )
 {
     createPainters();
 
-    M_field_painter->draw( painter );
+    M_field_painter->drawGround( painter );
+    // on the ground and under the lines (docs/plan/2026-12-25-00_heatmap.md S5)
+    for ( const auto & p : M_heatmap_painters )
+    {
+        p->draw( painter );
+    }
+    M_field_painter->drawMarkings( painter );
 
     if ( M_main_data.getCurrentViewData() )
     {
@@ -657,6 +665,13 @@ FieldCanvas::draw( QPainter & painter )
     if ( Options::instance().feditMode() )
     {
         M_formation_editor_painter->draw( painter );
+    }
+
+    // the legends are piled up in the order of the heatmaps
+    int legend_bottom = Options::instance().canvasHeight();
+    for ( const auto & p : M_heatmap_painters )
+    {
+        legend_bottom = p->drawLegend( painter, legend_bottom );
     }
 
     M_redraw_all = false;

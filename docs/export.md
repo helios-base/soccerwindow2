@@ -146,10 +146,11 @@ The field view does not change while exporting.
 
 The images are drawn by the field view, as it draws on the screen, with the options of the `View` menu (the score board, the player numbers, the paint style, ...) and the colors and the fonts of the settings.
 
-- The debug drawings that belong to a time are drawn for each image: the view of the debug server, the draw data (`File` -> `Open Draw Data`), the traces of the ball and the players, and the other drawings of the field view.
-- The debug log of an agent (the `Debug Message` window) is drawn only in the frame synchronized with it, as on the screen: it does not follow the images of the export.
+- The debug drawings that belong to a time are drawn for each image: the view of the debug server (with the heatmaps sent by the debug clients), the draw data (`File` -> `Open Draw Data`), the traces of the ball and the players, and the other drawings of the field view.
+- The heatmap opened by `File` -> `Open Heatmap...` ([heatmap.en.md](heatmap.en.md)) is drawn in each image, that of its time, with the settings of `View` -> `Heatmap...` (the colors, the legend, ...).
+- The debug log of an agent (the `Debug Message` window), with its heatmaps, is drawn only in the frame synchronized with it, as on the screen: it does not follow the images of the export. A heatmap of the debug log is drawn over that of the file, and one of the debug client over both, if they are shown.
 - The formation editor is not changed by an export.
-- The command line draws the game log with the options given ([below](#the-command-line)): the debug server, the draw data and the debug logs are opened only by a window.
+- The command line draws the game log with the options given ([below](#the-command-line)): the debug server, the draw data and the debug logs are opened only by a window. A heatmap is drawn with `--heatmap-file FILE` (and `--heatmap NAME` to choose one in the file, `--heatmap-colors` and `--heatmap-opacity`).
 
 ## Rates, speeds and lengths
 
@@ -176,8 +177,8 @@ soccerwindow2 --export-images DIR [OPTIONS] GAME_LOG
 
 It reads the game log, exports it as the dialog does, tells the progress on the standard error, and quits with the exit code 0 when it is done, or 1 with the reason (`soccerwindow2: ...`) when it cannot be done.
 
-- It draws with the colors and the fonts of the settings (`~/.soccerwindow2`, read only) and the options on the command line (e.g. `--paint-style rcssmonitor`, `--anonymous-mode`), and writes nothing in `~/.soccerwindow2`.
-- The defaults are fixed, not the fields of the dialog: a script gives the same result whatever was last done in the dialog.
+- It draws with the colors, the fonts and the settings of the heatmaps saved in `~/.soccerwindow2` (read only) and the options on the command line (e.g. `--paint-style rcssmonitor`, `--anonymous-mode`), and writes nothing in `~/.soccerwindow2`.
+- The defaults of the options of the export are fixed, not the fields of the dialog: a script gives the same result whatever was last done in the dialog.
 - The files there are overwritten without asking.
 
 ### Options

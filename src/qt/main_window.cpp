@@ -55,6 +55,9 @@
 #include "field_canvas.h"
 #include "frame_image.h"
 #include "formation_editor_window.h"
+#include "heatmap_painter.h"
+#include "heatmap_settings.h"
+#include "heatmap_window.h"
 #include "monitor_client.h"
 #include "monitor_transport.h"
 #include "label_editor_window.h"
@@ -70,17 +73,17 @@
 #include "ui_style.h"
 
 #include "options.h"
-#include "grid_field_evaluation_data.h"
 
 #include <rcsc/common/server_param.h>
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <iostream>
 #include <sstream>
 #include <cmath>
 #include <cstring>
 #include <set>
-#include <limits>
 
 #include <csignal> // ::kill()
 #include <cstdlib> // system()
@@ -189,6 +192,7 @@ MainWindow::MainWindow()
       M_debug_message_window( nullptr ),
       M_export_dialog( nullptr ),
       M_export_ranges( new ExportRangeList( this ) ),
+      M_heatmap_window( nullptr ),
       M_monitor_client( nullptr ),
       M_debug_server( nullptr ),
       M_last_gamelog_dir( "" ),
@@ -289,6 +293,22 @@ MainWindow::init()
     if ( ! Options::instance().drawDataFile().empty() )
     {
         openDrawData( QString::fromStdString( Options::instance().drawDataFile() ) );
+    }
+
+    if ( ! Options::instance().heatmapFile().empty() )
+    {
+        const Options::HeatmapOptions & heatmap = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE );
+        const QString name = QString::fromStdString( heatmap.name_ );
+        openHeatmap( QString::fromStdString( Options::instance().heatmapFile() ) );
+        const QString chosen = QString::fromStdString( heatmap.name_ );
+        if ( ! name.isEmpty()
+             && chosen != name )
+        {
+            QMessageBox::warning( this,
+                                  tr( "Warning" ),
+                                  tr( "The heatmap [%1] is not in the file. [%2] is drawn." ).arg( name, chosen ),
+                                  QMessageBox::Ok, QMessageBox::NoButton );
+        }
     }
 
     if ( ! Options::instance().gameLogFilePath().empty() )
@@ -477,43 +497,10 @@ MainWindow::readSettings()
                                                         .toStdString() );
     }
 
-    if ( Options::instance().evaluatorCommandLeft().empty() )
-    {
-        Options::instance().setEvaluatorCommandLeft( settings.value( "evaluator_command_left", "" )
-                                                     .toString()
-                                                     .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorCommandRight().empty() )
-    {
-        Options::instance().setEvaluatorCommandRight( settings.value( "evaluator_command_right", "" )
-                                                      .toString()
-                                                      .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorName().empty() )
-    {
-        Options::instance().setEvaluatorName( settings.value( "evaluator_name", "" )
-                                              .toString()
-                                              .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorParamFileLeft().empty() )
-    {
-        Options::instance().setEvaluatorParamFileLeft( settings.value( "evaluator_param_file_left", "" )
-                                                       .toString()
-                                                       .toStdString() );
-    }
-
-    if ( Options::instance().evaluatorParamFileRight().empty() )
-    {
-        Options::instance().setEvaluatorParamFileRight( settings.value( "evaluator_param_file_right", "" )
-                                                        .toString()
-                                                        .toStdString() );
-    }
-
-
     settings.endGroup();
+
+    // The command line options overwrite some of them later. HeatmapWindow writes them.
+    HeatmapSettings::read();
 }
 
 /*-------------------------------------------------------------------*/
@@ -550,11 +537,6 @@ MainWindow::saveSettings()
 
     settings.setValue( "offline_team_command_left", QString::fromStdString( o.offlineTeamCommandLeft() ) );
     settings.setValue( "offline_team_command_right", QString::fromStdString( o.offlineTeamCommandRight() ) );
-    settings.setValue( "evaluator_command_left", QString::fromStdString( o.evaluatorCommandLeft() ) );
-    settings.setValue( "evaluator_command_right", QString::fromStdString( o.evaluatorCommandRight() ) );
-    settings.setValue( "evaluator_name", QString::fromStdString( o.evaluatorName() ) );
-    settings.setValue( "evaluator_param_file_left", QString::fromStdString( o.evaluatorParamFileLeft() ) );
-    settings.setValue( "evaluator_param_file_right", QString::fromStdString( o.evaluatorParamFileRight() ) );
 
     settings.endGroup();
 }
@@ -676,6 +658,14 @@ MainWindow::createActionsFile()
     M_open_draw_data_act->setStatusTip( tr( "Open draw data file" ) );
     connect( M_open_draw_data_act, SIGNAL( triggered() ), this, SLOT( openDrawData() ) );
     this->addAction( M_open_draw_data_act );
+    //
+    M_open_heatmap_act = new QAction( UIIcon::fromName( "open_rcg" ),
+                                      tr( "Open Heatmap..." ), this );
+    M_open_heatmap_act->setObjectName( "open_heatmap" );
+    M_open_heatmap_act->setStatusTip( tr( "Open a file of heatmaps, drawn on the field." ) );
+    connect( M_open_heatmap_act, &QAction::triggered,
+             this, [this]() { openHeatmap(); } );
+    this->addAction( M_open_heatmap_act );
     //
     M_save_image_act = new QAction( tr( "Save Image of This Frame..." ), this );
     M_save_image_act->setShortcut( QKeySequence( Qt::ControlModifier | Qt::ShiftModifier | Qt::Key_I ) );
@@ -968,6 +958,13 @@ MainWindow::createActionsView()
     connect( M_show_view_config_dialog_act, SIGNAL( triggered() ),
              this, SLOT( showViewConfigDialog() ) );
     this->addAction( M_show_view_config_dialog_act );
+    //
+    M_show_heatmap_window_act = new QAction( tr( "Heatmap..." ), this );
+    M_show_heatmap_window_act->setObjectName( "show_heatmap_window" );
+    M_show_heatmap_window_act->setStatusTip( tr( "Choose the heatmap drawn on the field, and its colors, range and legend" ) );
+    connect( M_show_heatmap_window_act, &QAction::triggered,
+             this, &MainWindow::showHeatmapWindow );
+    this->addAction( M_show_heatmap_window_act );
 }
 
 
@@ -1519,6 +1516,7 @@ MainWindow::createMenuFile()
 
     menu->addSeparator();
     menu->addAction( M_open_draw_data_act );
+    menu->addAction( M_open_heatmap_act );
 
     menu->addSeparator();
     menu->addAction( M_save_image_act );
@@ -1615,6 +1613,9 @@ MainWindow::createMenuView()
     menu->addSeparator();
     menu->addAction( M_show_player_type_dialog_act );
     menu->addAction( M_show_detail_dialog_act );
+
+    menu->addSeparator();
+    menu->addAction( M_show_heatmap_window_act );
 
     menu->addSeparator();
     {
@@ -1789,6 +1790,7 @@ MainWindow::createStatusBar()
     this->statusBar()->showMessage( tr( "Ready" ) );
 
     M_position_label = new QLabel( tr( "(0.0, 0.0)" ) );
+    M_position_label->setObjectName( "position" );
 
     int min_width = M_position_label->fontMetrics().horizontalAdvance(  tr( "(-60.0, -30.0)" ) ) + 16;
     M_position_label->setMinimumWidth( min_width );
@@ -1823,6 +1825,8 @@ MainWindow::createFieldCanvas()
 
     connect( M_field_canvas, SIGNAL( mouseMoved( const QPoint & ) ),
              this, SLOT( updatePositionLabel( const QPoint & ) ) );
+    connect( this, &MainWindow::viewUpdated,
+             this, &MainWindow::updateHeatmapViews );
 
     connect( M_field_canvas, SIGNAL( dropBall( const QPoint & ) ),
              this, SLOT( dropBall( const QPoint & ) ) );
@@ -2551,6 +2555,8 @@ MainWindow::openDebugView()
     std::cerr << "open the debug view. dir = [" << dir_path.toStdString() << std::endl;
 
     M_main_data.openDebugView( dir_path.toStdString() );
+    // the heatmaps in the files are drawn, and their names are shown (docs/plan/2026-12-25-00_heatmap.md 4.5)
+    emit viewUpdated();
 }
 
 /*-------------------------------------------------------------------*/
@@ -2648,6 +2654,51 @@ MainWindow::openDrawData( const QString & file_path )
     {
         Options::instance().toggleShowDrawData();
     }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+MainWindow::openHeatmap()
+{
+    const std::string & last_file = Options::instance().heatmapFile();
+    const QString file_path = QFileDialog::getOpenFileName( this,
+                                                            tr( "Choose a file of heatmaps" ),
+                                                            ( last_file.empty()
+                                                              ? M_last_gamelog_dir
+                                                              : QString::fromStdString( last_file ) ),
+                                                            tr( "Heatmap files (*.txt *.log *.gz);;"
+                                                                "All files (*)" ) );
+    if ( ! file_path.isEmpty() )
+    {
+        openHeatmap( file_path );
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
+MainWindow::openHeatmap( const QString & file_path )
+{
+    std::string error;
+    if ( ! M_main_data.openHeatmap( file_path.toStdString(), &error ) )
+    {
+        QMessageBox::critical( this,
+                               tr( "Error" ),
+                               tr( "Failed to read [%1]: %2" ).arg( file_path, QString::fromStdString( error ) ),
+                               QMessageBox::Ok, QMessageBox::NoButton );
+        return;
+    }
+
+    Options::instance().setHeatmapFile( file_path.toStdString() );
+    updateHeatmapViews();
+    const std::string & name = Options::instance().getHeatmapOptions( Options::HEATMAP_FILE ).name_;
+    this->statusBar()->showMessage( tr( "Heatmap: %1" ).arg( QString::fromStdString( name ) ), 3000 );
+    M_field_canvas->update();
 }
 
 /*-------------------------------------------------------------------*/
@@ -3307,6 +3358,27 @@ MainWindow::showViewConfigDialog()
 
  */
 void
+MainWindow::showHeatmapWindow()
+{
+    if ( ! M_heatmap_window )
+    {
+        M_heatmap_window = new HeatmapWindow( M_main_data, this );
+        M_heatmap_window->setObjectName( "heatmap_window" );
+        connect( M_heatmap_window, &HeatmapWindow::openRequested,
+                 this, [this]() { openHeatmap(); } );
+        connect( M_heatmap_window, &HeatmapWindow::configured,
+                 M_field_canvas, QOverload<>::of( &QWidget::update ) );
+    }
+    M_heatmap_window->show();
+    M_heatmap_window->raise();
+    M_heatmap_window->activateWindow();
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
 MainWindow::showFormationEditorWindow()
 {
     if ( M_formation_editor_window )
@@ -3726,8 +3798,43 @@ MainWindow::receiveMonitorPacket()
 
  */
 void
+MainWindow::updateHeatmapViews()
+{
+    const bool is_value_shown = M_mouse_point
+        && std::any_of( std::begin( Options::HEATMAP_SOURCES ), std::end( Options::HEATMAP_SOURCES ),
+                        []( const Options::HeatmapSource source )
+                          {
+                              const Options::HeatmapOptions & opt = Options::instance().getHeatmapOptions( source );
+                              return opt.is_shown_ && ! opt.name_.empty();
+                          } );
+    if ( ! is_value_shown
+         && ! M_heatmap_window )
+    {
+        return;
+    }
+
+    // the focus, the scale and the agent with which the field is going to be drawn
+    M_main_data.updateViewState( M_field_canvas->width(), M_field_canvas->height() );
+
+    if ( is_value_shown )
+    {
+        updatePositionLabel( *M_mouse_point );
+    }
+    if ( M_heatmap_window )
+    {
+        M_heatmap_window->updateState();
+    }
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+
+ */
+void
 MainWindow::updatePositionLabel( const QPoint & point )
 {
+    M_mouse_point = point;
+
     if ( M_position_label
          && statusBar()
          && statusBar()->isVisible() )
@@ -3735,28 +3842,21 @@ MainWindow::updatePositionLabel( const QPoint & point )
         double x = Options::instance().fieldX( point.x() );
         double y = Options::instance().fieldY( point.y() );
 
-        double value = -std::numeric_limits< double >::max();
-
-        const double grid_size = GridFieldEvaluationData::S_grid_size;
-        std::pair< int, int > xy = std::make_pair( static_cast< int >( rint( x / grid_size ) ),
-                                                   static_cast< int >( rint( y / grid_size ) ) );
-        std::map< std::pair< int, int >, double >::const_iterator it = GridFieldEvaluationData::S_xy_value_map.find( xy );
-        if ( it != GridFieldEvaluationData::S_xy_value_map.end() )
-        {
-            value = it->second;
-        }
-
         char buf[128];
-        if ( value != -std::numeric_limits< double >::max() )
-        {
-            snprintf( buf, 128, "(%.2f, %.2f) %f", x, y, value );
-        }
-        else
-        {
-            snprintf( buf, 128, "(%.2f, %.2f)", x, y );
-        }
+        snprintf( buf, 128, "(%.2f, %.2f)", x, y );
 
-        M_position_label->setText( QString::fromLatin1( buf ) );
+        // the values of the heatmaps of all the sources, and the point
+        QStringList texts;
+        for ( const Options::HeatmapSource source : Options::HEATMAP_SOURCES )
+        {
+            if ( const std::optional< MainData::CurrentHeatmap > heatmap = M_main_data.getCurrentHeatmap( source ) )
+            {
+                texts << HeatmapPainter::get_status_text( *heatmap, rcsc::Vector2D( x, y ) );
+            }
+        }
+        texts << QString::fromLatin1( buf );
+        texts.removeAll( QString() );
+        M_position_label->setText( texts.join( QStringLiteral( "  " ) ) );
     }
 }
 

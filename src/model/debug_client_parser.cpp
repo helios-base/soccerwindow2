@@ -36,7 +36,11 @@
 #include "debug_client_parser.h"
 #include "view_holder.h"
 
+#include <algorithm>
+#include <charconv>
 #include <iostream>
+#include <optional>
+#include <string_view>
 #include <cstring>
 #include <cctype>
 #include <climits>
@@ -76,6 +80,91 @@ go_to_next_char( const char ** msg, const char c )
     }
     return i;
 }
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief get the first characters of msg, to show them in the error messages.
+  \param msg null terminated string
+  \param len the maximum length
+  \return at most len characters, never beyond the end of msg
+*/
+inline
+std::string_view
+get_head( const char * msg,
+          const std::size_t len )
+{
+    return std::string_view( msg ).substr( 0, len );
+}
+
+//! the spaces between the items of a message
+constexpr std::string_view SPACES = " \t\r\n";
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief remove the spaces at the beginning of a text
+*/
+inline
+void
+skip_spaces( std::string_view * text )
+{
+    text->remove_prefix( std::min( text->find_first_not_of( SPACES ), text->size() ) );
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief take the next item separated by the spaces or the parenthesis
+  \return the item, or empty at the end of the text
+*/
+std::string_view
+take_item( std::string_view * text )
+{
+    skip_spaces( text );
+    const std::string_view item = text->substr( 0, text->find_first_of( " \t\r\n()" ) );
+    text->remove_prefix( item.size() );
+    return item;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief read an integer that is all of a text
+*/
+std::optional< int >
+read_int( const std::string_view text )
+{
+    int value = 0;
+    const char * const end = text.data() + text.size();
+    const std::from_chars_result r = std::from_chars( text.data(), end, value );
+    if ( r.ec != std::errc()
+         || r.ptr != end )
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief read the time of a heatmap: "<cycle>,<stopped>" or "<cycle>"
+  (the stopped cycles are 0)
+*/
+std::optional< rcsc::GameTime >
+read_heatmap_time( const std::string_view text )
+{
+    const std::size_t comma = text.find( ',' );
+    const std::optional< int > cycle = read_int( text.substr( 0, comma ) );
+    const std::optional< int > stopped = ( comma == std::string_view::npos
+                                           ? std::optional< int >( 0 )
+                                           : read_int( text.substr( comma + 1 ) ) );
+    if ( ! cycle
+         || ! stopped
+         || *cycle < 0
+         || *stopped < 0 )
+    {
+        return std::nullopt;
+    }
+    return rcsc::GameTime( *cycle, *stopped );
+}
+
 }
 
 
@@ -89,6 +178,16 @@ bool
 DebugClientParser::parse( const char * msg,
                           ViewHolder & holder )
 {
+    // a heatmap is sent as another message (docs/plan/2026-12-25-00_heatmap.md 4.6, S13)
+    {
+        std::string_view text( msg );
+        skip_spaces( &text );
+        if ( text.starts_with( "(debug-heatmap" ) )
+        {
+            return parse_heatmap( msg, holder );
+        }
+    }
+
     M_side = 'n';
     M_unum = 0;
     M_time.assign( -1, 0 );
@@ -134,6 +233,76 @@ DebugClientParser::parse( const char * msg,
 
 /*-------------------------------------------------------------------*/
 /*!
+  (debug-heatmap <cycle>,<stopped> (<side> <unum>) <text>)
+  where <text> is made by rcsc::Heatmap, from its name to the data.
+  A line of a file (.dcl) has "]" after it.
+*/
+bool
+DebugClientParser::parse_heatmap( const char * msg,
+                                  ViewHolder & holder )
+{
+    const auto print_error = [&]( const std::string & reason ) {
+        holder.printDebugHeatmapError( reason + ": [" + std::string( get_head( msg, 64 ) ) + "]" );
+        return false;
+    };
+    const auto remove_trailing_spaces = []( std::string_view * text ) {
+        *text = text->substr( 0, text->find_last_not_of( SPACES ) + 1 );
+    };
+
+    std::string_view text( msg );
+    skip_spaces( &text );
+    text.remove_prefix( std::string_view( "(debug-heatmap" ).size() );
+
+    remove_trailing_spaces( &text );
+    if ( text.ends_with( ']' ) )
+    {
+        text.remove_suffix( 1 );
+        remove_trailing_spaces( &text );
+    }
+    if ( ! text.ends_with( ')' ) )
+    {
+        return print_error( "no closing parenthesis" );
+    }
+    text.remove_suffix( 1 );
+
+    const std::optional< rcsc::GameTime > time = read_heatmap_time( take_item( &text ) );
+    if ( ! time )
+    {
+        return print_error( "illegal time" );
+    }
+
+    skip_spaces( &text );
+    if ( ! text.starts_with( '(' ) )
+    {
+        return print_error( "illegal agent" );
+    }
+    text.remove_prefix( 1 );
+    const std::string_view side = take_item( &text );
+    const std::optional< int > unum = read_int( take_item( &text ) );
+    skip_spaces( &text );
+    if ( ( side != "l" && side != "r" )
+         || ! unum
+         || ! text.starts_with( ')' ) )
+    {
+        return print_error( "illegal agent" );
+    }
+    text.remove_prefix( 1 );
+
+    skip_spaces( &text );
+    remove_trailing_spaces( &text );
+
+    std::string error;
+    if ( ! holder.addDebugHeatmap( *time,
+                                   AgentID( side == "l" ? rcsc::LEFT : rcsc::RIGHT, *unum ),
+                                   text, &error ) )
+    {
+        return print_error( error );
+    }
+    return true;
+}
+
+/*-------------------------------------------------------------------*/
+/*!
   \brief parse debug client message body.
 */
 bool
@@ -153,7 +322,7 @@ DebugClientParser::parseImpl( const char * msg,
         if ( *msg != '(' )
         {
             std::cerr << __FILE__ << ": (parseV2) "
-                      << ": bad message [" << std::string( msg, 16 ) << "]"
+                      << ": bad message [" << get_head( msg, 16 ) << "]"
                       << std::endl;
             // skip to next paren
             go_to_next_char( &msg, '(' );
@@ -163,11 +332,11 @@ DebugClientParser::parseImpl( const char * msg,
         // read token ID
         char id[32];
         if ( std::sscanf( msg,
-                          " ( %s ",
+                          " ( %31s ",
                           id ) != 1 )
         {
             std::cerr << __FILE__ << ": (parseV2) "
-                      << "Bad message ID [" << std::string( msg, 16 ) << "]"
+                      << "Bad message ID [" << get_head( msg, 16 ) << "]"
                       << std::endl;
             ++msg;
             continue;
@@ -197,7 +366,7 @@ DebugClientParser::parseImpl( const char * msg,
             {
                 std::cerr << __FILE__ << ": (parseV2) "
                           << "ERROR parseLine ["
-                          << std::string( msg, 32 )
+                          << get_head( msg, 32 )
                           << "]"
                           << std::endl;
                 return false;
@@ -210,7 +379,7 @@ DebugClientParser::parseImpl( const char * msg,
             {
                 std::cerr << __FILE__ << ": (parseV2) "
                           << "ERROR parseTriangle ["
-                          << std::string( msg, 32 )
+                          << get_head( msg, 32 )
                           << "]"
                           << std::endl;
                 return false;
@@ -223,7 +392,7 @@ DebugClientParser::parseImpl( const char * msg,
             {
                 std::cerr << __FILE__ << ": (parseV2) "
                           << "ERROR parseRectangle["
-                          << std::string( msg, 32 )
+                          << get_head( msg, 32 )
                           << "]"
                           << std::endl;
                 return false;
@@ -236,7 +405,7 @@ DebugClientParser::parseImpl( const char * msg,
             {
                 std::cerr << __FILE__ << ": (parseV2) "
                           << "ERROR parseCircle["
-                          << std::string( msg, 32 )
+                          << get_head( msg, 32 )
                           << "]" << std::endl;
                 return false;
             }
@@ -366,7 +535,7 @@ DebugClientParser::parseTime( const char * tok,
     }
     else if ( std::sscanf( tok,
                            " ( time %d ) %n",
-                           &cycle, &n_read ) != 1
+                           &cycle, &n_read ) == 1
               && n_read > 0 )
     {
         // ok
@@ -375,7 +544,7 @@ DebugClientParser::parseTime( const char * tok,
     {
 
         std::cerr << __FILE__ <<": (parseTime) Failed. ["
-                  << std::string( tok, 16 )
+                  << get_head( tok, 16 )
                   << "]" << std::endl;
         return 0;
     }
@@ -702,7 +871,7 @@ DebugClientParser::parsePlayer( const char * tok,
         {
             std::cerr << __FILE__ << ": (parsePlayer)"
                       << " unsupported option. ["
-                      << std::string( tok, 5 ) << "]" << std::endl;
+                      << get_head( tok, 5 ) << "]" << std::endl;
             break;
         }
     }
@@ -985,7 +1154,7 @@ DebugClientParser::parseTargetTeammate( const char * tok,
          || n_read == 0 )
     {
         std::cerr << __FILE__ << ": (parseTargetTeammate) Failed ["
-                  << std::string( tok, 16 )
+                  << get_head( tok, 16 )
                   << "]"  << std::endl;
         return 0;
     }
@@ -1020,7 +1189,7 @@ DebugClientParser::parseTargetPoint( const char * tok,
          || n_read == 0 )
     {
         std::cerr << __FILE__ << ": (parseTargetPoint) Failed. ["
-                  << std::string( tok, 16 )
+                  << get_head( tok, 16 )
                   << "]"  << std::endl;
         return 0;
     }
@@ -1052,7 +1221,7 @@ DebugClientParser::parseMessage( const char * tok,
          || n_read == 0 )
     {
         std::cerr << __FILE__ << ": (parseMessage) Failed. ["
-                  << std::string( tok, 16 )
+                  << get_head( tok, 16 )
                   << "]"  << std::endl;
         return 0;
     }
@@ -1089,7 +1258,7 @@ DebugClientParser::parseSayMessage( const char * tok,
          || n_read == 0 )
     {
         std::cerr << __FILE__ << ": (parseSayMessage) Failed. ["
-                  << std::string( tok, 16 )
+                  << get_head( tok, 16 )
                   << "]"  << std::endl;
         return 0;
     }
@@ -1127,10 +1296,11 @@ DebugClientParser::parseHearMessage( const char * tok,
         char msg[256];
 
         if ( std::sscanf( tok, " ( %d \"%255[^\"]\" ) %n ",
-                          &unum, msg, &n_read ) != 2 )
+                          &unum, msg, &n_read ) != 2
+             || n_read == 0 ) // not closed, or longer than msg
         {
             std::cerr << __FILE__ << ": (parseHearMessage) "
-                      << "Illegal message [" << std::string( start, 16 ) << "]"
+                      << "Illegal message [" << get_head( start, 16 ) << "]"
                       << std::endl;
             return 0;
         }

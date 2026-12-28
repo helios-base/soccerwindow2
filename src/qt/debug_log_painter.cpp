@@ -49,6 +49,33 @@
 #include <iostream>
 #include <numbers>
 
+namespace {
+
+/*-------------------------------------------------------------------*/
+/*!
+  \brief make the rectangle on the screen of a rectangle in a debug log
+  \param rect the rectangle in the coordinates of the agent
+  \param reverse -1.0 to rotate the coordinates of an agent of the right team
+  \return the normalized rectangle on the screen
+
+  The two opposite corners are converted, because a corner alone becomes the
+  opposite one when the field is rotated on the screen
+  (docs/plan/2026-12-25-00_heatmap.md 4.8, S39).
+*/
+QRectF
+make_screen_rect( const DebugLogData::RectT & rect,
+                  const double reverse )
+{
+    const Options & opt = Options::instance();
+
+    return QRectF( QPointF( opt.screenX( rect.left_ * reverse ),
+                            opt.screenY( rect.top_ * reverse ) ),
+                   QPointF( opt.screenX( ( rect.left_ + rect.width_ ) * reverse ),
+                            opt.screenY( ( rect.top_ + rect.height_ ) * reverse ) ) ).normalized();
+}
+
+}
+
 /*-------------------------------------------------------------------*/
 /*!
 
@@ -319,10 +346,12 @@ DebugLogPainter::drawCircles( QPainter & painter,
                 painter.setBrush( dconf.debugShapePen().color() );
             }
 
-            double r = opt.scale( v.r_ );
-            painter.drawEllipse( QRectF( opt.screenX( ( v.x_ - v.r_ ) * reverse ),
-                                         opt.screenY( ( v.y_ - v.r_ ) * reverse ),
-                                         r * 2, r * 2 ) );
+            // the center is converted, not a corner, as the field may be
+            // rotated (docs/plan/2026-12-25-00_heatmap.md 4.8, S39)
+            const double r = opt.scale( v.r_ );
+            painter.drawEllipse( QPointF( opt.screenX( v.x_ * reverse ),
+                                          opt.screenY( v.y_ * reverse ) ),
+                                 r, r );
         }
     }
 
@@ -342,10 +371,10 @@ DebugLogPainter::drawCircles( QPainter & painter,
                 painter.setPen( dconf.debugShapePen() );
             }
 
-            double r = opt.scale( v.r_ );
-            painter.drawEllipse( QRectF( opt.screenX( ( v.x_ - v.r_ ) * reverse ),
-                                         opt.screenY( ( v.y_ - v.r_ ) * reverse ),
-                                         r * 2, r * 2 ) );
+            const double r = opt.scale( v.r_ );
+            painter.drawEllipse( QPointF( opt.screenX( v.x_ * reverse ),
+                                          opt.screenY( v.y_ * reverse ) ),
+                                 r, r );
         }
     }
 }
@@ -438,7 +467,6 @@ DebugLogPainter::drawRectangles( QPainter & painter,
 {
     const int level = M_main_data.debugLogHolder().level();
 
-    const Options & opt = Options::instance();
     const DrawConfig & dconf = DrawConfig::instance();
 
     const double reverse = ( player_side == rcsc::LEFT
@@ -461,10 +489,7 @@ DebugLogPainter::drawRectangles( QPainter & painter,
                 painter.setBrush( dconf.debugShapePen().color() );
             }
 
-            painter.drawRect( QRectF( opt.screenX( v.left_ * reverse ),
-                                      opt.screenY( v.top_ * reverse ),
-                                      opt.scale( v.width_ ),
-                                      opt.scale( v.height_ ) ) );
+            painter.drawRect( make_screen_rect( v, reverse ) );
         }
     }
 
@@ -484,10 +509,7 @@ DebugLogPainter::drawRectangles( QPainter & painter,
                 painter.setPen( dconf.debugShapePen() );
             }
 
-            painter.drawRect( QRectF( opt.screenX( v.left_ * reverse ),
-                                      opt.screenY( v.top_ * reverse ),
-                                      opt.scale( v.width_ ),
-                                      opt.scale( v.height_ ) ) );
+            painter.drawRect( make_screen_rect( v, reverse ) );
         }
     }
 }

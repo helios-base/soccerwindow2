@@ -32,16 +32,19 @@
 #ifndef SOCCERWINDOW2_QT_FIELD_PAINTER_H
 #define SOCCERWINDOW2_QT_FIELD_PAINTER_H
 
-#include "painter_interface.h"
-
 #include <rcsc/geom/vector_2d.h>
 
 #include <memory>
 
+class QPainter;
 class QPixmap;
 
-class FieldPainter
-    : public PainterInterface {
+/*!
+  \class FieldPainter
+  \brief draw the soccer field: the ground, and the markings on it. They are
+  drawn by two functions, so that something else can be drawn between them.
+ */
+class FieldPainter {
 private:
 
     int M_center_x;
@@ -57,10 +60,16 @@ public:
     FieldPainter();
 
     /*!
-      \brief draw soccer field and stationary objects
+      \brief draw the ground: the background and the grass
       \param painter reference to the painter object
     */
-    void draw( QPainter & painter ) override;
+    void drawGround( QPainter & painter ) const;
+
+    /*!
+      \brief draw the field lines, the goals, the flags and the grid lines
+      \param painter reference to the painter object
+    */
+    void drawMarkings( QPainter & painter ) const;
 
 private:
     /*!

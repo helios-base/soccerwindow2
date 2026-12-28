@@ -32,19 +32,49 @@
 #ifndef SOCCERWINDOW2_MAIN_DATA_H
 #define SOCCERWINDOW2_MAIN_DATA_H
 
+#include "agent_id.h"
 #include "debug_log_holder.h"
+#include "options.h"
 #include "trainer_data.h"
 #include "view_holder.h"
-#include "grid_field_evaluation_data.h"
 #include "action_sequence_description.h"
-#include "agent_data_holder.h"
 #include "draw_data_holder.h"
+#include "heatmap_holder.h"
 #include "formation_edit_data.h"
 #include "features_log.h"
 #include "mark_assignment_data.h"
 
+#include <rcsc/common/heatmap.h>
+
+#include <array>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
 class MainData {
+public:
+
+    //! the heatmap of a source to be drawn in a frame, chosen by its options
+    struct CurrentHeatmap {
+        Options::HeatmapSource source_;
+        std::string name_;
+        AgentID agent_; //!< the agent whose debug log or debug client has it, or the default AgentID() if it is of the file
+        std::optional< rcsc::GameTime > time_; //!< its time, or nullopt if it is of the whole game
+        std::shared_ptr< const rcsc::Heatmap > heatmap_; //!< its values and index numbers, or nullptr if the data are broken
+        rcsc::Heatmap::Range range_; //!< the values that decide the colors, by Options::HeatmapOptions::range_
+    };
+
 private:
+
+    struct DecodedHeatmap {
+        //! the text that heatmap_ was read from. It also keeps its owner (a
+        //! HeatmapHolder::Entry or a DebugLogData), so that another text does
+        //! not take its address.
+        std::shared_ptr< const std::string > text_;
+        std::shared_ptr< const rcsc::Heatmap > heatmap_; //!< nullptr if the data are broken
+    };
 
     TrainerData M_trainer_data;
 
@@ -59,9 +89,12 @@ private:
     int M_action_sequence_id;
     rcsc::GameTime M_action_sequence_time;
     std::shared_ptr< const ActionSequenceHolder > M_action_sequence_holder;
-    AgentDataHolder< GridFieldEvaluationData > M_grid_field_evaluation_holder;
 
     DrawDataHolder M_draw_data_holder;
+
+    HeatmapHolder M_heatmap_holder; //!< those of the file. Those of the debug logs are in the data of M_debug_log_holder.
+    //! the last heatmap of each Options::HeatmapSource decoded by getCurrentHeatmap(), used again until another one is asked for
+    mutable std::array< DecodedHeatmap, std::size( Options::HEATMAP_SOURCES ) > M_decoded_heatmaps;
 
     // editor data
     std::shared_ptr< FormationEditData > M_formation_edit_data;
@@ -84,9 +117,12 @@ public:
     bool openRCG( const std::string & file_path );
     bool saveRCG( const std::string & file_path ) const;
 
+    //! open the files of the debug clients (.dcl), and choose the heatmap
+    //! to be drawn if none is chosen (chooseDebugClientHeatmap())
     void openDebugView( const std::string & dir_path )
       {
           M_view_holder.openDebugView( dir_path );
+          chooseDebugClientHeatmap();
       }
     void saveDebugView( const std::string & dir_path ) const
       {
@@ -97,14 +133,35 @@ public:
 
     bool openDrawData( const std::string & filepath );
 
+    /*!
+      \brief open a file of heatmaps (HeatmapHolder::openFile()), and choose
+      the one to be drawn: if the file does not have that of the options
+      (Options::HeatmapOptions of Options::HEATMAP_FILE), the first one in the
+      file. It is shown even if the heatmaps of the file were hidden.
+      The heatmaps are kept when another game log is opened.
+      \param filepath the path of the file
+      \param error set to the reason of the failure
+      \return false if there is no heatmap to use in the file. Nothing is changed.
+    */
+    bool openHeatmap( const std::string & filepath,
+                      std::string * error );
 
     bool receiveMonitorPacket( const char * message,
                                const int client_version );
     bool receiveMonitorPacket( const rcsc::rcg::dispinfo_t2 & disp2 );
     bool receiveMonitorPacket( const rcsc::rcg::dispinfo_t & disp1 );
 
+    //! read a message of a debug client, and choose the heatmap to be drawn
+    //! if none is chosen (chooseDebugClientHeatmap())
     void receiveDebugClientPacket( const char * message );
 
+    /*!
+      \brief the time of a frame for the data of the debug clients: the
+      stopped cycles are 0 before the kick off, as DebugPainter finds them
+      (docs/plan/2026-12-25-00_heatmap.md S42)
+    */
+    static
+    rcsc::GameTime get_debug_client_time( const MonitorViewData & view );
 
     TrainerData & getTrainerData()
       {
@@ -131,11 +188,6 @@ public:
           return M_debug_log_holder;
       }
 
-    const AgentDataHolder< GridFieldEvaluationData > & gridFieldEvaluationHolder() const
-      {
-          return M_grid_field_evaluation_holder;
-      }
-
     MonitorViewData::ConstPtr getViewData( const std::size_t idx ) const
       {
           return viewHolder().getViewData( idx );
@@ -151,6 +203,45 @@ public:
       {
           return M_draw_data_holder;
       }
+
+    //! the heatmaps of the file opened by openHeatmap(). Those of the debug
+    //! logs are in the data of the cycles (DebugLogData).
+    const HeatmapHolder & heatmapHolder() const
+      {
+          return M_heatmap_holder;
+      }
+
+    /*!
+      \brief the names of the heatmaps of a source that can be chosen
+      \return those of the file, or those in the cycle of the debug log of the
+      agent selected (Options::selectedAgent()) that the window of the debug
+      messages has read, in the order in which they were written, or those
+      received from the debug client of the agent selected, in the order in
+      which they were first received
+    */
+    std::vector< std::string > getHeatmapNames( const Options::HeatmapSource source ) const;
+
+    /*!
+      \brief choose and decode the heatmap of the source to be drawn in the
+      current frame, by its options (Options::HeatmapOptions).
+      All of what shows the heatmap (the field, the legend, the status bar
+      and the window) uses this function (docs/plan/2026-12-25-00_heatmap.md S24).
+
+      That of the debug log is chosen as the shapes in it are drawn
+      (DebugLogPainter, D12, D13): it is in the cycle read of the agent
+      selected, the time of the cycle is that of the frame, and its level is
+      on.
+
+      That of the debug client is chosen as the other data of the debug
+      client are drawn (DebugPainter, S42): it is of the agent selected, and
+      of the time of the frame (get_debug_client_time()). The options are
+      used as those of the file.
+      \return nullopt if the heatmaps of the source are hidden, or if there is
+      no heatmap of the name to be drawn in the frame, or no value to decide
+      the colors (that of all the frames for the file and the debug client,
+      or that in the header for the debug log)
+    */
+    std::optional< CurrentHeatmap > getCurrentHeatmap( const Options::HeatmapSource source ) const;
 
     void setFormationEditData( std::shared_ptr< FormationEditData > ptr )
       {
@@ -268,20 +359,31 @@ public:
           return M_debug_log_holder.setDir( team_name, side, unum, dir_path );
       }
 
+    // these read a cycle of the debug log, and choose the heatmap to be
+    // drawn if none is chosen (chooseDebugLogHeatmap())
     bool seekDebugLogData( const int unum,
-                           const rcsc::GameTime & time )
-      {
-          return M_debug_log_holder.seekData( unum, time );
-      }
+                           const rcsc::GameTime & time );
+    bool decrementDebugLogCycle( const int unum );
+    bool incrementDebugLogCycle( const int unum );
 
-    bool decrementDebugLogCycle( const int unum )
-      {
-          return M_debug_log_holder.decrementCycle( unum );
-      }
-    bool incrementDebugLogCycle( const int unum )
-      {
-          return M_debug_log_holder.incrementCycle( unum );
-      }
+private:
+
+    /*!
+      \brief choose the first heatmap in the cycle read of the debug log of
+      an agent, if no heatmap of the debug logs is chosen. The one chosen is
+      not changed by another cycle, agent or log
+      (docs/plan/2026-12-25-00_heatmap.md 4.4).
+    */
+    void chooseDebugLogHeatmap( const int unum );
+
+    /*!
+      \brief choose the first heatmap received from the debug clients, if
+      no heatmap of the debug clients is chosen. The one chosen is not
+      changed by another agent (docs/plan/2026-12-25-00_heatmap.md S44).
+    */
+    void chooseDebugClientHeatmap();
+
+public:
 
     //
     //
@@ -317,17 +419,6 @@ public:
       {
           M_action_sequence_time = time;
           M_action_sequence_holder = seq;
-      }
-
-    void clearGridFieldEvaluation()
-      {
-          M_grid_field_evaluation_holder.clear();
-      }
-    void setGridFieldEvaluation( const rcsc::GameTime & time,
-                                 const AgentID & id,
-                                 const std::shared_ptr< GridFieldEvaluationData > & data )
-      {
-          M_grid_field_evaluation_holder.set( time, id, data );
       }
 
     //

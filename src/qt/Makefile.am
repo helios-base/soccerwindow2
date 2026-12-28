@@ -47,6 +47,11 @@ soccerwindow2_SOURCES = \
 	frame_image.cpp \
 	frame_scope.cpp \
 	frame_sink.cpp \
+	heatmap_color_map.cpp \
+	heatmap_painter.cpp \
+	heatmap_panel.cpp \
+	heatmap_settings.cpp \
+	heatmap_window.cpp \
 	image_sequence_sink.cpp \
 	label_editor_window.cpp \
 	launcher_dialog.cpp \
@@ -104,6 +109,8 @@ nodist_soccerwindow2_SOURCES = \
 	moc_formation_memo_dialog.cpp \
 	moc_formation_revision_view.cpp \
 	moc_frame_sink.cpp \
+	moc_heatmap_panel.cpp \
+	moc_heatmap_window.cpp \
 	moc_image_sequence_sink.cpp \
 	moc_label_editor_window.cpp \
 	moc_launcher_dialog.cpp \
@@ -165,6 +172,11 @@ noinst_HEADERS = \
 	frame_image.h \
 	frame_scope.h \
 	frame_sink.h \
+	heatmap_color_map.h \
+	heatmap_painter.h \
+	heatmap_panel.h \
+	heatmap_settings.h \
+	heatmap_window.h \
 	image_sequence_sink.h \
 	label_editor_window.h \
 	launcher_dialog.h \

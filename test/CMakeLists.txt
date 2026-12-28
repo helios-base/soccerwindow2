@@ -204,6 +204,64 @@ set_tests_properties(action_sequence_selector
   TIMEOUT 60
   )
 
+# the inputs of the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.1): the
+# messages received by DebugServer over UDP, and the lines of the debug log
+# files, longer than 8192 bytes
+soccerwindow2_add_qt_test(debug_server)
+soccerwindow2_add_qt_test(debug_log)
+set_tests_properties(debug_server debug_log
+  PROPERTIES
+  TIMEOUT 60
+  )
+
+# the heatmaps (docs/plan/2026-12-25-00_heatmap.md 4.2, 4.3): the files read
+# by HeatmapHolder, the pixels drawn by HeatmapPainter, and HeatmapWindow
+# with its settings, with test/data/heatmap_python.txt (written by the
+# standard library of Python) and test/data/head_v5.rcg
+soccerwindow2_add_qt_test(heatmap_holder)
+soccerwindow2_add_qt_test(heatmap_painter)
+soccerwindow2_add_qt_test(heatmap_window)
+foreach(name heatmap_holder heatmap_painter heatmap_window)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(heatmap_holder heatmap_painter heatmap_window
+  PROPERTIES
+  TIMEOUT 60
+  )
+
+# the heatmaps sent by the debug clients (docs/plan/2026-12-25-00_heatmap.md
+# 4.5): the messages, their holder, the files of the debug clients (.dcl),
+# and the limit of the memory
+soccerwindow2_add_qt_test(debug_client_heatmap)
+target_compile_definitions(test_debug_client_heatmap
+  PRIVATE
+  SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+  )
+set_tests_properties(debug_client_heatmap
+  PROPERTIES
+  TIMEOUT 60
+  )
+
+# the bugs found in the work of the heatmaps
+# (docs/plan/2026-12-25-00_heatmap.md 4.8): the places of the circles and the
+# rectangles of the debug logs when the field is rotated, and the debug log
+# kept by the window of the debug messages unless the offline client is run
+soccerwindow2_add_qt_test(debug_log_painter)
+soccerwindow2_add_qt_test(debug_message_window)
+foreach(name debug_log_painter debug_message_window)
+  target_compile_definitions(test_${name}
+    PRIVATE
+    SOCCERWINDOW2_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    )
+endforeach()
+set_tests_properties(debug_log_painter debug_message_window
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # The screenshots of the manual of the formation editor
 # (docs/formation-editor.md; docs/plan/2026-11-28-01_formation-editor-undo.md
 # 4.3, D8): capture_formation_editor FORMATION_CONF OUTPUT_DIR. It is not a

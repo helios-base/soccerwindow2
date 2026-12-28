@@ -301,6 +301,64 @@ This file summarizes new features and major changes as they are merged.
     With an older librcsc, the build fails (`no match for call to '(rcsc::ParamMap::Registrar)'` with `std::vector<std::string>*` in `options.cpp`).
   - The use of `--export-range` is not changed. The ranges are those that the option parser reads: `--export-range` given as the value of another option
     (e.g. `--export-image-prefix --export-range`) is no longer taken as a range.
+- Preparations for the view of heatmaps (2026-12-25, `docs/plan/2026-12-25-00_heatmap.md`):
+  - The debug server receives messages of up to 65507 bytes, the limit of UDP over IPv4. Messages longer than 8192 bytes were cut.
+  - Fixed: a message of 8192 bytes or more, and a token whose name has 32 characters or more, made the debug server write beyond a buffer.
+  - Fixed: the errors printed for a broken message of the debug client read beyond the end of the message (2026-12-26).
+  - Fixed: a message of the debug client cut in the middle of `hear` (e.g. the last line of a `.dcl` file) made an endless loop
+    which used up the memory (2026-12-26).
+  - A message of the debug client whose time has no stopped cycle (`(time 100)`) is read, instead of being discarded (2026-12-26).
+  - A line of a debug log file can have any length. After a line of 8192 bytes or more, the rest of its cycle was not read.
+  - The lines of the type `h` (heatmaps) in debug log files are skipped without an error. They will be shown by a later version.
+  - Removed the old code to show the values of a field evaluator, which was not working: `src/qt/obsolete/`,
+    the classes used only by it, and the settings `evaluator_*` of `~/.soccerwindow2`
+    (they are no longer read or written; those already in the file are left as they are).
+  - New tests: `debug_server` and `debug_log`.
+- Heatmaps (2026-12-26, `docs/plan/2026-12-25-00_heatmap.md`):
+  - "File > Open Heatmap..." and the command line option `--heatmap-file FILE` read a file of heatmaps (values on a grid, such as
+    the result of an analysis) and draw one of them on the field, under the lines and the players. `--heatmap NAME` chooses it by its name.
+  - A heatmap is of the whole game or of a cycle. Those of the cycles follow the replay, with the same range of the colors in all the frames.
+  - The low values, up to 25 % of the range, are faded into the ground, so that a cloud of probabilities has no dark edge.
+  - The exported images and videos have the heatmap too, also with `--export-images` and `--export-video` on the command line.
+  - "View > Heatmap..." opens a window to choose the heatmap and how it is drawn, while the game log is replayed: the colors, the opacity,
+    the low values faded, the colors smoothed between the cells, the range of the colors (of all the frames, of the frame shown, or fixed),
+    and the last heatmap kept in the frames without one. The settings are saved in `~/.soccerwindow2`, and are also used by the exports.
+  - A legend of the range of the colors is drawn at the bottom right of the field, and a dashed border around a grid that covers only a part of the pitch.
+    Both can be turned off in the window.
+  - The status bar shows the value of the cell at the mouse. The values and the numbers of the cells can be written in the cells, when they are zoomed in.
+    The numbers are those written in the file (the heatmap `NAME#index`), or are counted from the top left cell.
+  - The command line options `--heatmap-colors NAME` and `--heatmap-opacity RATE` are used instead of the settings only in that run.
+  - The heatmaps that an agent wrote in its debug log by `rcsc::dlog.addHeatmap()` are drawn as the figures in the debug log are (2026-12-27):
+    those of the player or the coach selected, of the cycle read by the window of "Debug Message", in the frame of the same time.
+    The buttons of the levels in the window hide them too. Those of the right team are rotated to the direction of the game log.
+    The legend and the status bar have the agent that wrote the heatmap (e.g. "left 7"), and the window of the heatmaps tells why nothing is drawn.
+    The range of the colors is that in the header of the heatmap, which `rcsc::Heatmap::setHeaderRange()` of librcsc 20261227.01 or later sets
+    (e.g. the theoretical one, for the same colors in every cycle).
+  - "Clear data" of the window of "Debug Message" and opening another game log remove the figures and the heatmaps of the debug logs drawn on the field (2026-12-27).
+  - The heatmaps of the file and those of the debug logs are chosen and set separately, in the two tabs of the window ("File" and "Debug Log") (2026-12-27).
+    Both can be shown at the same time: that of the debug log is drawn over that of the file, and each of them has its legend and its value in the status bar.
+    The options of the command line are for the heatmaps of the file.
+  - The heatmaps that an agent sent by `rcsc::DebugClient::addHeatmap()` of librcsc (each as a datagram of its own, `debug-heatmap`) are drawn
+    during the game and in the replay, without the window of "Debug Message" (2026-12-27): those of the player or the coach selected, of the time of the frame shown
+    (before the kick-off, the time while the game is stopped is taken as 0, as for the debug view). Those of the right team are rotated to the direction of the game log.
+    They are chosen and set in the third tab of the window of the heatmaps ("Debug Client"), which also has the last heatmap kept and the range of all the frames,
+    and are drawn over those of the file and of the debug log. "Show the heatmap" of the tab shows and hides them, not the switch of the debug view.
+  - "File > Save debug view" writes the heatmaps of the players 1 to 11 in the `.dcl` files with the debug view, and "File > Open debug view" reads them
+    (also from the `.dcl` files written by the agents) (2026-12-27).
+  - The heatmaps of the debug clients are kept compressed. If they are more than 1 GB in all, the oldest ones are discarded down to 90 % of it,
+    and the window and the standard error tell the time discarded (2026-12-27).
+  - The files are written by a few lines of Python with its standard library, or by `rcsc::Heatmap` of librcsc.
+    `docs/heatmap.en.md` (`docs/heatmap.md` in Japanese) describes the settings and the format, with examples.
+  - New tests: `heatmap_holder`, `heatmap_painter`, `heatmap_window` and `debug_client_heatmap` (2026-12-27).
+- Fixes of the debug logs of the agents (`docs/plan/2026-12-25-00_heatmap.md` 4.8):
+  - Fixed: the circles and the rectangles in a debug log were drawn moved by their diameters, or by their widths and heights,
+    when the field is rotated for the agent (an agent of the right team, or of the left team with "View > Reverse Side") (2026-12-27).
+  - Fixed: the window of "Debug Message" removed a debug log before the command of the offline client was decided, when the time of the frame shown
+    was not in the log. The log is removed only when the command is run, and is kept if the selection of the command is canceled (2026-12-27).
+  - New tests: `debug_log_painter` and `debug_message_window`.
+- librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
+  https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
+  instead of an error of the compiler, if librcsc is older.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

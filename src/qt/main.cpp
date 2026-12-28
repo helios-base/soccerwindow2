@@ -36,6 +36,7 @@
 #include <QApplication>
 
 #include "export_batch.h"
+#include "heatmap_settings.h"
 #include "main_window.h"
 #include "options.h"
 
@@ -71,7 +72,9 @@ main( int argc, char ** argv )
     if ( batch )
     {
         // no window: the settings of the window are not read into the
-        // options, and nothing is written in ~/.soccerwindow2
+        // options, but those of the heatmaps are, and nothing is written
+        // in ~/.soccerwindow2
+        HeatmapSettings::read();
         if ( ! Options::instance().parseCmdLine( argc, argv ) )
         {
             return 1;

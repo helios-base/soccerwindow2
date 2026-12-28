@@ -39,6 +39,8 @@
 #include <rcsc/geom/vector_2d.h>
 
 #include <algorithm>
+#include <array>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -81,6 +83,33 @@ public:
         MEASURE_NO_MODE,
         MEASURE_BALL_MOVE,
         MEASURE_PLAYER_MOVE,
+    };
+
+    //! the colors of the values of the heatmaps, from the minimum to the maximum
+    enum HeatmapColors {
+        HEATMAP_THERMO, //!< black, blue, light blue, green, yellow and red
+        HEATMAP_INFERNO, //!< black, purple, orange and light yellow: always getting lighter
+        HEATMAP_RED, //!< light yellow, orange and dark red: always getting darker
+        HEATMAP_BLUE_RED, //!< blue for the negative values, white at 0, and red for the positive values
+    };
+
+    //! what a heatmap is read from. That of each source is chosen and drawn by
+    //! itself (docs/plan/2026-12-25-00_heatmap.md D11)
+    enum HeatmapSource {
+        HEATMAP_FILE, //!< the file of heatmaps (heatmapFile())
+        HEATMAP_DEBUG_LOG, //!< the debug log of the agent selected (selectedAgent())
+        HEATMAP_DEBUG_CLIENT, //!< the debug client of the agent selected (docs/plan/2026-12-25-00_heatmap.md 4.5)
+    };
+
+    //! all the sources, in the order in which their heatmaps are drawn, from the bottom
+    static constexpr HeatmapSource HEATMAP_SOURCES[] = { HEATMAP_FILE, HEATMAP_DEBUG_LOG, HEATMAP_DEBUG_CLIENT };
+
+    //! the values that have the first and the last colors of a heatmap
+    //! (docs/plan/2026-12-25-00_heatmap.md S8)
+    enum HeatmapRange {
+        HEATMAP_RANGE_ALL, //!< the minimum and the maximum of all the frames. Not for HEATMAP_DEBUG_LOG (D14).
+        HEATMAP_RANGE_FRAME, //!< the minimum and the maximum in the header of the heatmap of the frame shown (S37)
+        HEATMAP_RANGE_FIXED, //!< HeatmapOptions::fixed_min_ and fixed_max_
     };
 
     //! color scheme of the widgets
@@ -134,6 +163,41 @@ public:
           {
               return std::find( given.begin(), given.end(), name ) != given.end();
           }
+    };
+
+    /*!
+      \struct HeatmapOptions
+      \brief which heatmap of a source is drawn, and how
+      (docs/plan/2026-12-25-00_heatmap.md D11). The name, the colors and the
+      opacity of HEATMAP_FILE have the options of the command line.
+    */
+    struct HeatmapOptions {
+        bool is_shown_ = true;
+        std::string name_; //!< the name of the heatmap to be drawn
+        HeatmapColors colors_ = HEATMAP_INFERNO;
+        double opacity_ = 0.8; //!< from 0 (transparent) to 1 (opaque)
+        //! the part of the range of the values, from its minimum, that is faded into the ground:
+        //! from 0 (not faded) to 1 (all of the range). Not used for HEATMAP_BLUE_RED.
+        double fade_ = 0.25;
+        bool is_smooth_ = false; //!< the colors between the centers of the cells are interpolated
+        HeatmapRange range_ = HEATMAP_RANGE_ALL; //!< HEATMAP_RANGE_FRAME for HEATMAP_DEBUG_LOG and HEATMAP_DEBUG_CLIENT
+        double fixed_min_ = 0.0; //!< the range of HEATMAP_RANGE_FIXED
+        double fixed_max_ = 1.0;
+        bool keeps_last_ = false; //!< the last heatmap before the frame is drawn in the frames that have none. Not for HEATMAP_DEBUG_LOG (D12).
+        bool has_legend_ = true;
+        bool has_border_ = true; //!< that of the grid that covers only a part of the pitch
+        bool has_values_ = false; //!< the values are written in the cells (D6)
+        bool has_numbers_ = false; //!< the numbers of the cells are written in them (D6)
+        int decimals_ = 3; //!< the number of the decimal places of the values written (0 to 9)
+
+        /*!
+          \brief set the colors by their name in the settings and on the command line.
+          \param name "thermo", "inferno", "red" or "blue-red"
+          \return false if the name is unknown. the current value is kept.
+        */
+        bool setColors( const std::string & name );
+        //! the name of the colors that setColors() reads
+        std::string colorsName() const;
     };
 
 private:
@@ -222,6 +286,7 @@ private:
     bool M_show_team_graphic;
     bool M_show_flags; // no cmd line option
     bool M_show_draw_data; // no cmd line option
+    std::array< HeatmapOptions, std::size( HEATMAP_SOURCES ) > M_heatmap_options; //!< of each HeatmapSource
     bool M_show_grid_coord; // no cmd line option
     int M_grid_step; // no cmd line option
 
@@ -306,21 +371,6 @@ private:
     std::string M_offline_team_command_left;
     std::string M_offline_team_command_right;
 
-
-    //
-    // field evaluator
-    //
-    std::string M_evaluator_command_left;
-    std::string M_evaluator_command_right;
-    std::string M_evaluator_name;
-    std::string M_evaluator_param_file_left;
-    std::string M_evaluator_param_file_right;
-
-    double M_evaluator_grid_size;
-
-    double M_evaluation_view_min_rate;
-    double M_evaluation_view_max_rate;
-
     //
     // the export on the command line
     //
@@ -333,6 +383,7 @@ private:
     std::string M_intercept_evaluate_file;
 
     std::string M_draw_data_file;
+    std::string M_heatmap_file;
 
     // flag variable. if true, soccerwindow2 is a monitor client mode
     bool M_monitor_client_mode; // no cmd line option
@@ -682,6 +733,10 @@ public:
     void toggleShowDrawData() { M_show_draw_data = ! M_show_draw_data; }
     bool showDrawData() const { return M_show_draw_data; }
 
+    //! the options of the heatmaps of a source, independent of those of the others
+    HeatmapOptions & getHeatmapOptions( const HeatmapSource source ) { return M_heatmap_options[ source ]; }
+    const HeatmapOptions & getHeatmapOptions( const HeatmapSource source ) const { return M_heatmap_options[ source ]; }
+
     //
 
     void toggleEnlargeMode() { M_enlarge_mode = ! M_enlarge_mode; }
@@ -803,38 +858,6 @@ public:
     void setOfflineTeamCommandRight( const std::string & str ) { M_offline_team_command_right = str; }
 
     //
-    // evaluator
-    //
-    const std::string & evaluatorCommandLeft() const { return M_evaluator_command_left; }
-    const std::string & evaluatorCommandRight() const { return M_evaluator_command_right; }
-    void setEvaluatorCommandLeft( const std::string & str ) { M_evaluator_command_left = str; }
-    void setEvaluatorCommandRight( const std::string & str ) { M_evaluator_command_right = str; }
-
-    const std::string & evaluatorParamFileLeft() const { return M_evaluator_param_file_left; }
-    const std::string & evaluatorParamFileRight() const { return M_evaluator_param_file_right; }
-    void setEvaluatorParamFileLeft( const std::string & str ) { M_evaluator_param_file_left = str; }
-    void setEvaluatorParamFileRight( const std::string & str ) { M_evaluator_param_file_right = str; }
-
-    const std::string & evaluatorName() const { return M_evaluator_name; }
-    void setEvaluatorName( const std::string & name ) { M_evaluator_name = name; }
-
-    double evaluatorGridSize() const { return M_evaluator_grid_size; }
-    void setEvaluatorGridSize( const double val ) { M_evaluator_grid_size = val; }
-
-    double evaluationViewMinRate() const { return M_evaluation_view_min_rate; }
-    double evaluationViewMaxRate() const { return M_evaluation_view_max_rate; }
-    void setEvaluationViewMinRate( const double rate )
-      {
-          M_evaluation_view_min_rate = rate;
-          M_evaluation_view_max_rate = std::max( M_evaluation_view_max_rate, rate );
-      }
-    void setEvaluationViewMaxRate( const double rate )
-      {
-          M_evaluation_view_max_rate = rate;
-          M_evaluation_view_min_rate = std::min( M_evaluation_view_min_rate, rate );
-      }
-
-    //
     // the export on the command line
     //
 
@@ -847,6 +870,8 @@ public:
     const std::string & interceptDecisionFile() const { return M_intercept_decision_file; }
     const std::string & interceptEvaluateFile() const { return M_intercept_evaluate_file; }
     const std::string & drawDataFile() const { return M_draw_data_file; }
+    void setHeatmapFile( const std::string & path ) { M_heatmap_file = path; }
+    const std::string & heatmapFile() const { return M_heatmap_file; }
 
     //
     // mouse measure

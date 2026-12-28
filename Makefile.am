@@ -71,12 +71,19 @@ EXTRA_DIST = \
 	test/data/head_json.rcg \
 	test/data/head_v5.rcg \
 	test/data/head_v6.rcg \
+	test/data/heatmap_python.py \
+	test/data/heatmap_python.txt \
 	test/modal_closer.h \
 	test/smoke_export.sh \
 	test/smoke_help.sh \
 	test/test_action_sequence_selector.cpp \
 	test/test_agent_id.cpp \
 	test/test_connect_dialog.cpp \
+	test/test_debug_client_heatmap.cpp \
+	test/test_debug_log.cpp \
+	test/test_debug_log_painter.cpp \
+	test/test_debug_message_window.cpp \
+	test/test_debug_server.cpp \
 	test/test_environment.h \
 	test/test_export_batch.cpp \
 	test/test_export_dialog.cpp \
@@ -92,6 +99,9 @@ EXTRA_DIST = \
 	test/test_formation_revision_tracker.cpp \
 	test/test_formation_revision_window.cpp \
 	test/test_gui_smoke.cpp \
+	test/test_heatmap_holder.cpp \
+	test/test_heatmap_painter.cpp \
+	test/test_heatmap_window.cpp \
 	test/test_image_sequence_sink.cpp \
 	test/test_log_player_slider.cpp \
 	test/test_message_splitter.cpp \
@@ -105,6 +115,8 @@ EXTRA_DIST = \
 	docs/export.md \
 	docs/formation-editor.md \
 	docs/formation-editor.en.md \
+	docs/heatmap.md \
+	docs/heatmap.en.md \
 	docs/icons.md \
 	docs/icons.en.md \
 	docs/images/formation-editor-compare.png \

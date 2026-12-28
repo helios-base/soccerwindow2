@@ -93,6 +93,8 @@ public:
         int crf = 18;
         QString preset = QStringLiteral( "medium" );
         QString ffmpeg; //!< empty: ffmpeg in the PATH
+        QString heatmap_file; //!< a file of heatmaps to draw (--heatmap-file); empty: none
+        QString heatmap_name; //!< the name of the heatmap (--heatmap); empty: the first one in the file
 
         bool enabled() const { return ! video.isEmpty() || ! images.isEmpty(); }
     };

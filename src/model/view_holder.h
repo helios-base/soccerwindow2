@@ -34,6 +34,7 @@
 
 #include "monitor_view_data.h"
 #include "debug_view_data.h"
+#include "debug_client_heatmap_holder.h"
 
 #include <rcsc/common/player_type.h>
 #include <rcsc/common/team_graphic.h>
@@ -79,6 +80,10 @@ private:
 
     //! debug view data set for right players (key:cycle)
     DebugViewData::Map M_right_debug_view;
+
+    //! the heatmaps sent by the debug clients, which are not in DebugViewData
+    //! (docs/plan/2026-12-25-00_heatmap.md S41)
+    DebugClientHeatmapHolder M_debug_client_heatmaps;
 
     rcsc::TeamGraphic M_team_graphic_left; //! left team graphic
     rcsc::TeamGraphic M_team_graphic_right; //! right team graphic
@@ -144,6 +149,28 @@ public:
                        const int unum,
                        DebugViewData::Ptr debug_view );
 
+    /*!
+      \brief add a heatmap sent by a debug client (DebugClientHeatmapHolder::add())
+      \param time the time of the heatmap
+      \param agent the agent that sent it
+      \param text the text from the name to the data
+      \param error set to the reason of the failure
+      \return false if the agent or the text is illegal. Nothing is added.
+    */
+    bool addDebugHeatmap( const rcsc::GameTime & time,
+                          const AgentID & agent,
+                          const std::string_view text,
+                          std::string * error )
+      {
+          return M_debug_client_heatmaps.add( time, agent, text, error );
+      }
+
+    //! tell an error of a message of a heatmap (DebugClientHeatmapHolder::printError())
+    void printDebugHeatmapError( const std::string & message )
+      {
+          M_debug_client_heatmaps.printError( message );
+      }
+
     //--------------------------------------------------
 
     rcsc::PlayMode lastPlayMode() const
@@ -172,6 +199,12 @@ public:
     // get debug view data
     DebugViewData::ConstPtr getDebugView( const rcsc::GameTime & time,
                                           const AgentID & player ) const;
+
+    //! the heatmaps sent by the debug clients
+    const DebugClientHeatmapHolder & debugClientHeatmapHolder() const
+      {
+          return M_debug_client_heatmaps;
+      }
 
     const std::map< int, rcsc::PlayerType > & playerTypeCont() const
       {
@@ -224,7 +257,7 @@ public:
 private:
     bool saveDebugView( const std::string & dir_path,
                         const std::string & team_name,
-                        const int unum,
+                        const AgentID & agent,
                         const DebugViewData::Map & data ) const;
 
     bool openDebugView( const std::string & dir_path,

@@ -34,10 +34,12 @@
 
 #include <QMainWindow>
 #include <QPalette>
+#include <QPoint>
 
 #include "main_data.h"
 
 #include <memory>
+#include <optional>
 
 class QAction;
 class QActionGroup;
@@ -47,7 +49,6 @@ class QDropEvent;
 class QImage;
 class QLabel;
 class QMenu;
-class QPoint;
 class QResizeEvent;
 class QString;
 
@@ -58,6 +59,7 @@ class ExportDialog;
 class ExportRangeList;
 class FieldCanvas;
 class FormationEditorWindow;
+class HeatmapWindow;
 class LabelEditorWindow;
 class LauncherDialog;
 class LogPlayer;
@@ -102,6 +104,8 @@ private:
     DebugMessageWindow * M_debug_message_window;
     ExportDialog * M_export_dialog; //!< File > Export Images / Video, made when it is first shown
     ExportRangeList * M_export_ranges; //!< the ranges to export: the marks, the dialog and the slider
+    HeatmapWindow * M_heatmap_window; //!< View > Heatmap, made when it is first shown
+    std::optional< QPoint > M_mouse_point; //!< the last position of the mouse on the field, shown in the status bar
 
     MonitorClient * M_monitor_client;
     DebugServer * M_debug_server;
@@ -124,6 +128,7 @@ private:
     QAction * M_open_debug_view_act;
     QAction * M_save_debug_view_act;
     QAction * M_open_draw_data_act;
+    QAction * M_open_heatmap_act;
     QAction * M_save_image_act; //!< File > Save Image of This Frame
     QAction * M_export_act; //!< File > Export Images / Video > Open the Export Dialog: enabled with frames, not connected
     QAction * M_mark_start_act; //!< File > Export Images / Video > Start the Range Here ([)
@@ -155,6 +160,7 @@ private:
     QAction * M_show_color_setting_dialog_act;
     QAction * M_show_font_setting_dialog_act;
     QAction * M_show_view_config_dialog_act;
+    QAction * M_show_heatmap_window_act; //!< View > Heatmap
 
     // view config actions
     QAction * M_zoom_in_act;
@@ -314,6 +320,10 @@ private:
     void showConnectionFailure( const QString & reason );
 
     void openDrawData( const QString & file_path );
+    void openHeatmap( const QString & file_path );
+
+    //! show the heatmaps of the current frame in the status bar and in the window of the heatmaps
+    void updateHeatmapViews();
 
 private slots:
 
@@ -323,6 +333,7 @@ private slots:
     void openDebugView();
     void saveDebugView();
     void openDrawData();
+    void openHeatmap();
     void saveImage();
     // QWidget::close() is used as a quit action's slot.
 
@@ -355,6 +366,8 @@ private slots:
     void showFontSettingDialog();
     void showTrainerDialog();
     void showViewConfigDialog();
+    //! View > Heatmap: the window (modeless), made when it is first shown
+    void showHeatmapWindow();
 
     // editor menu actions slots
     void showFormationEditorWindow();
@@ -377,6 +390,7 @@ public slots:
 
     void receiveMonitorPacket();
 
+    //! show the position of the mouse and the values of the heatmaps there
     void updatePositionLabel( const QPoint & point );
 
     void dropBallThere();

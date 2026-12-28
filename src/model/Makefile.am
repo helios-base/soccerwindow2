@@ -7,6 +7,7 @@ libsoccerwindow2_model_a_SOURCES = \
 	action_sequence_description.cpp \
 	action_sequence_log_parser.cpp \
 	csv_logger.cpp \
+	debug_client_heatmap_holder.cpp \
 	debug_client_parser.cpp \
 	debug_log_data.cpp \
 	debug_log_holder.cpp \
@@ -15,13 +16,12 @@ libsoccerwindow2_model_a_SOURCES = \
 	draw_data_parser.cpp \
 	features_log.cpp \
 	features_log_parser.cpp \
-	field_evaluator_message_parser.cpp \
 	formation_contents.cpp \
 	formation_edit_data.cpp \
 	formation_edit_history.cpp \
 	game_event_holder.cpp \
 	game_event_log_parser.cpp \
-	grid_field_evaluation_data.cpp \
+	heatmap_holder.cpp \
 	main_data.cpp \
 	mark_assignment_data.cpp \
 	mark_cost_features_log.cpp \
@@ -32,11 +32,11 @@ libsoccerwindow2_model_a_SOURCES = \
 	view_holder.cpp
 
 noinst_HEADERS = \
-	agent_data_holder.h \
 	agent_id.h \
 	action_sequence_description.h \
 	action_sequence_log_parser.h \
 	csv_logger.h \
+	debug_client_heatmap_holder.h \
 	debug_client_parser.h \
 	debug_log_data.h \
 	debug_log_holder.h \
@@ -47,14 +47,13 @@ noinst_HEADERS = \
 	draw_types.h \
 	features_log.h \
 	features_log_parser.h \
-	field_evaluator_message_parser.h \
 	formation_contents.h \
 	formation_edit_data.h \
 	formation_edit_history.h \
 	game_event.h \
 	game_event_holder.h \
 	game_event_log_parser.h \
-	grid_field_evaluation_data.h \
+	heatmap_holder.h \
 	main_data.h \
 	mark_assignment_data.h \
 	mark_cost_features_log.h \
