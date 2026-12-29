@@ -30,10 +30,12 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 # LIBRCSC_INSTALL_DIR and the environment variable LIBRCSC_PREFIX are
 # searched before the other places.
 set(LIBRCSC_INSTALL_DIR "$ENV{HOME}/.local;$ENV{HOME}/local" CACHE PATH "The path where librcsc is installed.")
-# The version (YYYYMMDD.NN) that has rcsc::Heatmap in the final format.
+# The version (YYYYMMDD.NN) that has rcsc::check_library_version(), with which
+# soccerwindow2 checks the librcsc loaded at run time.
 # NOTE: Update the version in configure.ac and docs/build.md at the same time.
-# (docs/plan/2026-12-25-00_heatmap.md S18)
-set(LIBRCSC_REQUIRED_VERSION 20261226.01)
+# (docs/plan/2026-12-25-00_heatmap.md S18,
+#  docs/plan/2026-12-29-00_librcsc-version-check.md S1)
+set(LIBRCSC_REQUIRED_VERSION 20261229.01)
 # 1. librcscConfig.cmake, installed by the CMake build of librcsc.
 #    Besides the hints, only the places given explicitly (librcsc_DIR,
 #    librcsc_ROOT, and CMAKE_PREFIX_PATH) are searched, so that a librcsc

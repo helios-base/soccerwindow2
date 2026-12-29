@@ -34,7 +34,7 @@ ICONS_DIR = icons
 include $(srcdir)/icons/icons.am
 
 # tests (run by "make check")
-TESTS = test/smoke_help.sh test/smoke_export.sh test/check_icons.sh test/check_desktop_entry.sh
+TESTS = test/smoke_help.sh test/smoke_export.sh test/smoke_librcsc_version.sh test/check_icons.sh test/check_desktop_entry.sh
 TEST_EXTENSIONS = .sh
 SH_LOG_COMPILER = $(SHELL)
 if USE_RPATH
@@ -73,9 +73,11 @@ EXTRA_DIST = \
 	test/data/head_v6.rcg \
 	test/data/heatmap_python.py \
 	test/data/heatmap_python.txt \
+	test/fake_librcsc_version.cpp \
 	test/modal_closer.h \
 	test/smoke_export.sh \
 	test/smoke_help.sh \
+	test/smoke_librcsc_version.sh \
 	test/test_action_sequence_selector.cpp \
 	test/test_agent_id.cpp \
 	test/test_connect_dialog.cpp \
@@ -103,6 +105,7 @@ EXTRA_DIST = \
 	test/test_heatmap_painter.cpp \
 	test/test_heatmap_window.cpp \
 	test/test_image_sequence_sink.cpp \
+	test/test_library_version_check.cpp \
 	test/test_log_player_slider.cpp \
 	test/test_message_splitter.cpp \
 	test/test_monitor_client.cpp \
