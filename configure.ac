@@ -117,19 +117,21 @@ AC_CHECK_LIB([rcsc], [main],
              [LIBS="-lrcsc $LIBS"],
              [AC_MSG_ERROR([*** -lrcsc not found! ***])])
 
-# The version of librcsc (YYYYMMDDNN) that has rcsc::Heatmap in the final
-# format. The macro is not defined by a librcsc older than 20261225.01, and is
-# taken as 0 in the condition.
+# The version of librcsc (YYYYMMDDNN) that has rcsc::check_library_version(),
+# with which soccerwindow2 checks the librcsc loaded at run time. The macro is
+# not defined by a librcsc older than 20261225.01, and is taken as 0 in the
+# condition.
 # NOTE: Update the version in CMakeLists.txt and docs/build.md at the same time.
-# (docs/plan/2026-12-25-00_heatmap.md S18)
-AC_MSG_CHECKING([whether librcsc is 20261226.01 or later])
+# (docs/plan/2026-12-25-00_heatmap.md S18,
+#  docs/plan/2026-12-29-00_librcsc-version-check.md S1)
+AC_MSG_CHECKING([whether librcsc is 20261229.01 or later])
 AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <rcsc/version.h>
-#if RCSC_VERSION_NUMBER < 2026122601
+#if RCSC_VERSION_NUMBER < 2026122901
 #error "librcsc is too old"
 #endif]], [[]])],
                   [AC_MSG_RESULT([yes])],
                   [AC_MSG_RESULT([no])
-                   AC_MSG_ERROR([*** librcsc 20261226.01 or later is required. Update librcsc (the develop branch of https://github.com/helios-base/librcsc), or give its directory by --with-librcsc=PREFIX. ***])])
+                   AC_MSG_ERROR([*** librcsc 20261229.01 or later is required. Update librcsc (the develop branch of https://github.com/helios-base/librcsc), or give its directory by --with-librcsc=PREFIX. ***])])
 
 # Embed the library path of librcsc in the executable (RPATH), so that
 # soccerwindow2 can be started without LD_LIBRARY_PATH (e.g. from the
