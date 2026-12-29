@@ -5,16 +5,16 @@
 | 作成日 | 2026-12-29 |
 | 最終更新日 | 2026-12-29 |
 | 対象 | `develop` (`2b7332a`)。librcsc は `develop` の `a29e97a` (LIB-05 の取り込み、版は 20261229.01) |
-| ブランチ | `feature/librcsc-version-check`。`develop` の `2b7332a` から、ユーザが GitHub で作る |
-| 計画 ID | 計画の確定時に振る |
-| 計画 Issue | 計画の確定時に作る (https://github.com/helios-base/soccerwindow2/issues/144 のサブ Issue。S10) |
+| ブランチ | `feature/librcsc-version-check`。`develop` の `2b7332a` から、ユーザが GitHub で作った |
+| 計画 ID | SW2-07 |
+| 計画 Issue | https://github.com/helios-base/soccerwindow2/issues/145 (https://github.com/helios-base/soccerwindow2/issues/144 のサブ Issue。S10) |
 | 関連 | librcsc の LIB-05 が soccerwindow2 に作った追従 Issue https://github.com/helios-base/soccerwindow2/issues/144 (https://github.com/helios-base/librcsc/issues/167 に blocked by)。librcsc の計画書 https://github.com/helios-base/librcsc/blob/develop/docs/plan/2026-12-28-00_maintenance.md (§4.5、D12、S15、S16。計画 Issue https://github.com/helios-base/librcsc/issues/162 、PR https://github.com/helios-base/librcsc/pull/168 )。`docs/plan/2026-12-25-00_heatmap.md` (S18) |
 
 ## Phase と Issue
 
 | Phase | 内容 | 実装の記録 | Issue |
 |---|---|---|---|
-| 1 | 読み込んだ librcsc の版を起動のときに確かめ、違えば警告する。`--version` に librcsc の版を出す (§4.1。D1〜D3、S1〜S9) | — | 計画の確定時に作る |
+| 1 | 読み込んだ librcsc の版を起動のときに確かめ、違えば警告する。`--version` に librcsc の版を出す (§4.1。D1〜D3、S1〜S9) | — | https://github.com/helios-base/soccerwindow2/issues/145 |
 
 ## 1. 目的と方針
 
@@ -169,3 +169,11 @@
 - 計画の確認で、ユーザが、計画書の方針 (S1〜S10) と `docs/todo.md` の見直し (§2.6、§8) を案のとおりにした。§3.3 のクラスの名前は、Phase 1 の初めに決める。
 
 この後: ブランチ `feature/librcsc-version-check` の作成の後に、計画書と `docs/todo.md` をコミットする。計画の確定時に、計画 ID を振り、計画 Issue (https://github.com/helios-base/soccerwindow2/issues/144 のサブ Issue。S10) の案を示す。Phase 1 は、ユーザの確認を受けてから始める。
+
+### 2026-12-29: 計画を確定した
+
+- 計画 ID を SW2-07 にした (このリポジトリの計画 Issue は SW2-01〜SW2-06 だった)。
+- ユーザが GitHub で `feature/librcsc-version-check` を `develop` の `2b7332a` から作った。
+- 計画 Issue https://github.com/helios-base/soccerwindow2/issues/145 (ラベル `plan`) を、追従 Issue https://github.com/helios-base/soccerwindow2/issues/144 のサブ Issue として作った (S10)。Phase は 1 つなので、サブ Issue は作らず、計画 Issue が Phase 1 の Issue を兼ねる。冒頭の表と「Phase と Issue」の表に書いた。
+
+この後: Phase 1 を、ユーザの確認を受けてから始める。初めに §3.3 のクラスの名前を決める。
