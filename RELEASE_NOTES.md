@@ -359,6 +359,13 @@ This file summarizes new features and major changes as they are merged.
 - librcsc 20261226.01 or later (the `develop` branch) is required, and both builds check it (2026-12-26,
   https://github.com/helios-base/soccerwindow2/issues/134): CMake and `configure` stop with the version required,
   instead of an error of the compiler, if librcsc is older.
+- The version of librcsc loaded at run time is checked (2026-12-29, `docs/plan/2026-12-29-00_librcsc-version-check.md`):
+  - If the librcsc loaded is not the version used to build soccerwindow2 (e.g. an old librcsc in `LD_LIBRARY_PATH`,
+    which is searched before the recorded library path), soccerwindow2 writes a warning to the standard error when it starts,
+    and also shows it by a dialog when it shows the window. soccerwindow2 continues after the warning.
+  - `--version` also prints the version of librcsc loaded, and the version used to build if they differ.
+  - librcsc 20261229.01 or later is required, which has `rcsc::check_library_version()`.
+  - New tests: `library_version_check` and `soccerwindow2_librcsc_version`.
 - Fixed the column widths of the data view in the formation editor (the intended margins were not applied).
 - CMake build:
   - The minimum required CMake version is now 3.16.

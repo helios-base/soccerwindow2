@@ -23,7 +23,7 @@ For a quick start, see [README.md](../README.md).
 | Qt WebSockets | the same version as Qt | optional, for the WebSocket connection to rcssserver |
 | CMake | 3.16 or later | for the CMake build (recommended) |
 | Autoconf / Automake | | for the Autotools build |
-| librcsc | 20261226.01 or later | https://github.com/helios-base/librcsc (the `develop` branch is the latest). Both builds check the version (see [How librcsc is found](#how-librcsc-is-found)) |
+| librcsc | 20261229.01 or later | https://github.com/helios-base/librcsc (the `develop` branch is the latest). Both builds check the version (see [How librcsc is found](#how-librcsc-is-found)) |
 | zlib | | optional, to save game logs in gzip (gzip game logs are read by librcsc; see [How game logs are read](#how-game-logs-are-read)) |
 | libdeflate | | optional, for librcsc to read gzip game logs faster (see [How game logs are read](#how-game-logs-are-read)) |
 | ffmpeg | | optional, at run time: the videos of "File > Export Images / Video" ([export.md](export.md)), run as a program (`ffmpeg` on Ubuntu), with libx264 for H.264. The test of the videos (`ffmpeg_sink`) uses it if it is installed |
@@ -181,19 +181,19 @@ The CMake build looks for librcsc in the following order:
 The configuration shows which one is used, for example:
 
 ```
--- Found librcsc 20261226.02 by librcscConfig.cmake:
+-- Found librcsc 20261229.01 by librcscConfig.cmake:
 --   librcsc_DIR=/home/user/.local/lib/cmake/librcsc
 --   library: /home/user/.local/lib/librcsc.so.20.0.0
 --   include directory: /home/user/.local/include
 ```
 
-or `Found librcsc 20261226.02 by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
+or `Found librcsc 20261229.01 by cmake/FindLibrcsc.cmake (without librcscConfig.cmake):`.
 
-librcsc 20261226.01 or later is required. The configuration stops if the librcsc found is older, for example:
+librcsc 20261229.01 or later is required. The configuration stops if the librcsc found is older, for example:
 
 ```
-Could NOT find Librcsc: Found unsuitable version "20261225.01", but
-required is at least "20261226.01" (found
+Could NOT find Librcsc: Found unsuitable version "20261227.01", but
+required is at least "20261229.01" (found
 /home/user/.local/lib/librcsc.so)
 ```
 
@@ -255,6 +255,12 @@ The tests are:
 - `soccerwindow2_export` (CMake and Autotools): exports `test/data/head_v5.rcg` from the command line (`--export-images`, with one range and two ranges)
   without a display, and checks the images, those with a heatmap (with the default settings, those saved in `~/.soccerwindow2`, and the options),
   the exit status of a wrong option, and that `~/.soccerwindow2` is not written.
+- `soccerwindow2_librcsc_version` (CMake and Autotools): checks that `--version` prints the version of librcsc,
+  and, only in the CMake build on Linux, that soccerwindow2 warns and continues when another version of librcsc is loaded at run time
+  (see [The library path of librcsc (RPATH)](#the-library-path-of-librcsc-rpath)).
+  The other version is made by loading a small library, whose `rcsc::version()` returns another version (`test/fake_librcsc_version.cpp`), by `LD_PRELOAD`.
+  It fails if `LD_LIBRARY_PATH` has the directory of a librcsc other than that used to build soccerwindow2.
+- `library_version_check` (CMake only, with Qt Test): checks the warning when another version of librcsc is loaded and its dialog.
 - `check_icons` (CMake and Autotools): checks the icon files in `icons/` (see [icons.en.md](icons.en.md)). Inkscape is not needed.
 - `check_desktop_entry` (CMake and Autotools): checks the desktop entry with `desktop-file-validate` (skipped if it is not installed).
 - `gui_smoke` (CMake only, with Qt Test): opens the main window and the other windows and dialogs, and checks the signal/slot connections, the main shortcut keys, the color schemes, the icons, the tool buttons, the colors saved in the settings file, and the "Connect to ..." dialog.
@@ -434,7 +440,7 @@ The Qt5 qmake of Ubuntu (`/usr/bin/qmake`) is managed by qtchooser.
 If Qt5 is not selected, set `QT_SELECT=qt5`.
 
 `configure` shows the directory where librcsc is found (`checking for the installation directory of librcsc... DIR`),
-and stops if it is older than required (`checking whether librcsc is 20261226.01 or later... no`).
+and stops if it is older than required (`checking whether librcsc is 20261229.01 or later... no`).
 It embeds the library path of librcsc in the executable (RPATH) and shows it
 (`checking for the library path of librcsc to embed (RPATH)... DIR/lib`), so `LD_LIBRARY_PATH` is not needed.
 `make check` runs the tests without adding librcsc to `LD_LIBRARY_PATH` in that case.
@@ -498,6 +504,22 @@ export LD_LIBRARY_PATH=$HOME/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}    #
 ```
 
 The desktop environments do not read `~/.bashrc`. To start soccerwindow2 from the desktop, build it with the RPATH.
+
+Note that `LD_LIBRARY_PATH` is searched before the recorded library path (RUNPATH),
+and that the file name of librcsc (`librcsc.so.20`) does not change with its version.
+If `LD_LIBRARY_PATH` has the directory of another librcsc (e.g. an old one), soccerwindow2 loads it,
+and it may not work correctly. soccerwindow2 checks the version of librcsc loaded when it starts,
+and if it is not the version used to build soccerwindow2, writes a warning to the standard error, for example:
+
+```
+soccerwindow2: warning: librcsc 20261227.01 is loaded, but soccerwindow2 is built with librcsc 20261229.01.
+soccerwindow2 may not work correctly.
+Remove the directory of the loaded librcsc from LD_LIBRARY_PATH, or build soccerwindow2 again with it.
+```
+
+When soccerwindow2 shows the window, the warning is also shown by a dialog. soccerwindow2 continues after the warning.
+`soccerwindow2 --version` prints the version of librcsc loaded (`librcsc Version 20261229.01`),
+and also the version used to build if they differ.
 
 ## Notes
 
