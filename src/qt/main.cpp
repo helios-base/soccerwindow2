@@ -34,11 +34,15 @@
 #endif
 
 #include <QApplication>
+#include <QTimer>
 
 #include "export_batch.h"
 #include "heatmap_settings.h"
+#include "library_version_check.h"
 #include "main_window.h"
 #include "options.h"
+
+#include <rcsc/version.h>
 
 #include <iostream>
 
@@ -52,6 +56,17 @@ main( int argc, char ** argv )
               << " All rights reserved.\n"
               << "******************************************************************\n"
               << std::endl;
+
+    // Another librcsc (e.g. an old one in LD_LIBRARY_PATH) may be loaded.
+    // Warn on the standard error in all the startups, and continue
+    // (docs/plan/2026-12-29-00_librcsc-version-check.md S2, D1).
+    QString librcsc_warning;
+    if ( ! LibraryVersionCheck::check_librcsc_version() )
+    {
+        librcsc_warning = LibraryVersionCheck::create_librcsc_warning( QString::fromLatin1( rcsc::version() ),
+                                                                       QStringLiteral( RCSC_VERSION_STRING ) );
+        std::cerr << PACKAGE_NAME << ": warning: " << librcsc_warning.toStdString() << std::endl;
+    }
 
     // The export from the command line shows no window (docs/plan/2026-11-28-00_frame-export.md
     // 4.5, S14): on the platform offscreen (whatever QT_QPA_PLATFORM the
@@ -101,6 +116,18 @@ main( int argc, char ** argv )
 
     win.show();
     win.init();
+
+    // Tell it also by a dialog over the main window, after init() decides its
+    // colors (docs/plan/2026-12-29-00_librcsc-version-check.md S3, D2).
+    // --help and --version have ended above without the window.
+    if ( ! librcsc_warning.isEmpty() )
+    {
+        QTimer::singleShot( 0, &win,
+                            [&win, librcsc_warning]()
+                              {
+                                  LibraryVersionCheck::show_warning( &win, librcsc_warning );
+                              } );
+    }
 
     return app.exec();
 }

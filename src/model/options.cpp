@@ -46,6 +46,7 @@
 #include <rcsc/param/param_map.h>
 #include <rcsc/param/cmd_line_parser.h>
 #include <rcsc/math_util.h>
+#include <rcsc/version.h>
 
 #include <iostream>
 #include <algorithm>
@@ -784,8 +785,15 @@ Options::parseCmdLine( int argc,
 
     if ( version )
     {
-        std::cout << PACKAGE_NAME << " Version " << VERSION
-                  << std::endl;
+        // the version of librcsc loaded, and that used to build if they
+        // differ (docs/plan/2026-12-29-00_librcsc-version-check.md S6, D3)
+        std::cout << PACKAGE_NAME << " Version " << VERSION << '\n'
+                  << "librcsc Version " << rcsc::version();
+        if ( ! rcsc::check_library_version() )
+        {
+            std::cout << " (" << PACKAGE_NAME << " is built with librcsc " << RCSC_VERSION_STRING << ')';
+        }
+        std::cout << std::endl;
         return false;
     }
 

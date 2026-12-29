@@ -49,6 +49,7 @@ add_library(soccerwindow2_gui STATIC
   image_sequence_sink.cpp
   label_editor_window.cpp
   launcher_dialog.cpp
+  library_version_check.cpp
   log_player.cpp
   log_player_slider.cpp
   log_player_tool_bar.cpp
