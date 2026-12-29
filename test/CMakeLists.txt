@@ -150,6 +150,29 @@ set_tests_properties(export_batch soccerwindow2_export
   TIMEOUT 60
   )
 
+# the check of the version of librcsc loaded at run time
+# (docs/plan/2026-12-29-00_librcsc-version-check.md 4.1, S7, S8): the warning
+# and its dialog, and soccerwindow2 itself with --version and with another
+# version of librcsc, made by loading fake_librcsc_version (only its
+# rcsc::version() differs) by LD_PRELOAD
+soccerwindow2_add_qt_test(library_version_check)
+# not linked with librcsc: only the declaration of rcsc/version.h is used
+add_library(fake_librcsc_version MODULE
+  fake_librcsc_version.cpp
+  )
+target_include_directories(fake_librcsc_version
+  PRIVATE
+  $<TARGET_PROPERTY:librcsc::rcsc,INTERFACE_INCLUDE_DIRECTORIES>
+  )
+add_test(NAME soccerwindow2_librcsc_version
+  COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/smoke_librcsc_version.sh
+          $<TARGET_FILE:soccerwindow2> $<TARGET_FILE:fake_librcsc_version>
+  )
+set_tests_properties(library_version_check soccerwindow2_librcsc_version
+  PROPERTIES
+  TIMEOUT 60
+  )
+
 # the undo and redo of the formation editor
 # (docs/plan/2026-11-28-01_formation-editor-undo.md 4.1, §6): the history and
 # FormationEditData, and FormationEditorWindow, with
